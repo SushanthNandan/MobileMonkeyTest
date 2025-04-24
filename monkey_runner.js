@@ -34,7 +34,7 @@ async function mainLoop(durationInMinutes) {
             `;
             const cpuOutput = await runCommand(combinedCommand, 'CPU , MEMORY and FRAMERATE');
             log( cpuOutput);
-            console.log('CPU Output:', cpuOutput);
+            //console.log('CPU Output:', cpuOutput);
 
         } catch (err) {
             console.error('Error running command:', err);
@@ -44,7 +44,7 @@ async function mainLoop(durationInMinutes) {
     // Every minute, make sure Wi-Fi is ON
     setInterval(() => {
         ensureWiFiEnabled();
-    }, 5000);
+    }, 20000);
 
 
     // Start logcat and pass a callback for additional logging
@@ -65,8 +65,8 @@ async function mainLoop(durationInMinutes) {
             if (elapsedTime >= durationInMilliseconds) {
                 console.error(`Monkey Test Reached Configured Time : ${durationInMinutes} Minutes . Exiting...`);
                 monkeyLogs(`Monkey Test Reached Configured Time : ${durationInMinutes} Minutes . Exiting...`);
-                stopLogcat(); // Stop logcat
                 await stopMonkey(); // Stop Monkey process
+                stopLogcat(); // Stop logcat
                 process.exit(0); // Exit the Node.js process
             }
 
@@ -82,18 +82,17 @@ async function mainLoop(durationInMinutes) {
             const elapsed = now - screenTimers[currentScreen];
             const limit = getScreenLimits()[currentScreen] || 0;
 
-            monkeyLogs(`Screen: ${currentScreen} | Time: ${Math.floor(elapsed)}s / ${limit}s`);
+            monkeyLogs(`Screen: ${currentScreen} | Time: ${Math.floor(elapsed)}s out of ${limit}s `);
 
             if (limit > 0 && elapsed > limit) {
                 await attemptRecovery(currentScreen);
                 updateScreenTimer(currentScreen, Date.now() / 1000); // Update the shared screenTimers
-
             }
         } catch (err) {
             console.error('Error:', err);
         }
 
-        await delay(5000);
+        //await delay(5000);
     }
 }
  

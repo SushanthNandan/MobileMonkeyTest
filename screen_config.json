@@ -9,22 +9,22 @@
     },
     "HOME": {
         "keywords": ["Home", "My Matches"],
-        "timeout": 120
+        "timeout": 20
     },
     "LOGIN": {
         "keywords": ["Login"],
-        "timeout": 10
+        "timeout": 20
     },
     "WEB_VIEW": {
         "keywords": ["android.webkit.WebView"],
-        "timeout": 50
+        "timeout": 20
     },
     "ALL_CONTESTS": {
         "keywords": ["All Contests","My Contests","Expert Teams","My Teams","Create Team"],
-        "timeout": 50
+        "timeout": 20
     },
     "LEADERBOARD": {
         "keywords": ["Leaderboard","Winnings"],
-        "timeout": 50
+        "timeout": 20
     }
 }

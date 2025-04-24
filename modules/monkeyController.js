@@ -41,7 +41,7 @@ function buildMonkeyCommand(configFile, packageName) {
 
 async function startMonkey(packageName) {
     log('Starting Monkey...');
-    monkeyLogs('Starting Monkey...');
+    monkeyLogs('Starting Monkey... picking config from monkey_config.json');
     const monkeyArgs = buildMonkeyCommand('monkey_config.json', packageName);
     monkeyLogs(`Running command: adb ${monkeyArgs.join(' ')}`);
     monkeyProcess = spawnCmd('adb', monkeyArgs);

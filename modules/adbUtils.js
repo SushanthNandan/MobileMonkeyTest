@@ -1,5 +1,5 @@
 const { exec, spawn } = require('child_process');
-const { log, monkeyLogs } = require('./logger'); // Assuming logger.js exists
+const { monkeyLogs } = require('./logger'); // Assuming logger.js exists
 
 function execCmd(cmd, ignoreNonZeroExit = false) {
     return new Promise((resolve, reject) => {

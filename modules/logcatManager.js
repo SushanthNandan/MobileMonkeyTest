@@ -14,24 +14,13 @@ function startLogcat() {
         }
     });
 
-    logcatProcess.stderr.on('data', (data) => {
-        const logData = data.toString();
-        if (/exception|error|fatal/i.test(logData)) {
-            log(`[LOGCAT] ${logData}`);
-       }
-    });
-
     logcatProcess.on('close', (code) => {
         log(`Logcat process exited with code ${code}`);
     });
 
-
      // Cleanup on exit
      logcatProcess.on('SIGINT', () => {
         stopLogcat();
-        log('📦 Stopped logging.');
-        stream.end();
-        logcatProcess.exit();
     });
 }
 
