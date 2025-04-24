@@ -1,0 +1,26 @@
+{
+    "CREATE_TEAM": {
+        "keywords": ["TIPS"],
+        "timeout": 50
+    },
+    "HOME": {
+        "keywords": ["Home", "My Matches"],
+        "timeout": 120
+    },
+    "LOGIN": {
+        "keywords": ["Login"],
+        "timeout": 10
+    },
+    "WEB_VIEW": {
+        "keywords": ["android.webkit.WebView"],
+        "timeout": 50
+    },
+    "ALL_CONTESTS": {
+        "keywords": ["All Contests","My Contests","Expert Teams","My Teams","Create Team"],
+        "timeout": 50
+    },
+    "LEADERBOARD": {
+        "keywords": ["Leaderboard","Winnings"],
+        "timeout": 50
+    }
+}

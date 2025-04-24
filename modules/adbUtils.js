@@ -1,0 +1,46 @@
+const { exec, spawn } = require('child_process');
+const { log, monkeyLogs } = require('./logger'); // Assuming logger.js exists
+
+function execCmd(cmd) {
+    return new Promise((resolve, reject) => {
+        exec(cmd, (err, stdout, stderr) => {
+            if (err) {
+                const errorMessage = `Command failed: ${cmd}\nError: ${stderr || err.message}`;
+                console.error(errorMessage); // Log the error for debugging
+                return reject(new Error(errorMessage)); // Reject with an Error object
+            }
+            if (stderr) {
+                console.warn(`Command executed with warnings: ${cmd}\nWarning: ${stderr}`);
+            }
+            resolve(stdout.trim()); // Resolve with the trimmed stdout
+        });
+    });
+}
+
+async function runCommand(cmd, label) {
+    return new Promise((resolve, reject) => {
+        exec(cmd, (err, stdout, stderr) => {
+            if (err) {
+                const errorMessage = `Command failed: ${cmd}\nError: ${stderr || err.message}`;
+                console.error(errorMessage); // Log the error for debugging
+                return reject(new Error(errorMessage)); // Reject with an Error object
+            }
+            if (stderr) {
+                console.warn(`Command executed with warnings: ${cmd}\nWarning: ${stderr}`);
+            }
+            resolve(stdout.trim()); // Resolve with the trimmed stdout
+        });
+    });
+}
+
+
+
+function spawnCmd(cmd, args) {
+    return spawn(cmd, args);
+}
+
+module.exports = {
+    execCmd,
+    spawnCmd,
+    runCommand
+};
