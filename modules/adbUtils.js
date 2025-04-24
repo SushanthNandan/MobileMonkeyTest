@@ -1,10 +1,14 @@
 const { exec, spawn } = require('child_process');
 const { log, monkeyLogs } = require('./logger'); // Assuming logger.js exists
 
-function execCmd(cmd) {
+function execCmd(cmd, ignoreNonZeroExit = false) {
     return new Promise((resolve, reject) => {
         exec(cmd, (err, stdout, stderr) => {
             if (err) {
+                if (ignoreNonZeroExit && err.code === 1) {
+                    monkeyLogs(`No matches found for command: ${cmd}`);
+                    return resolve(''); // Resolve with an empty string
+                }
                 const errorMessage = `Command failed: ${cmd}\nError: ${stderr || err.message}`;
                 console.error(errorMessage); // Log the error for debugging
                 return reject(new Error(errorMessage)); // Reject with an Error object
@@ -16,6 +20,7 @@ function execCmd(cmd) {
         });
     });
 }
+
 
 async function runCommand(cmd, label) {
     return new Promise((resolve, reject) => {

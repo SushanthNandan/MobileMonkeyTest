@@ -1,0 +1,13 @@
+{
+    "seed": "1",
+    "throttle": "0",
+    "event-count": "5000",
+    "pct-syskeys": "2",
+    "pct-touch": "70",
+    "pct-majornav": "2",
+    "pct-motion": "2",
+    "pct-trackball": "15",
+    "pct-nav": "2",
+    "pct-anyevent": "15",
+    "pct-appswitch": "2"
+}

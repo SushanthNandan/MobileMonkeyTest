@@ -2,18 +2,55 @@ const { execCmd ,spawnCmd} = require('./adbUtils');
 const { log ,monkeyLogs} = require('./logger');
 const { delay } = require('./systemUtils');
 const {  setScreenshotFlag } = require('./screenshotUtils');
+const fs = require('fs');
 
 let monkeyProcess = null;
+
+
+function buildMonkeyCommand(configFile, packageName) {
+    const config = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+    const args = ['shell', 'monkey'];
+
+    if (packageName) {
+        args.push('-p', packageName);
+    }
+
+    if (config['event-count']) {
+        args.push('-v', config['event-count']);
+    }
+
+    if (config.seed) {
+        args.push('-s', config.seed);
+    }
+
+    if (config.throttle) {
+        args.push('--throttle', config.throttle);
+    }
+
+    for (const [key, value] of Object.entries(config)) {
+        if (key.startsWith('pct-')) {
+            args.push(`--${key}`, value);
+        }
+    }
+
+    //Other Config apart from json file
+    args.push('--hprof');
+
+    return args;
+}
 
 async function startMonkey(packageName) {
     log('Starting Monkey...');
     monkeyLogs('Starting Monkey...');
-    monkeyProcess = spawnCmd('adb', ['shell', 'monkey', '-s', '50', '--throttle', '0', '--pct-syskeys', '10', '--pct-touch', '50', '--pct-majornav', '10', '-p', packageName, '-v', '10000']);
+    const monkeyArgs = buildMonkeyCommand('monkey_config.json', packageName);
+    monkeyLogs(`Running command: adb ${monkeyArgs.join(' ')}`);
+    monkeyProcess = spawnCmd('adb', monkeyArgs);
     monkeyProcess.stdout.on('data', data => monkeyLogs(`[Monkey] ${data}`));
     monkeyProcess.on('close', code => {
         log(`🐒 Monkey exited with code ${code}`);
         monkeyLogs(`🐒 Monkey exited with code ${code}`);
         setScreenshotFlag(false);
+        process.exit(code);
     });
 }
 

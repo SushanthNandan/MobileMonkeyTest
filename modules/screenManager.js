@@ -39,11 +39,13 @@ async function attemptRecovery(currentScreen) {
 
 async function resetAppState() {
     await pauseMonkey();
+    console.warn('Resetting app state...');
     log('Resetting app state...');
     monkeyLogs('Resetting app state...');
     await execCmd(`adb shell am force-stop ${PACKAGE_NAME}`);
     await delay(5000);
     log('Starting app again...');
+    console.warn('Starting app again...');
     monkeyLogs('Starting app again...');
     await execCmd(`adb shell am start -n ${ACTIVITY_NAME}`);
     setScreenTimers({}); // Reset the screenTimers
@@ -55,20 +57,12 @@ async function resetAppState() {
 async function getCurrentScreen() {
     await pauseMonkey();
     monkeyLogs('Getting current screen...');
-    await execCmd('adb shell uiautomator dump');
-    await delay(5000);
-    await execCmd('adb pull /sdcard/window_dump.xml');
-    // Search for Crash "RELAUNCH"
-    let output = '';
-    try {
-        output = await execCmd('grep "RELAUNCH" window_dump.xml');
-    } catch (err) {
-       // monkeyLogs('No "Crash" found so far 👏');
-    }
+    await execCmd('adb shell uiautomator dump & adb pull /sdcard/window_dump.xml');
+    let output = await execCmd('grep "RELAUNCH" window_dump.xml',true);
     if (output) {
         console.warn('⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔ Crash detected. ❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌');
         log('⛔ Crash detected. ❌');
-        
+        monkeyLogs('⛔ Crash detected. ❌');
     }
     resumeMonkey();
     const xml = fs.readFileSync('window_dump.xml', 'utf8');
@@ -77,6 +71,7 @@ async function getCurrentScreen() {
     
     for (const [screen, config] of Object.entries(screenConfig)) {
         if (config.keywords.some(keyword => nodes.includes(keyword))) {
+            console.warn(`Current Screen: ${screen}`);
             return screen;
         }
     }

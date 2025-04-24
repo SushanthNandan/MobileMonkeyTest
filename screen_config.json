@@ -1,4 +1,8 @@
 {
+    "PLAY_WITH_FRIENDS": {
+        "keywords": ["Go Ahead"],
+        "timeout": 10
+    },
     "CREATE_TEAM": {
         "keywords": ["TIPS"],
         "timeout": 50

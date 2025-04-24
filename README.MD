@@ -1,11 +1,5 @@
-Column	Meaning
-PSS (Proportional Set Size)	Memory used by app, adjusted for shared libs. Best metric for memory usage.
-Private Dirty	Memory uniquely used by the app (not shared with others).
-Private Clean	Shared memory that's not modified.
-SwapPss	How much memory is swapped out to disk (slows down the app).
-Heap Size	Total size allocated to the app's heap (native or Dalvik).
-Heap Alloc	How much heap memory is currently used.
-Heap Free	How much heap memory is available.
+Command to run : 
+node monkey_runner.js --app=my11circle --timeout=1
 
 Key Entries
 
