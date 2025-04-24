@@ -17,7 +17,7 @@ const ACTIVITY_NAME = appConfig.activityName;
 const PROCCESS_NAME = appConfig.processName;
 
 
-async function mainLoop() {x
+async function mainLoop() {
     // Poll CPU, Memory, Framerate
     setInterval(async () => {
         try {
