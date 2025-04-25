@@ -49,16 +49,15 @@ async function startMonkey(packageName) {
     monkeyProcess.on('close', code => {
         log(`🐒 Monkey exited with code ${code}`);
         monkeyLogs(`🐒 Monkey exited with code ${code}`);
-        setScreenshotFlag(false);
-        process.exit(code);
     });
+    await delay(10000);
 }
 
 async function pauseMonkey() {
     log('Pausing Monkey...');
     monkeyLogs('Pausing Monkey...');
     await execCmd(`adb shell kill -STOP $(adb shell ps -ef | grep monkey | awk '{print $2}')`);
-    await delay(5000);
+    await delay(60000);
 }
 
 async function resumeMonkey() {
@@ -70,8 +69,10 @@ async function resumeMonkey() {
 
 async function stopMonkey() {
     log('Stopping Monkey...');
+    monkeyLogs('Stopping Monkey...');
     await execCmd(`adb shell kill $(adb shell ps -ef | grep monkey | awk '{print $2}')`);
-    if (monkeyProcess) monkeyProcess.kill();
+   // if (monkeyProcess) monkeyProcess.kill();
+    await delay(30000);
 }
 
 module.exports = {

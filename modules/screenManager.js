@@ -3,9 +3,13 @@ const fs = require('fs');
 const xml2js = require('xml2js');
 const { log ,monkeyLogs} = require('./logger');
 const { delay } = require('./systemUtils');
-const { resumeMonkey,pauseMonkey } = require('./monkeyController');
+const { resumeMonkey,pauseMonkey, stopMonkey, startMonkey } = require('./monkeyController');
 const { loadAppConfig } = require('./appConfigLoader');
 const { setScreenTimers, getScreenTimers } = require('./stateManager');
+const { takeScreenshot, setScreenshotFlag } = require('./screenshotUtils');
+
+const Tesseract = require('tesseract.js');
+const path = require('path');
 
 const visitedDeeplinks = new Set(); // Track visited deep links in the current session
 const deeplinkConfig = JSON.parse(fs.readFileSync('deeplink_config.json', 'utf8'));
@@ -31,9 +35,11 @@ async function attemptRecovery(currentScreen) {
     monkeyLogs('Attempting recovery...');
     monkeyLogs('Screen stuck. Resetting app...');
     console.warn('Screen stuck. Resetting app...');
+    setScreenTimers({}); // Reset the screenTimers
 
-    await pauseMonkey();
-   
+    await stopMonkey();
+    //await pauseMonkey();
+
     const appName = appConfig.appName.toLowerCase(); // Get the app name (e.g., "my11circle" or "rummycircle")
     const deeplinks = deeplinkConfig[appName]?.deeplinks || [];
 
@@ -50,39 +56,50 @@ async function attemptRecovery(currentScreen) {
         console.warn(`Launching deep link: ${deeplink}`);
         monkeyLogs(`Launching deep link: ${deeplink}`);
         await execCmd(`adb shell am start -n "${ACTIVITY_NAME}" -a android.intent.action.VIEW -d "${deeplink}"`);
-        await delay(10000);
         console.warn('Waiting for the app to load...');
+        await delay(10000);
     }
 
-    setScreenTimers({}); // Reset the screenTimers
-    await delay(5000);
-    await resumeMonkey();
+
+   //await resumeMonkey();
+   await startMonkey(PACKAGE_NAME);
 
 }
 
 
 
 async function getCurrentScreen() {
-    await pauseMonkey();
+ 
     monkeyLogs('Getting current screen...');
-    await execCmd('adb shell uiautomator dump & adb pull /sdcard/window_dump.xml');
-    let output = await execCmd('grep "RELAUNCH" window_dump.xml',true);
-    if (output) {
+    const filename = await takeScreenshot();
+    const imagePath = path.resolve(process.cwd(), 'screenshots',  path.basename(filename)); // Fix the path
+
+    const result = await Tesseract.recognize(
+      imagePath,
+      'eng',
+      {
+        //logger: m => console.log(m), // logs progress
+      }
+    );
+
+    console.log('\n=== Detected Text ===\n');
+    console.log(result.data.text);
+    const detectedText = result.data.text; // Extract the detected text
+
+    if (detectedText.includes('RELAUNCH')) {
         console.warn('⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔ Crash detected. ❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌');
         log('⛔ Crash detected. ❌');
         monkeyLogs('⛔ Crash detected. ❌');
     }
-    resumeMonkey();
-    const xml = fs.readFileSync('window_dump.xml', 'utf8');
-    const parsed = await xml2js.parseStringPromise(xml);
-    const nodes = JSON.stringify(parsed);
-    
+     
+     // Check if the detected text matches any screen configuration keywords
     for (const [screen, config] of Object.entries(screenConfig)) {
-        if (config.keywords.some(keyword => nodes.includes(keyword))) {
+        if (config.keywords.some(keyword => detectedText.includes(keyword))) {
             console.warn(`Current Screen: ${screen}`);
             return screen;
         }
     }
+
     console.error('Unknown Screen : if you want to configure this screen, configure it in screen_config.json file');
     return 'Unknown';
 }
