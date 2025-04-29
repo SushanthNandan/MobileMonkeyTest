@@ -7,9 +7,11 @@ const { resumeMonkey,pauseMonkey, stopMonkey, startMonkey } = require('./monkeyC
 const { loadAppConfig } = require('./appConfigLoader');
 const { setScreenTimers, getScreenTimers } = require('./stateManager');
 const { takeScreenshot, setScreenshotFlag } = require('./screenshotUtils');
+const path = require('path');
+
+const crashConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '../config/crash.json'), 'utf8')); // Load crash.json
 
 const Tesseract = require('tesseract.js');
-const path = require('path');
 
 const visitedDeeplinks = new Set(); // Track visited deep links in the current session
 
@@ -27,7 +29,7 @@ const PROCCESS_NAME = appConfig.processName;
 const screenConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '../config/screen_config.json'), 'utf8'));
 
 const screenLimits = Object.fromEntries(
-    Object.entries(screenConfig).map(([screen, config]) => [screen, config.timeout])
+    Object.entries(screenConfig[appConfig.appName.toLowerCase()] || {}).map(([screen, config]) => [screen, config.timeout])
 );
 
 function getScreenLimits() {
@@ -87,23 +89,34 @@ async function getCurrentScreen() {
 
     console.log('\n=== Detected Text ===\n');
     console.log(result.data.text);
-    const detectedText = result.data.text; // Extract the detected text
 
-    if (detectedText.includes('RELAUNCH')) {
+    const detectedText = result.data.text; // Extract the detected text
+    const appName = appConfig.appName.toLowerCase(); // Get the app name (e.g., "my11circle" or "rummycircle")
+    const crashKeywords = crashConfig[appName] || []; // Get crash keywords for the product
+    console.log('Crash Keywords:', crashKeywords);
+
+    // Check if detected text contains any crash keywords
+    if (crashKeywords.some(keyword => detectedText.includes(keyword))) {
         console.warn('⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔ Crash detected. ❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌');
         log('⛔ Crash detected. ❌');
         monkeyLogs('⛔ Crash detected. ❌');
+        setScreenshotFlag(false); // Disable screenshots
+        await stopMonkey();
+        // Exit the process
+        process.exit(1);
     }
      
-     // Check if the detected text matches any screen configuration keywords
-    for (const [screen, config] of Object.entries(screenConfig)) {
+    const productScreenConfig = screenConfig[appName] || {}; // Get screen config for the product
+    console.log('Product Screen Config:', productScreenConfig);
+    // Check if the detected text matches any screen configuration keywords
+    for (const [screen, config] of Object.entries(productScreenConfig)) {
         if (config.keywords.some(keyword => detectedText.includes(keyword))) {
             console.warn(`Current Screen: ${screen}`);
             return screen;
         }
     }
 
-    console.error('Unknown Screen : if you want to configure this screen, configure it in screen_config.json file');
+    console.error('Unknown Screen: If you want to configure this screen, configure it in screen_config.json file');
     return 'Unknown';
 }
 

@@ -1,46 +1,93 @@
 {
-    "PLAY_WITH_FRIENDS": {
-        "keywords": ["Go Ahead"],
-        "timeout": 10
-    },
-    "CREATE_TEAM": {
-        "keywords": ["TIPS"],
-        "timeout": 10
-    },
-    "HOME": {
-        "keywords": ["Home", "My Matches"],
-        "timeout": 10
-    },
-    "LOGIN": {
-        "keywords": ["Login"],
-        "timeout": 10
-    },
-    "WEB_VIEW": {
-        "keywords": ["android.webkit.WebView"],
-        "timeout": 10
-    },
-    "ALL_CONTESTS": {
-        "keywords": ["All Contests","My Contests","Expert Teams","My Teams","Create Team"],
-        "timeout": 5
-    },
-    "LEADERBOARD": {
-        "keywords": ["Leaderboard","Winnings"],
-        "timeout": 10
-    },
-    "MORE_MENU": {
-        "keywords": ["Account Settings"],
-        "timeout": 10
-    },
-    "MY_WALLET": {
-        "keywords": ["Winning Balance"],
-        "timeout": 10
-    },
-    "RUMMY_LOBBY": {
-        "keywords": ["Rumble"],
-        "timeout": 10
-    },
-    "NETWORK_EFFECT_PAGE": {
-        "keywords": ["Skill Score"],
-        "timeout": 10
-    }
+    "my11circle": {
+                    "PLAY_WITH_FRIENDS": {
+                        "keywords": ["Go Ahead"],
+                        "timeout": 10
+                    },
+                    "CREATE_TEAM": {
+                        "keywords": ["TIPS"],
+                        "timeout": 10
+                    },
+                    "HOME": {
+                        "keywords": ["Home", "My Matches"],
+                        "timeout": 10
+                    },
+                    "LOGIN": {
+                        "keywords": ["Login"],
+                        "timeout": 10
+                    },
+                    "WEB_VIEW": {
+                        "keywords": ["android.webkit.WebView"],
+                        "timeout": 10
+                    },
+                    "ALL_CONTESTS": {
+                        "keywords": ["All Contests","My Contests","Expert Teams","My Teams","Create Team"],
+                        "timeout": 5
+                    },
+                    "LEADERBOARD": {
+                        "keywords": ["Leaderboard","Winnings"],
+                        "timeout": 10
+                    },
+                    "MORE_MENU": {
+                        "keywords": ["Account Settings"],
+                        "timeout": 10
+                    },
+                    "MY_WALLET": {
+                        "keywords": ["Winning Balance"],
+                        "timeout": 10
+                    },
+                    "RUMMY_LOBBY": {
+                        "keywords": ["Rumble"],
+                        "timeout": 10
+                    },
+                    "NETWORK_EFFECT_PAGE": {
+                        "keywords": ["Skill Score"],
+                        "timeout": 10
+                    }
+    },"my11circle-prod": {
+                    "PLAY_WITH_FRIENDS": {
+                        "keywords": ["Go Ahead"],
+                        "timeout": 10
+                    },
+                    "CREATE_TEAM": {
+                        "keywords": ["TIPS"],
+                        "timeout": 10
+                    },
+                    "HOME": {
+                        "keywords": ["Home", "My Matches"],
+                        "timeout": 10
+                    },
+                    "LOGIN": {
+                        "keywords": ["Login"],
+                        "timeout": 10
+                    },
+                    "WEB_VIEW": {
+                        "keywords": ["android.webkit.WebView"],
+                        "timeout": 10
+                    },
+                    "ALL_CONTESTS": {
+                        "keywords": ["All Contests","My Contests","Expert Teams","My Teams","Create Team"],
+                        "timeout": 5
+                    },
+                    "LEADERBOARD": {
+                        "keywords": ["Leaderboard","Winnings"],
+                        "timeout": 10
+                    },
+                    "MORE_MENU": {
+                        "keywords": ["Account Settings"],
+                        "timeout": 10
+                    },
+                    "MY_WALLET": {
+                        "keywords": ["Winning Balance"],
+                        "timeout": 10
+                    },
+                    "RUMMY_LOBBY": {
+                        "keywords": ["Rumble"],
+                        "timeout": 10
+                    },
+                    "NETWORK_EFFECT_PAGE": {
+                        "keywords": ["Skill Score"],
+                        "timeout": 10
+                    }
+    }      
 }
