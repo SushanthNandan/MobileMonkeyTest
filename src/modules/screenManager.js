@@ -12,7 +12,9 @@ const Tesseract = require('tesseract.js');
 const path = require('path');
 
 const visitedDeeplinks = new Set(); // Track visited deep links in the current session
-const deeplinkConfig = JSON.parse(fs.readFileSync('deeplink_config.json', 'utf8'));
+
+const deeplinkConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '../config/deeplink_config.json'), 'utf8'));
+
 const { SS_PATH } = require('./config'); // Import the global path
 
 
@@ -22,7 +24,7 @@ const PACKAGE_NAME = appConfig.packageName;
 const ACTIVITY_NAME = appConfig.activityName;
 const PROCCESS_NAME = appConfig.processName;
 
-const screenConfig = JSON.parse(fs.readFileSync('screen_config.json', 'utf8'));
+const screenConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '../config/screen_config.json'), 'utf8'));
 
 const screenLimits = Object.fromEntries(
     Object.entries(screenConfig).map(([screen, config]) => [screen, config.timeout])

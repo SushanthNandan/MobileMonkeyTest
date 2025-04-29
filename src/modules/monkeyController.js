@@ -2,12 +2,15 @@ const { execCmd ,spawnCmd} = require('./adbUtils');
 const { log ,monkeyLogs} = require('./logger');
 const { delay } = require('./systemUtils');
 const fs = require('fs');
+const path = require('path');
 
 let monkeyProcess = null;
 
 
 function buildMonkeyCommand(configFile, packageName) {
-    const config = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+
+    const config = JSON.parse(fs.readFileSync(path.join(__dirname, `../config/${configFile}`), 'utf8'));
+
     const args = ['shell', 'monkey'];
 
     if (packageName) {
