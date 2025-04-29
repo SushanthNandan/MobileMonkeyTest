@@ -3,27 +3,46 @@ const { log } = require('./logger'); // Assuming logger.js exists
 
 let logcatProcess = null;
 
-function startLogcat() {
-    log('Starting logcat...');
-    logcatProcess = spawn('adb', ['logcat']);
+function startLogcat(packageName) {
+    log(`Starting logcat for package: ${packageName}...`);
 
-    logcatProcess.stdout.on('data', (data) => {
-        const logData = data.toString();
-        if (/exception|error|fatal/i.test(logData)) {
-            log(`[LOGCAT] ${logData}`);
+    // Get the PID of the app
+    const pidCommand = spawn('adb', ['shell', 'pidof', packageName]);
+
+    pidCommand.stdout.on('data', (data) => {
+        const pid = data.toString().trim();
+        if (!pid) {
+            log(`No PID found for package: ${packageName}`);
+            return;
+        }
+
+        log(`PID for ${packageName}: ${pid}`);
+
+        // Start logcat with the PID
+        logcatProcess = spawn('adb', ['logcat', `--pid=${pid}`]);
+
+        logcatProcess.stdout.on('data', (logData) => {
+            const logString = logData.toString();
+            if (/exception|error|fatal/i.test(logString)) {
+                log(`[LOGCAT] ${logString}`);
+            }
+        });
+
+        logcatProcess.on('close', (code) => {
+            log(`Logcat process exited with code ${code}`);
+        });
+    });
+
+    pidCommand.stderr.on('data', (data) => {
+        log(`Error getting PID for ${packageName}: ${data.toString()}`);
+    });
+
+    pidCommand.on('close', (code) => {
+        if (code !== 0) {
+            log(`PID command exited with code ${code}`);
         }
     });
-
-    logcatProcess.on('close', (code) => {
-        log(`Logcat process exited with code ${code}`);
-    });
-
-     // Cleanup on exit
-     logcatProcess.on('SIGINT', () => {
-        stopLogcat();
-    });
 }
-
 
 
 function stopLogcat() {

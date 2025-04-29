@@ -66,7 +66,7 @@ async function mainLoop(durationInMinutes) {
 
 
     // Start logcat and pass a callback for additional logging
-    startLogcat();
+    startLogcat(PACKAGE_NAME);
 
 
  /*    setInterval(() => {

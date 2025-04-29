@@ -12,7 +12,20 @@ if (!process.env.GOOGLE_APPLICATION_CREDENTIALS || !project) {
 
 // 🔁 Find latest log file
 function getLatestLogFile(logDir = './logs') {
-  const files = fs.readdirSync(logDir)
+  
+    // Resolve the log directory relative to the project root
+    let resolvedLogDir = path.resolve(process.cwd(), logDir); // Use process.cwd() instead of __dirname
+    console.log(`🗂 Original log directory: ${resolvedLogDir}`);
+  
+    // Replace 'backend' with 'logs' in the resolved path
+    if (resolvedLogDir.includes('backend')) {
+      resolvedLogDir = resolvedLogDir.replace('backend/','');
+    }
+    console.log(`🗂 Updated log directory: ${resolvedLogDir}`);
+  
+    logDir = resolvedLogDir;
+    
+    const files = fs.readdirSync(logDir)
     .filter(f => f.startsWith('device_log_') && f.endsWith('.txt'))
     .map(f => ({
       name: f,
@@ -52,6 +65,9 @@ Analyze the following Android app log data and provide a clear summary:
 - 🚨 Warnings (e.g. memory leaks)
 - FATAL EXCEPTIONs or ANRs
 
+Also return the data properly formated it , add line breaks
+
+
 """
 ${appText}
 """
@@ -63,9 +79,13 @@ ${appText}
   const output = response.candidates?.[0]?.content?.parts?.[0]?.text;
   console.log('\n📦 Vertex AI Gemini Summary:\n');
   console.log(output || '❌ No output from Gemini');
+  return output || '❌ No output from Gemini';
 }
 
-// 🚀 Run it
-const latestLog = getLatestLogFile();
-console.log(`🗂 Using latest log file: ${latestLog}`);
-summarizeAppFromFile(latestLog);
+
+
+
+module.exports = {
+  summarizeAppFromFile,
+  getLatestLogFile,
+};

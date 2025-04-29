@@ -3,6 +3,7 @@ const Run = require('../models/run');
 const Screenshot = require('../models/Screenshot');
 const path = require('path');
 const fs = require('fs');
+const { summarizeAppFromFile, getLatestLogFile } = require('../ai-summary');
 
 const router = express.Router();
 
@@ -46,11 +47,26 @@ router.get('/screenshots/:runId', async (req, res) => {
     res.json(screenshots);
 });
 
+// AI Summary Endpoint
+router.get('/ai-summary', async (req, res) => {
+    const { runId } = req.query; // Get runId from query parameters
+    try {
+        console.log(`🗂  log file: ${runId}`);
+        const logDir = `logs/${runId}`;
+        const latestLog = getLatestLogFile(logDir); // Get the latest log file
+        console.log(`🗂 Using latest log file: ${latestLog}`);
+        const summary = await summarizeAppFromFile(latestLog); // Generate the AI summary
+        res.json({ success: true, summary });
+       
+    } catch (error) {
+        console.error('Error generating AI summary:', error);
+        res.status(500).json({ success: false, error: 'Failed to generate AI summary' });
+    }
+});
 
 router.get('/directories', (req, res) => {
     const parentDirectory = path.resolve(process.cwd(), '..');
     const imagesPath = path.join(parentDirectory, 'frontend/public/images');
-    
     try {
         const directories = fs.readdirSync(imagesPath, { withFileTypes: true })
             .filter((dirent) => dirent.isDirectory())

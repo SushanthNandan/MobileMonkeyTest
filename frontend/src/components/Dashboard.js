@@ -30,6 +30,9 @@ function Dashboard() {
     const [hoveredScreenshot, setHoveredScreenshot] = useState(null);
     const [directories, setDirectories] = useState([]); // List of directories
     const [selectedDirectory, setSelectedDirectory] = useState('dynamic_path'); // Selected directory
+    const [isLoading, setIsLoading] = useState(false); // Loading state for AI summary
+    const [aiSummary, setAISummary] = useState(''); // AI summary text
+    const [showOverlay, setShowOverlay] = useState(false); // Overlay visibility
 
     useEffect(() => {
         const fetchData = async () => {
@@ -59,6 +62,31 @@ function Dashboard() {
         }
         fetchDirectories();
     }, [selectedDirectory]);
+
+    const handleAISummary = async () => {
+        setIsLoading(true);
+        setAISummary(''); // Clear previous summary
+        try {
+            const response = await axios.get('http://localhost:5001/api/ai-summary', {
+                params: { runId: selectedDirectory }, // Pass runId in the request
+            });
+            if (response.data.success) {
+                setAISummary(response.data.summary); // Set the AI summary text
+                setShowOverlay(true); // Show the overlay
+            } else {
+                setAISummary('Failed to generate AI summary. Check the console for details.');
+            }
+        } catch (error) {
+            console.error('Error generating AI summary:', error);
+            setAISummary('Failed to generate AI summary. Check the console for details.');
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const handleCloseOverlay = () => {
+        setShowOverlay(false);
+    };
 
     const handleDirectoryChange = (event) => {
         setSelectedDirectory(event.target.value);
@@ -168,8 +196,32 @@ function Dashboard() {
                             className="img-fluid rounded shadow"
                             style={{ maxWidth: '400px' }}
                         />
-                    </div>
+                    </div> 
                 )}
+
+                 {/* AI Summary Button */}
+            <div className="text-center mt-4">
+                <button
+                    className="btn btn-primary"
+                    onClick={handleAISummary}
+                    disabled={isLoading || selectedDirectory === 'dynamic_path'}
+                >
+                    {isLoading ? 'Generating AI Summary...' : 'View AI Summary'}
+                </button>
+            </div>
+
+            {/* AI Summary Overlay */}
+            {showOverlay && (
+                <div className="overlay">
+                    <div className="overlay-content">
+                        <h5>AI Summary</h5>
+                        <pre>{aiSummary || 'No summary available.'}</pre> {/* Use <pre> for formatted text */}
+                        <button className="btn btn-secondary" onClick={handleCloseOverlay}>
+                            Close
+                        </button>
+                    </div>
+                </div>
+            )}
                 <h3 className="mb-3">Real-Time Data</h3>
                 <table className="table table-striped table-bordered">
                     <thead className="thead-dark">
