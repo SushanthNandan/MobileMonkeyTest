@@ -1,0 +1,12 @@
+const mongoose = require('mongoose');
+
+const RunSchema = new mongoose.Schema({
+    runId: { type: String, required: true },
+    timestamp: { type: Date, default: Date.now },
+    cpu: { type: String, required: true },
+    memory: { type: String, required: true },
+    frameRate: { type: String, required: true },
+    screenshotPath: { type: String, required: true },
+});
+
+module.exports = mongoose.model('Run', RunSchema);

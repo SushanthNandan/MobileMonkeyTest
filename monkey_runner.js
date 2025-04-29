@@ -7,6 +7,7 @@ const { log ,monkeyLogs} = require('./modules/logger');
 const {runCommand} = require('./modules/adbUtils');
 const { loadAppConfig } = require('./modules/appConfigLoader');
 const { getScreenTimers, setScreenTimers, updateScreenTimer } = require('./modules/stateManager');
+const { runId} = require('./modules/config'); // Import the global path
 
 
 
@@ -36,10 +37,27 @@ async function mainLoop(durationInMinutes) {
             log( cpuOutput);
             //console.log('CPU Output:', cpuOutput);
 
+             // Extract CPU, memory, and frame rate from the output
+             const cpu = extractCpu(cpuOutput);
+             const { totalMemory, swapMemory } = extractMemory(cpuOutput);
+
+             const frameRate = extractFrameRate(cpuOutput);
+ 
+             console.log('CPU:', cpu);
+             console.log('Total Memory:', totalMemory);
+             console.log('Swap Memory:', swapMemory);
+             console.log('Frame Rate:', frameRate);
+     
+             // Take a screenshot and get its path
+             const screenshotPath = await takeScreenshot();
+ 
+             // Send data to the backend
+             await sendDataToBackend(runId, cpu, totalMemory, frameRate, screenshotPath);
+
         } catch (err) {
             console.error('Error running command:', err);
         }
-    }, 5000);
+    }, 1000);
 
     // Every minute, make sure Wi-Fi is ON
     setInterval(() => {
@@ -51,10 +69,10 @@ async function mainLoop(durationInMinutes) {
     startLogcat();
 
 
-    setInterval(() => {
+ /*    setInterval(() => {
         takeScreenshot();
     }, 3000);
-
+ */
     while (true) {
         try {
 
@@ -105,6 +123,51 @@ const timeoutInMinutes = timeoutArg ? parseInt(timeoutArg.split('=')[1], 10) : 1
 if (isNaN(timeoutInMinutes) || timeoutInMinutes <= 0) {
     console.error('Invalid timeout value. Please provide a valid number of minutes using --timeout=<minutes>.');
     process.exit(1); // Exit with an error code
+}
+
+
+function extractCpu(output) {
+    // Extract CPU usage from the first line
+    const match = output.match(/S\s+([\d.]+)\s+/); // Example: "S  24.2"
+    return match ? `${match[1]}%` : 'N/A';
+}
+
+function extractMemory(output) {
+    // Extract TOTAL memory usage from the "TOTAL" line in the MEMINFO section
+    const totalMatch = output.match(/TOTAL:\s+(\d+)/); // Example: "TOTAL:   240565"
+    const totalMemory = totalMatch ? `${(parseInt(totalMatch[1], 10) / 1024).toFixed(2)} MB` : 'N/A'; // Convert KB to MB
+
+    // Extract TOTAL SWAP PSS from the "TOTAL SWAP PSS" line
+    const swapMatch = output.match(/TOTAL SWAP PSS:\s+(\d+)/); // Example: "TOTAL SWAP PSS:    56148"
+    const swapMemory = swapMatch ? `${(parseInt(swapMatch[1], 10) / 1024).toFixed(2)} MB` : 'N/A'; // Convert KB to MB
+
+    return { totalMemory, swapMemory };
+}
+
+function extractFrameRate(output) {
+    // Extract Janky frames percentage from the "Janky frames" line
+    const match = output.match(/Janky frames:\s+\d+\s+\(([\d.]+)%\)/); // Example: "Janky frames: 3214 (18.11%)"
+    return match ? `${match[1]}%` : 'N/A';
+}
+
+const axios = require('axios');
+
+async function sendDataToBackend(runId, cpu, memory, frameRate, screenshotPath) {
+    const data = {
+        runId,
+        cpu,
+        memory,
+        frameRate,
+        screenshotPath,
+        timestamp: new Date(),
+    };
+
+    try {
+        await axios.post('http://localhost:5001/api/runs', data);
+        console.log('Data sent to backend:', data);
+    } catch (err) {
+        console.error('Failed to send data to backend:', err.message);
+    }
 }
 
 mainLoop(timeoutInMinutes);

@@ -1,7 +1,6 @@
 const { execCmd ,spawnCmd} = require('./adbUtils');
 const { log ,monkeyLogs} = require('./logger');
 const { delay } = require('./systemUtils');
-const {  setScreenshotFlag } = require('./screenshotUtils');
 const fs = require('fs');
 
 let monkeyProcess = null;

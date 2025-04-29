@@ -1,6 +1,7 @@
 const fs = require('fs');
+const { runId } = require('./config'); // Import the global path
 
-const logDir = 'logs';
+const logDir = `logs/${runId}`;
 if (!fs.existsSync(logDir)) {
     fs.mkdirSync(logDir);
 }

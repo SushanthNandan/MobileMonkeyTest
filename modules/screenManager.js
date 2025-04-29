@@ -13,6 +13,7 @@ const path = require('path');
 
 const visitedDeeplinks = new Set(); // Track visited deep links in the current session
 const deeplinkConfig = JSON.parse(fs.readFileSync('deeplink_config.json', 'utf8'));
+const { SS_PATH } = require('./config'); // Import the global path
 
 
 // Load the app configuration
@@ -72,7 +73,7 @@ async function getCurrentScreen() {
  
     monkeyLogs('Getting current screen...');
     const filename = await takeScreenshot();
-    const imagePath = path.resolve(process.cwd(), 'screenshots',  path.basename(filename)); // Fix the path
+    const imagePath = path.resolve(process.cwd(), SS_PATH,  path.basename(filename)); // Fix the path
 
     const result = await Tesseract.recognize(
       imagePath,

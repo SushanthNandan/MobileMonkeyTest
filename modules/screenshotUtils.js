@@ -1,12 +1,10 @@
-const fs = require('fs');
 const { spawn } = require('child_process');
+const fs = require('fs');
 const { log } = require('./logger'); // Assuming logger.js exists
 const { monkeyLogs } = require('./logger'); // Assuming monkeyLogs is part of logger.js
+const { SS_PATH } = require('./config'); // Import the global path
 
-// Ensure the screenshots directory exists
-if (!fs.existsSync('screenshots')) {
-    fs.mkdirSync('screenshots');
-}
+
 
 let ssFlag = true;
 
@@ -14,7 +12,7 @@ function takeScreenshot() {
     return new Promise((resolve, reject) => {
         if (ssFlag) {
             const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-            const filename = `screenshots/screen_${timestamp}.png`;
+            const filename = `${SS_PATH}/screen_${timestamp}.png`;
 
             const adb = spawn('adb', ['exec-out', 'screencap', '-p']);
             const output = [];
