@@ -78,5 +78,112 @@ router.get('/directories', (req, res) => {
     }
 });
 
+// API to update product-specific configurations
+router.post('/update-config', async (req, res) => {
+    const { product, configType, newConfig } = req.body; // Extract product, configType, and newConfig from the request body
+
+    try {
+        // Validate input
+        if (!product || !configType || !newConfig) {
+            return res.status(400).json({ success: false, error: 'Product, configType, and newConfig are required.' });
+        }
+
+        // Determine the config file to update
+         let configFilePath = path.resolve(process.cwd(), `../src/config/${configType}.json`); // Use process.cwd() instead of __dirname
+         console.log(`🗂 Original log directory: ${configFilePath}`);
+
+        if (!fs.existsSync(configFilePath)) {
+            return res.status(404).json({ success: false, error: `Config file ${configType}.json not found.` });
+        }
+
+        // Read the existing config file
+        const configData = JSON.parse(fs.readFileSync(configFilePath, 'utf8'));
+
+        // Update the specific product's configuration
+        configData[product] = {
+            ...configData[product], // Preserve existing keys for the product
+            ...newConfig // Override with new keys
+        };
+
+        // Write the updated config back to the file
+        fs.writeFileSync(configFilePath, JSON.stringify(configData, null, 4), 'utf8');
+
+        res.json({ success: true, message: `Configuration for ${product} updated successfully.` });
+    } catch (error) {
+        console.error('Error updating configuration:', error);
+        res.status(500).json({ success: false, error: 'Failed to update configuration.' });
+    }
+});
+
+router.post('/update-crash-config', async (req, res) => {
+    const { product, newConfig } = req.body; // Extract product and newConfig from the request body
+
+    try {
+        // Validate input
+        if (!product || !newConfig || !Array.isArray(newConfig)) {
+            return res.status(400).json({ success: false, error: 'Product and newConfig (as an array) are required.' });
+        }
+
+        // Path to crash.json
+        const configFilePath = path.resolve(process.cwd(), '../src/config/crash.json');
+        console.log(`🗂 Crash config file path: ${configFilePath}`);
+
+        if (!fs.existsSync(configFilePath)) {
+            return res.status(404).json({ success: false, error: 'Crash config file not found.' });
+        }
+
+        // Read the existing crash config file
+        const configData = JSON.parse(fs.readFileSync(configFilePath, 'utf8'));
+
+        // Update the specific product's configuration as an array
+        configData[product] = newConfig;
+
+        // Write the updated config back to the file
+        fs.writeFileSync(configFilePath, JSON.stringify(configData, null, 4), 'utf8');
+
+        res.json({ success: true, message: `Crash configuration for ${product} updated successfully.` });
+    } catch (error) {
+        console.error('Error updating crash configuration:', error);
+        res.status(500).json({ success: false, error: 'Failed to update crash configuration.' });
+    }
+});
+
+
+// Endpoint to update monkey configuration
+router.post('/update-monkey-config', async (req, res) => {
+    const { newConfig } = req.body; // Extract newConfig from the request body
+
+    try {
+        // Validate input
+        if (!newConfig || typeof newConfig !== 'object') {
+            return res.status(400).json({ success: false, error: 'newConfig (as an object) is required.' });
+        }
+
+        // Path to monkey_config.json
+        const configFilePath = path.resolve(process.cwd(), '../src/config/monkey_config.json');
+        console.log(`🗂 Monkey config file path: ${configFilePath}`);
+
+        if (!fs.existsSync(configFilePath)) {
+            return res.status(404).json({ success: false, error: 'Monkey config file not found.' });
+        }
+
+        // Read the existing monkey config file
+        const configData = JSON.parse(fs.readFileSync(configFilePath, 'utf8'));
+
+        // Update the global configuration
+        const updatedConfig = {
+            ...configData, // Preserve existing keys
+            ...newConfig // Override with new keys
+        };
+
+        // Write the updated config back to the file
+        fs.writeFileSync(configFilePath, JSON.stringify(updatedConfig, null, 4), 'utf8');
+
+        res.json({ success: true, message: 'Monkey configuration updated successfully.' });
+    } catch (error) {
+        console.error('Error updating monkey configuration:', error);
+        res.status(500).json({ success: false, error: 'Failed to update monkey configuration.' });
+    }
+});
 
 module.exports = router;
