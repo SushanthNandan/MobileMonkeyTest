@@ -3,7 +3,14 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node server.js",
+    "server": "pm2 start ecosystem.config.js --only smart-monkey-backend --env development",
+    "client": "pm2 start ecosystem.config.js --only smart-monkey-frontend --env development",
+    "dev": "pm2 start ecosystem.config.js --env development",
+    "prod": "pm2 start ecosystem.config.js --env production",
+    "stop": "pm2 stop all",
+    "install:all": "npm install && cd frontend && npm install",
+    "build": "cd frontend && npm run build"
   },
   "author": "",
   "license": "ISC",

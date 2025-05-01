@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
+import config from '../config'; // Add this import
+
 import {
     Chart as ChartJS,
     CategoryScale,
@@ -37,7 +39,7 @@ function Dashboard() {
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const response = await axios.get('http://localhost:5001/api/runs', {
+                const response = await axios.get(`${config.apiUrl}/api/runs`, {
                     params: { runId: selectedDirectory }, // Pass selectedDirectory as runId
                 });
                 console.log('Dashboard logs: Fetched data:', response.data);
@@ -49,7 +51,7 @@ function Dashboard() {
 
         const fetchDirectories = async () => {
             try {
-                const response = await axios.get('http://localhost:5001/api/directories');
+                const response = await axios.get(`${config.apiUrl}/api/directories`);
                 console.log('Fetched directories:', response.data);
                 setDirectories(response.data);
             } catch (error) {
@@ -67,7 +69,7 @@ function Dashboard() {
         setIsLoading(true);
         setAISummary(''); // Clear previous summary
         try {
-            const response = await axios.get('http://localhost:5001/api/ai-summary', {
+            const response = await axios.get(`${config.apiUrl}/api/ai-summary`, {
                 params: { runId: selectedDirectory }, // Pass runId in the request
             });
             if (response.data.success) {
