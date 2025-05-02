@@ -5,6 +5,7 @@ const dataRoutes = require('./routes/dataRoutes'); // Import the routes
 const cors = require('cors');
 const mongoose = require('mongoose');
 const path = require('path');
+const monkeyRoutes = require('./routes/monkeyRoutes');
 
 const app = express();
 const server = http.createServer(app);
@@ -17,6 +18,7 @@ app.use('/screenshots', (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*'); // Allow all origins
     next();
 }, express.static(path.join(__dirname, 'screenshots')));
+app.use('/api/monkey', monkeyRoutes);
 
 
 // MongoDB connection
@@ -34,7 +36,7 @@ app.use((err, req, res, next) => {
 
 
 
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5001;
 server.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
     console.log(`Environment: ${process.env.NODE_ENV}`);

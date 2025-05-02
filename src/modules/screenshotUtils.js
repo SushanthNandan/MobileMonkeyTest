@@ -3,8 +3,11 @@ const fs = require('fs');
 const { log } = require('./logger'); // Assuming logger.js exists
 const { monkeyLogs } = require('./logger'); // Assuming monkeyLogs is part of logger.js
 const { SS_PATH } = require('./config'); // Import the global path
+const { loadAppConfig } = require('./appConfigLoader');
 
 
+// Load the app configuration
+const {  deviceId } = loadAppConfig();
 
 let ssFlag = true;
 
@@ -13,8 +16,7 @@ function takeScreenshot() {
         if (ssFlag) {
             const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
             const filename = `${SS_PATH}/screen_${timestamp}.png`;
-
-            const adb = spawn('adb', ['exec-out', 'screencap', '-p']);
+            const adb = spawn('adb', ['-s', deviceId,'exec-out', 'screencap', '-p']);
             const output = [];
 
             adb.stdout.on('data', (chunk) => {

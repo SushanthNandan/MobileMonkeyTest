@@ -78,6 +78,7 @@ router.get('/directories', (req, res) => {
     }
 });
 
+
 // API to update product-specific configurations
 router.post('/update-config', async (req, res) => {
     const { product, configType, newConfig } = req.body; // Extract product, configType, and newConfig from the request body
@@ -183,6 +184,27 @@ router.post('/update-monkey-config', async (req, res) => {
     } catch (error) {
         console.error('Error updating monkey configuration:', error);
         res.status(500).json({ success: false, error: 'Failed to update monkey configuration.' });
+    }
+});
+
+// Endpoint to get app configurations from app_config.json
+router.get('/app-config', (req, res) => {
+    try {
+        // Path to app_config.json
+        const configFilePath = path.resolve(process.cwd(), '../src/config/app_config.json');
+        
+        if (!fs.existsSync(configFilePath)) {
+            return res.status(404).json({ success: false, error: 'App config file not found.' });
+        }
+
+        // Read the app config file
+        const configData = JSON.parse(fs.readFileSync(configFilePath, 'utf8'));
+        
+        // Return the configurations
+        res.json({ success: true, appConfigs: configData });
+    } catch (error) {
+        console.error('Error fetching app configurations:', error);
+        res.status(500).json({ success: false, error: 'Failed to fetch app configurations.' });
     }
 });
 

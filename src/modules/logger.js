@@ -1,9 +1,14 @@
 const fs = require('fs');
 const { runId } = require('./config'); // Import the global path
+const path = require('path');
 
-const logDir = `logs/${runId}`;
+// Resolve the logs directory relative to the project root
+const projectRoot = path.resolve(process.cwd(), '..'); // Move up one level to the project root
+const logDir = path.join(projectRoot, `logs/${runId}`); // Append logs and runId to the project root
+
+// Ensure the parent logs directory exists
 if (!fs.existsSync(logDir)) {
-    fs.mkdirSync(logDir);
+    fs.mkdirSync(logDir, { recursive: true }); // Create the logs/runId directory if it doesn't exist
 }
 
 const timestamp = () => new Date().toISOString().replace(/[:.]/g, '-');

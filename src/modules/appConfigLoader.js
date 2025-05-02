@@ -15,13 +15,24 @@ function loadAppConfig() {
         process.exit(1);
     }
 
+    // Get the device ID flag from the terminal (e.g., `--device-id=192.168.100.39:7417`)
+    const deviceFlag = args.find(arg => arg.startsWith('--device-id='));
+    const deviceId = deviceFlag ? deviceFlag.split('=')[1] : null;
+
+    // Validate the device ID (optional validation logic)
+    if (!deviceId) {
+        console.warn('No device ID provided. Default device will be used.');
+    } else {
+        console.log(`Selected Device ID: ${deviceId}`);
+    }
+
     // Load the selected app configuration
     const appConfig = appConfigs[selectedApp];
     console.log(`Selected App: ${appConfig.appName}`);
     console.log(`Package Name: ${appConfig.packageName}`);
     console.log(`Activity Name: ${appConfig.activityName}`);
 
-    return appConfig;
+    return { appConfig, deviceId };
 }
 
 module.exports = {

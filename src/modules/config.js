@@ -16,7 +16,7 @@ const humanReadableTimestamp = now.toLocaleString('en-US', { // Human-readable f
 const runId = `monkey_run_${humanReadableTimestamp}`; // Use human-readable timestamp for run ID
 
 
-const SS_PATH = path.resolve(process.cwd(), `frontend/public/images/${runId}`);
+const SS_PATH = path.resolve(process.cwd(), `../frontend/public/images/${runId}`);
 
 // Ensure the screenshots directory exists
 if (!fs.existsSync(SS_PATH)) {

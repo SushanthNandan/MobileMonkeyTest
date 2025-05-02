@@ -21,7 +21,8 @@ const { SS_PATH } = require('./config'); // Import the global path
 
 
 // Load the app configuration
-const appConfig = loadAppConfig();
+const { appConfig, deviceId } = loadAppConfig();
+
 const PACKAGE_NAME = appConfig.packageName;
 const ACTIVITY_NAME = appConfig.activityName;
 const PROCCESS_NAME = appConfig.processName;
@@ -60,7 +61,7 @@ async function attemptRecovery(currentScreen) {
         visitedDeeplinks.add(deeplink); // Mark the deep link as visited
         console.warn(`Launching deep link: ${deeplink}`);
         monkeyLogs(`Launching deep link: ${deeplink}`);
-        await execCmd(`adb shell am start -n "${ACTIVITY_NAME}" -a android.intent.action.VIEW -d "${deeplink}"`);
+        await execCmd(`adb -s ${deviceId} shell am start -n "${ACTIVITY_NAME}" -a android.intent.action.VIEW -d "${deeplink}"`);
         console.warn('Waiting for the app to load...');
         await delay(10000);
     }

@@ -35,6 +35,11 @@ function Dashboard() {
     const [isLoading, setIsLoading] = useState(false); // Loading state for AI summary
     const [aiSummary, setAISummary] = useState(''); // AI summary text
     const [showOverlay, setShowOverlay] = useState(false); // Overlay visibility
+    const [monkeyStatus, setMonkeyStatus] = useState({ isRunning: false, pid: null });
+    const [devices, setDevices] = useState([]);
+    const [selectedDevice, setSelectedDevice] = useState('');
+    const [appConfigs, setAppConfigs] = useState({});
+    const [selectedApp, setSelectedApp] = useState('my11circle-prod');
 
     useEffect(() => {
         const fetchData = async () => {
@@ -59,10 +64,38 @@ function Dashboard() {
             }
         };
 
+        const fetchAppConfigs = async () => {
+            try {
+                const response = await axios.get(`${config.apiUrl}/api/app-config`);
+                if (response.data.success) {
+                    setAppConfigs(response.data.appConfigs);
+                }
+            } catch (error) {
+                console.error('Failed to fetch app configurations:', error);
+            }
+        };
+
         if (selectedDirectory !== 'dynamic_path') {
             fetchData(); // Fetch data only when a directory is selected
         }
         fetchDirectories();
+        fetchAppConfigs();
+
+        // Fetch devices on mount
+        const fetchDevices = async () => {
+            try {
+                const response = await axios.get(`${config.apiUrl}/api/monkey/devices`);
+                if (response.data.success) {
+                    setDevices(response.data.devices);
+                    if (response.data.devices.length > 0) {
+                        setSelectedDevice(response.data.devices[0]);
+                    }
+                }
+            } catch (error) {
+                console.error('Failed to fetch devices:', error);
+            }
+        };
+        fetchDevices();
     }, [selectedDirectory]);
 
     const handleAISummary = async () => {
@@ -165,9 +198,118 @@ function Dashboard() {
         },
     };
 
+    // Function to start the monkey
+    const startMonkey = async () => {
+        try {
+            const response = await axios.post(`${config.apiUrl}/api/monkey/start`, {
+                app: selectedApp,
+                timeout: 2,
+                deviceId: selectedDevice
+            });
+            if (response.data.success) {
+                checkMonkeyStatus();
+            }
+        } catch (error) {
+            console.error('Failed to start monkey:', error);
+        }
+    };
+
+    // Function to stop the monkey
+    const stopMonkey = async () => {
+        try {
+            const response = await axios.post(`${config.apiUrl}/api/monkey/stop`);
+            if (response.data.success) {
+                checkMonkeyStatus(); // Update status after stopping
+            }
+        } catch (error) {
+            console.error('Failed to stop monkey:', error);
+        }
+    };
+
+    // Function to check monkey status
+    const checkMonkeyStatus = async () => {
+        try {
+            const response = await axios.get(`${config.apiUrl}/api/monkey/status`);
+            setMonkeyStatus(response.data);
+        } catch (error) {
+            console.error('Failed to get monkey status:', error);
+        }
+    };
+
+    // Add this to your useEffect to periodically check status
+    useEffect(() => {
+        const statusInterval = setInterval(checkMonkeyStatus, 5000); // Check every 5 seconds
+        return () => clearInterval(statusInterval);
+    }, []);
+
     return (
         <>
             <Navbar />
+            <div className="text-center mt-4">
+                <div className="mb-3">
+                    <label htmlFor="deviceSelect" className="form-label"><strong>Select Device:</strong></label>
+                    <select
+                        id="deviceSelect"
+                        className="form-select w-auto d-inline-block ms-2"
+                        value={selectedDevice}
+                        onChange={e => setSelectedDevice(e.target.value)}
+                    >
+                        {devices.map(device => (
+                            <option key={device} value={device}>{device}</option>
+                        ))}
+                    </select>
+                </div>
+                
+                <div className="mb-3">
+                    <label htmlFor="appSelect" className="form-label"><strong>Select App:</strong></label>
+                    <select
+                        id="appSelect"
+                        className="form-select w-auto d-inline-block ms-2"
+                        value={selectedApp}
+                        onChange={e => setSelectedApp(e.target.value)}
+                    >
+                        {Object.keys(appConfigs).map(appKey => (
+                            <option key={appKey} value={appKey}>
+                                {appConfigs[appKey].appName} ({appKey})
+                            </option>
+                        ))}
+                    </select>
+                </div>
+                
+                <button
+                    className="btn btn-success me-2"
+                    onClick={startMonkey}
+                    disabled={monkeyStatus.isRunning}
+                >
+                    Start Monkey
+                </button>
+                <button
+                    className="btn btn-danger"
+                    onClick={stopMonkey}
+                    disabled={!monkeyStatus.isRunning}
+                >
+                    Stop Monkey
+                </button>
+                <div className="mt-2">
+                    <span>
+                        Status:{" "}
+                        {monkeyStatus.isRunning
+                            ? <span className="text-success">Running</span>
+                            : <span className="text-muted">Not running</span>
+                        }
+                    </span>
+                    {typeof monkeyStatus.pid === "number" && (
+                        <span className="ms-3">
+                            <strong>PID:</strong> {monkeyStatus.pid}
+                        </span>
+                    )}
+                     {monkeyStatus.runId && (
+                        <span className="ms-3">
+                            <strong>Run ID:</strong> {monkeyStatus.runId}
+                        </span>
+                    )}
+                </div>
+            </div>
             <div className="container mt-5">
                 <h1 className="text-center mb-4">Smart Monkey Dashboard</h1>
                 <h3 className="mb-3">Select Directory</h3>

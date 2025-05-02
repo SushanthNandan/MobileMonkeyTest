@@ -1,5 +1,6 @@
 const { spawn } = require('child_process');
 const { log } = require('./logger'); // Assuming logger.js exists
+const { deviceId } = require('./appConfigLoader');
 
 let logcatProcess = null;
 
@@ -7,7 +8,7 @@ function startLogcat(packageName) {
     log(`Starting logcat for package: ${packageName}...`);
 
     // Get the PID of the app
-    const pidCommand = spawn('adb', ['shell', 'pidof', packageName]);
+    const pidCommand = spawn('adb', ['-s', deviceId, 'shell', 'pidof', packageName]);
 
     pidCommand.stdout.on('data', (data) => {
         const pid = data.toString().trim();
@@ -19,7 +20,7 @@ function startLogcat(packageName) {
         log(`PID for ${packageName}: ${pid}`);
 
         // Start logcat with the PID
-        logcatProcess = spawn('adb', ['logcat', `--pid=${pid}`]);
+        logcatProcess = spawn('adb', ['-s', deviceId, 'logcat', `--pid=${pid}`]);
 
         logcatProcess.stdout.on('data', (logData) => {
             const logString = logData.toString();

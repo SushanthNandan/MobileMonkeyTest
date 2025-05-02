@@ -3,6 +3,8 @@ const { log ,monkeyLogs} = require('./logger');
 const { delay } = require('./systemUtils');
 const fs = require('fs');
 const path = require('path');
+const { loadAppConfig } = require('./appConfigLoader');
+const {  deviceId } = loadAppConfig();
 
 let monkeyProcess = null;
 
@@ -11,7 +13,7 @@ function buildMonkeyCommand(configFile, packageName) {
 
     const config = JSON.parse(fs.readFileSync(path.join(__dirname, `../config/${configFile}`), 'utf8'));
 
-    const args = ['shell', 'monkey'];
+    const args = ['-s', deviceId, 'shell', 'monkey'];
 
     if (packageName) {
         args.push('-p', packageName);
@@ -58,21 +60,21 @@ async function startMonkey(packageName) {
 async function pauseMonkey() {
     log('Pausing Monkey...');
     monkeyLogs('Pausing Monkey...');
-    await execCmd(`adb shell kill -STOP $(adb shell ps -ef | grep monkey | awk '{print $2}')`);
+    await execCmd(`adb -s ${deviceId} shell kill -STOP $(adb -s ${deviceId} shell ps -ef | grep monkey | awk '{print $2}')`);
     await delay(60000);
 }
 
 async function resumeMonkey() {
     log('Resuming Monkey...');
     monkeyLogs('Resuming Monkey...');
-    await execCmd(`adb shell kill -CONT $(adb shell ps -ef | grep monkey | awk '{print $2}')`);
+    await execCmd(`adb -s ${deviceId} shell kill -CONT $(adb -s ${deviceId} shell ps -ef | grep monkey | awk '{print $2}')`);
 }
 
 
 async function stopMonkey() {
     log('Stopping Monkey...');
     monkeyLogs('Stopping Monkey...');
-    await execCmd(`adb shell kill $(adb shell ps -ef | grep monkey | awk '{print $2}')`);
+    await execCmd(`adb -s ${deviceId} shell kill $(adb -s ${deviceId} shell ps -ef | grep monkey | awk '{print $2}')`);
    // if (monkeyProcess) monkeyProcess.kill();
     await delay(30000);
 }

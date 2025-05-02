@@ -12,7 +12,7 @@ const { runId} = require('./modules/config'); // Import the global path
 
 
 // Load the app configuration
-const appConfig = loadAppConfig();
+const { appConfig, deviceId } = loadAppConfig();
 const PACKAGE_NAME = appConfig.packageName;
 const ACTIVITY_NAME = appConfig.activityName;
 const PROCCESS_NAME = appConfig.processName;
@@ -29,9 +29,9 @@ async function mainLoop(durationInMinutes) {
     setInterval(async () => {
         try {
             const combinedCommand = `
-                adb shell top -n 1 | grep ${PROCCESS_NAME} &&
-                adb shell dumpsys meminfo ${PACKAGE_NAME} &&
-                adb shell dumpsys gfxinfo ${PACKAGE_NAME} | grep -E 'Janky|Frames'
+                adb -s ${deviceId} shell top -n 1 | grep ${PROCCESS_NAME} &&
+                adb -s ${deviceId} shell dumpsys meminfo ${PACKAGE_NAME} &&
+                adb -s ${deviceId} shell dumpsys gfxinfo ${PACKAGE_NAME} | grep -E 'Janky|Frames'
             `;
             const cpuOutput = await runCommand(combinedCommand, 'CPU , MEMORY and FRAMERATE');
             log( cpuOutput);
