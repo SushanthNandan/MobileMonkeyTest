@@ -208,4 +208,58 @@ router.get('/app-config', (req, res) => {
     }
 });
 
+// Endpoint to get log files for a specific run
+router.get('/logs/:runId', (req, res) => {
+    try {
+        const { runId } = req.params;
+        
+        if (!runId) {
+            return res.status(400).json({ success: false, error: 'Run ID is required.' });
+        }
+        
+        const logDir = path.resolve(process.cwd(), `../logs/${runId}`);
+        console.log(`🗂 Log directory: ${logDir}`);
+
+        if (!fs.existsSync(logDir)) {
+            return res.status(404).json({ success: false, error: 'Log directory not found.' });
+        }
+        
+        // Get all log files in the directory
+        const logFiles = fs.readdirSync(logDir)
+            .filter(file => file.endsWith('.txt'))
+            .map(file => ({ 
+                name: file,
+                path: `${runId}/${file}`,
+                size: fs.statSync(path.join(logDir, file)).size
+            }));
+        
+        res.json({ success: true, logFiles });
+    } catch (error) {
+        console.error('Error fetching log files:', error);
+        res.status(500).json({ success: false, error: 'Failed to fetch log files.' });
+    }
+});
+
+// Endpoint to download a specific log file
+router.get('/logs/download/:runId/:filename', (req, res) => {
+    try {
+        const { runId, filename } = req.params;
+        
+        if (!runId || !filename) {
+            return res.status(400).json({ success: false, error: 'Run ID and filename are required.' });
+        }
+        
+        const logFilePath = path.resolve(process.cwd(), `../logs/${runId}/${filename}`);
+        
+        if (!fs.existsSync(logFilePath)) {
+            return res.status(404).json({ success: false, error: 'Log file not found.' });
+        }
+        
+        res.download(logFilePath);
+    } catch (error) {
+        console.error('Error downloading log file:', error);
+        res.status(500).json({ success: false, error: 'Failed to download log file.' });
+    }
+});
+
 module.exports = router;

@@ -40,6 +40,48 @@ function Dashboard() {
     const [selectedDevice, setSelectedDevice] = useState('');
     const [appConfigs, setAppConfigs] = useState({});
     const [selectedApp, setSelectedApp] = useState('my11circle-prod');
+    const [logFiles, setLogFiles] = useState([]);
+    const [showLogsOverlay, setShowLogsOverlay] = useState(false);
+    const [loadingLogs, setLoadingLogs] = useState(false);
+    const [directorySearchTerm, setDirectorySearchTerm] = useState('');
+
+    // Define fetchDirectories first so it can be referenced by other functions
+    const fetchDirectories = async () => {
+        try {
+            const response = await axios.get(`${config.apiUrl}/api/directories`);
+            console.log('Fetched directories:', response.data);
+            setDirectories(response.data);
+            
+            // If there's a new runId in monkeyStatus, select it
+            if (monkeyStatus.isRunning && monkeyStatus.runId && 
+                response.data.includes(monkeyStatus.runId)) {
+                setSelectedDirectory(monkeyStatus.runId);
+            }
+        } catch (error) {
+            console.error('Failed to fetch directories:', error);
+        }
+    };
+
+    // Function to check monkey status
+    const checkMonkeyStatus = async () => {
+        try {
+            const response = await axios.get(`${config.apiUrl}/api/monkey/status`);
+            setMonkeyStatus(response.data);
+            
+            // If monkey just started running and has a runId, select that directory
+            if (response.data.isRunning && response.data.runId && 
+                (!monkeyStatus.isRunning || response.data.runId !== monkeyStatus.runId)) {
+                if (directories.includes(response.data.runId)) {
+                    setSelectedDirectory(response.data.runId);
+                } else {
+                    // If directory not in list yet, wait and refresh directory list
+                    setTimeout(fetchDirectories, 2000);
+                }
+            }
+        } catch (error) {
+            console.error('Failed to get monkey status:', error);
+        }
+    };
 
     useEffect(() => {
         const fetchData = async () => {
@@ -51,16 +93,6 @@ function Dashboard() {
                 setData(response.data);
             } catch (error) {
                 console.error('Dashboard logs: Failed to fetch data:', error);
-            }
-        };
-
-        const fetchDirectories = async () => {
-            try {
-                const response = await axios.get(`${config.apiUrl}/api/directories`);
-                console.log('Fetched directories:', response.data);
-                setDirectories(response.data);
-            } catch (error) {
-                console.error('Failed to fetch directories:', error);
             }
         };
 
@@ -123,8 +155,39 @@ function Dashboard() {
         setShowOverlay(false);
     };
 
+    const handleCloseLogsOverlay = () => {
+        setShowLogsOverlay(false);
+    };
+
     const handleDirectoryChange = (event) => {
         setSelectedDirectory(event.target.value);
+        // Clear log files when directory changes
+        setLogFiles([]);
+    };
+
+    // Function to fetch log files
+    const fetchLogFiles = async () => {
+        if (selectedDirectory === 'dynamic_path') return;
+        
+        setLoadingLogs(true);
+        try {
+            const response = await axios.get(`${config.apiUrl}/api/logs/${selectedDirectory}`);
+            if (response.data.success) {
+                setLogFiles(response.data.logFiles);
+                setShowLogsOverlay(true);
+            } else {
+                console.error('Failed to fetch log files:', response.data.error);
+            }
+        } catch (error) {
+            console.error('Error fetching log files:', error);
+        } finally {
+            setLoadingLogs(false);
+        }
+    };
+
+    // Function to download a log file
+    const downloadLogFile = (logPath) => {
+        window.open(`${config.apiUrl}/api/logs/download/${logPath}`, '_blank');
     };
 
     const chartData = {
@@ -207,7 +270,14 @@ function Dashboard() {
                 deviceId: selectedDevice
             });
             if (response.data.success) {
-                checkMonkeyStatus();
+                // After successfully starting, immediately check status 
+                // to get the new runId and update selected directory
+                await checkMonkeyStatus();
+                
+                // If the directory list doesn't contain the runId yet, refresh directories after a delay
+                if (monkeyStatus.runId && !directories.includes(monkeyStatus.runId)) {
+                    setTimeout(fetchDirectories, 3000);
+                }
             }
         } catch (error) {
             console.error('Failed to start monkey:', error);
@@ -226,21 +296,16 @@ function Dashboard() {
         }
     };
 
-    // Function to check monkey status
-    const checkMonkeyStatus = async () => {
-        try {
-            const response = await axios.get(`${config.apiUrl}/api/monkey/status`);
-            setMonkeyStatus(response.data);
-        } catch (error) {
-            console.error('Failed to get monkey status:', error);
-        }
-    };
-
     // Add this to your useEffect to periodically check status
     useEffect(() => {
         const statusInterval = setInterval(checkMonkeyStatus, 5000); // Check every 5 seconds
         return () => clearInterval(statusInterval);
     }, []);
+
+    // Filter directories based on search term
+    const filteredDirectories = directories.filter(dir => 
+        dir.toLowerCase().includes(directorySearchTerm.toLowerCase())
+    );
 
     return (
         <>
@@ -313,6 +378,20 @@ function Dashboard() {
             <div className="container mt-5">
                 <h1 className="text-center mb-4">Smart Monkey Dashboard</h1>
                 <h3 className="mb-3">Select Directory</h3>
+                <input
+                    type="text"
+                    className="form-control mb-2"
+                    placeholder="Search directories"
+                    value={directorySearchTerm}
+                    onChange={(e) => setDirectorySearchTerm(e.target.value)}
+                />
+                
+                {directorySearchTerm && filteredDirectories.length === 0 && (
+                    <div className="alert alert-info mb-2">
+                        No directories match your search
+                    </div>
+                )}
+                
                 <select
                     className="form-select mb-4"
                     value={selectedDirectory}
@@ -321,7 +400,7 @@ function Dashboard() {
                     <option value="dynamic_path" disabled>
                         Select a directory
                     </option>
-                    {directories.map((dir, index) => (
+                    {filteredDirectories.map((dir, index) => (
                         <option key={index} value={dir}>
                             {dir}
                         </option>
@@ -343,29 +422,81 @@ function Dashboard() {
                     </div> 
                 )}
 
-                 {/* AI Summary Button */}
-            <div className="text-center mt-4">
-                <button
-                    className="btn btn-primary"
-                    onClick={handleAISummary}
-                    disabled={isLoading || selectedDirectory === 'dynamic_path'}
-                >
-                    {isLoading ? 'Generating AI Summary...' : 'View AI Summary'}
-                </button>
-            </div>
-
-            {/* AI Summary Overlay */}
-            {showOverlay && (
-                <div className="overlay">
-                    <div className="overlay-content">
-                        <h5>AI Summary</h5>
-                        <pre>{aiSummary || 'No summary available.'}</pre> {/* Use <pre> for formatted text */}
-                        <button className="btn btn-secondary" onClick={handleCloseOverlay}>
-                            Close
-                        </button>
-                    </div>
+                {/* Action Buttons */}
+                <div className="text-center mt-4">
+                    <button
+                        className="btn btn-primary me-2"
+                        onClick={handleAISummary}
+                        disabled={isLoading || selectedDirectory === 'dynamic_path'}
+                    >
+                        {isLoading ? 'Generating AI Summary...' : 'View AI Summary'}
+                    </button>
+                    
+                    <button 
+                        className="btn btn-info"
+                        onClick={fetchLogFiles}
+                        disabled={loadingLogs || selectedDirectory === 'dynamic_path'}
+                    >
+                        {loadingLogs ? 'Loading Logs...' : 'Download Logs'}
+                    </button>
                 </div>
-            )}
+
+                {/* AI Summary Overlay */}
+                {showOverlay && (
+                    <div className="overlay">
+                        <div className="overlay-content">
+                            <h5>AI Summary</h5>
+                            <pre>{aiSummary || 'No summary available.'}</pre> {/* Use <pre> for formatted text */}
+                            <button className="btn btn-secondary" onClick={handleCloseOverlay}>
+                                Close
+                            </button>
+                        </div>
+                    </div>
+                )}
+                
+                {/* Logs Overlay */}
+                {showLogsOverlay && (
+                    <div className="overlay">
+                        <div className="overlay-content">
+                            <h5>Log Files</h5>
+                            {logFiles.length === 0 ? (
+                                <p>No log files found.</p>
+                            ) : (
+                                <div className="table-responsive">
+                                    <table className="table table-striped">
+                                        <thead>
+                                            <tr>
+                                                <th>File Name</th>
+                                                <th>Size</th>
+                                                <th>Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {logFiles.map((file, index) => (
+                                                <tr key={index}>
+                                                    <td>{file.name}</td>
+                                                    <td>{Math.round(file.size / 1024)} KB</td>
+                                                    <td>
+                                                        <button 
+                                                            className="btn btn-sm btn-primary"
+                                                            onClick={() => downloadLogFile(file.path)}
+                                                        >
+                                                            Download
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                            <button className="btn btn-secondary mt-3" onClick={handleCloseLogsOverlay}>
+                                Close
+                            </button>
+                        </div>
+                    </div>
+                )}
+                
                 <h3 className="mb-3">Real-Time Data</h3>
                 <table className="table table-striped table-bordered">
                     <thead className="thead-dark">
