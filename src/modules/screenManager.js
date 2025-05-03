@@ -117,7 +117,7 @@ async function getCurrentScreen() {
         }
     }
 
-    console.error('Unknown Screen: If you want to configure this screen, configure it in screen_config.json file');
+    console.error('Unknown Screen: If you want to configure this screen, do it using api call /api/screen_config or refer README.md for more details.');
     return 'Unknown';
 }
 

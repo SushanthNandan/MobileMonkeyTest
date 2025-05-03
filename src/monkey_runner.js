@@ -17,16 +17,62 @@ const PACKAGE_NAME = appConfig.packageName;
 const ACTIVITY_NAME = appConfig.activityName;
 const PROCCESS_NAME = appConfig.processName;
 
+// Store all intervals so we can clear them before exiting
+const intervalIds = [];
+
+// Function to clean up all resources before exiting
+let isCleaningUp = false;
+async function cleanup() {
+    // Prevent multiple cleanup attempts
+    if (isCleaningUp) {
+        console.log('Cleanup already in progress...');
+        return;
+    }
+    
+    isCleaningUp = true;
+    console.log('Starting cleanup process...');
+    monkeyLogs('Starting cleanup process...');
+    
+    try {
+        // Clear all active intervals
+        console.log(`Clearing ${intervalIds.length} intervals...`);
+        intervalIds.forEach(id => clearInterval(id));
+        
+        // Stop external processes
+        console.log('Stopping monkey process...');
+        await stopMonkey();
+        
+        console.log('Stopping logcat...');
+        stopLogcat();
+        
+        console.log('All resources cleaned up. Exiting gracefully.');
+        monkeyLogs('All resources cleaned up. Exiting gracefully.');
+    } catch (error) {
+        console.error('Error during cleanup:', error);
+    }
+    
+    // Allow some time for final logging before exit
+    setTimeout(() => {
+        process.exit(0);
+    }, 1000);
+}
+
+// Handle unexpected exits
+process.on('SIGINT', cleanup);
+process.on('SIGTERM', cleanup);
+process.on('uncaughtException', async (err) => {
+    console.error('Uncaught Exception:', err);
+    await cleanup();
+});
 
 async function mainLoop(durationInMinutes) {
-
     const startTime = Date.now(); // Record the start time
     const durationInMilliseconds = durationInMinutes * 60 * 1000; // Convert minutes to milliseconds
 
-    await startMonkey(PACKAGE_NAME);
-
+    const isMonkeyStarted = await startMonkey(PACKAGE_NAME);
+    
     // Poll CPU, Memory, Framerate
-    setInterval(async () => {
+    const metricsIntervalId = setInterval(async () => {
         try {
             const combinedCommand = `
                 adb -s ${deviceId} shell top -n 1 | grep ${PROCCESS_NAME} &&
@@ -34,8 +80,7 @@ async function mainLoop(durationInMinutes) {
                 adb -s ${deviceId} shell dumpsys gfxinfo ${PACKAGE_NAME} | grep -E 'Janky|Frames'
             `;
             const cpuOutput = await runCommand(combinedCommand, 'CPU , MEMORY and FRAMERATE');
-            log( cpuOutput);
-            //console.log('CPU Output:', cpuOutput);
+            log(cpuOutput);
 
              // Extract CPU, memory, and frame rate from the output
              const cpu = extractCpu(cpuOutput);
@@ -58,21 +103,17 @@ async function mainLoop(durationInMinutes) {
             console.error('Error running command:', err);
         }
     }, 1000);
+    intervalIds.push(metricsIntervalId);
 
     // Every minute, make sure Wi-Fi is ON
-    setInterval(() => {
+    const wifiIntervalId = setInterval(() => {
         ensureWiFiEnabled();
     }, 20000);
-
+    intervalIds.push(wifiIntervalId);
 
     // Start logcat and pass a callback for additional logging
     startLogcat(PACKAGE_NAME);
 
-
- /*    setInterval(() => {
-        takeScreenshot();
-    }, 3000);
- */
     while (true) {
         try {
 
@@ -83,9 +124,8 @@ async function mainLoop(durationInMinutes) {
             if (elapsedTime >= durationInMilliseconds) {
                 console.error(`Monkey Test Reached Configured Time : ${durationInMinutes} Minutes . Exiting...`);
                 monkeyLogs(`Monkey Test Reached Configured Time : ${durationInMinutes} Minutes . Exiting...`);
-                await stopMonkey(); // Stop Monkey process
-                stopLogcat(); // Stop logcat
-                process.exit(0); // Exit the Node.js process
+                await cleanup(); // Clean up all resources before exiting
+                break; // Exit the loop (though cleanup will call process.exit)
             }
 
             const currentScreen = await getCurrentScreen();

@@ -2,6 +2,17 @@ const { spawn, exec } = require('child_process');
 let monkeyProcess = null;
 const path = require('path');
 const { runId } = require('../../src/modules/config'); // Adjust path as needed
+const { loadAppConfig } = require('../../src/modules/appConfigLoader');
+
+// Load the app configuration for cleanup purposes
+let packageName;
+try {
+    const { appConfig } = loadAppConfig();
+    packageName = appConfig ? appConfig.packageName : null;
+} catch (error) {
+    console.error('Error loading app config:', error);
+    packageName = null;
+}
 
 const startMonkey = (req, res) => {
     try {
@@ -31,9 +42,8 @@ const startMonkey = (req, res) => {
         monkeyProcess = spawn('node', [
             `${resolvedLogDir}`,
             `--app=${app}`,
-            `--timeout=${timeout || 2}`,
+            `--timeout=${timeout || 5}`,
             `--device-id=${deviceId}`
-
         ]);
 
         // Handle process events
@@ -47,6 +57,20 @@ const startMonkey = (req, res) => {
 
         monkeyProcess.on('close', (code) => {
             console.log(`Monkey process exited with code ${code}`);
+            
+            // If the process exited unexpectedly (non-zero exit code)
+            if (code !== 0) {
+                console.log(`Monkey process exited unexpectedly with code ${code}, performing cleanup...`);
+                // Perform any necessary cleanup here
+                cleanupAfterExit();
+            }
+            
+            monkeyProcess = null;
+        });
+
+        monkeyProcess.on('error', (error) => {
+            console.error(`Monkey process error: ${error.message}`);
+            cleanupAfterExit();
             monkeyProcess = null;
         });
 
@@ -66,6 +90,38 @@ const startMonkey = (req, res) => {
     }
 };
 
+// Function to perform cleanup after monkey process exits
+function cleanupAfterExit() {
+    try {
+        // Kill any zombie adb processes or other resources that might be left
+        console.log('Performing cleanup after monkey process exit');
+        
+        // Clean up any potential zombies or orphaned processes
+        exec('pkill -f "adb shell monkey"', (err, stdout, stderr) => {
+            if (err) {
+                // Don't worry about errors here, as the process might not exist
+                console.log('No orphaned monkey processes found');
+            } else {
+                console.log('Cleaned up orphaned monkey processes');
+            }
+        });
+        
+        // Reset any app state using the correct package name if available
+        if (packageName) {
+            exec(`adb shell am force-stop ${packageName}`, (err) => {
+                if (err) {
+                    console.error(`Error stopping app ${packageName}:`, err);
+                } else {
+                    console.log(`Successfully stopped app ${packageName}`);
+                }
+            });
+        }
+        
+    } catch (error) {
+        console.error('Error in cleanup after exit:', error);
+    }
+}
+
 const stopMonkey = (req, res) => {
     try {
         if (!monkeyProcess) {
@@ -75,13 +131,30 @@ const stopMonkey = (req, res) => {
             });
         }
 
-        // Kill the monkey process
-        monkeyProcess.kill();
-        monkeyProcess = null;
+        // Send SIGTERM signal to trigger the cleanup handler in monkey_runner.js
+        // This is better than just killing the process as it allows cleanup to run
+        console.log(`Sending SIGTERM to monkey process ${monkeyProcess.pid} to trigger cleanup`);
+        monkeyProcess.kill('SIGTERM');
+        
+        // Set a timeout to forcefully kill the process if it doesn't exit gracefully
+        const killTimeout = setTimeout(() => {
+            if (monkeyProcess) {
+                console.log(`Forcefully killing monkey process ${monkeyProcess.pid}`);
+                monkeyProcess.kill('SIGKILL');
+                monkeyProcess = null;
+            }
+        }, 5000); // Wait 5 seconds before force killing
+        
+        // Listen for the actual exit
+        monkeyProcess.once('exit', () => {
+            console.log(`Monkey process exited gracefully`);
+            clearTimeout(killTimeout);
+            monkeyProcess = null;
+        });
 
         res.json({ 
             success: true, 
-            message: 'Monkey stopped successfully' 
+            message: 'Monkey stopping, cleanup in progress' 
         });
 
     } catch (error) {

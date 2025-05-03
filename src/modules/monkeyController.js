@@ -53,6 +53,7 @@ async function startMonkey(packageName) {
     monkeyProcess.on('close', code => {
         log(`🐒 Monkey exited with code ${code}`);
         monkeyLogs(`🐒 Monkey exited with code ${code}`);
+        process.exit(0);
     });
     await delay(10000);
 }
