@@ -4,9 +4,14 @@ const Screenshot = require('../models/Screenshot');
 const path = require('path');
 const fs = require('fs');
 const { summarizeAppFromFile, getLatestLogFile } = require('../ai-summary');
+const { updateTestStatus, getTestStatus, getAllTestStatuses } = require('../controllers/testStatusController');
 
 const router = express.Router();
 
+// Test Status routes
+router.post('/test-status', updateTestStatus);
+router.get('/test-status/:runId', getTestStatus);
+router.get('/test-statuses', getAllTestStatuses);
 
 router.get('/runs', async (req, res) => {
     const { runId } = req.query; // Get runId from query parameters

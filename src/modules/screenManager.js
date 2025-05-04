@@ -8,6 +8,7 @@ const { loadAppConfig } = require('./appConfigLoader');
 const { setScreenTimers, getScreenTimers } = require('./stateManager');
 const { takeScreenshot, setScreenshotFlag } = require('./screenshotUtils');
 const path = require('path');
+const axios = require('axios'); // Make sure axios is available
 
 const crashConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '../config/crash.json'), 'utf8')); // Load crash.json
 
@@ -17,7 +18,7 @@ const visitedDeeplinks = new Set(); // Track visited deep links in the current s
 
 const deeplinkConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '../config/deeplink_config.json'), 'utf8'));
 
-const { SS_PATH } = require('./config'); // Import the global path
+const { SS_PATH, runId } = require('./config'); // Import the global path
 
 
 // Load the app configuration
@@ -72,7 +73,23 @@ async function attemptRecovery(currentScreen) {
 
 }
 
-
+// Function to update test status in database
+async function updateTestStatus(status, crashInfo = null) {
+    try {
+        console.log(`Updating test status to: ${status}`);
+        const data = {
+            runId,
+            status,
+            timestamp: new Date(),
+            crashInfo
+        };
+        
+        await axios.post('http://localhost:5001/api/test-status', data);
+        console.log(`Test status updated to ${status} successfully`);
+    } catch (error) {
+        console.error('Failed to update test status:', error.message);
+    }
+}
 
 async function getCurrentScreen() {
  
@@ -101,6 +118,20 @@ async function getCurrentScreen() {
         console.warn('⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔ Crash detected. ❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌');
         log('⛔ Crash detected. ❌');
         monkeyLogs('⛔ Crash detected. ❌');
+        
+        // Save the crash screenshot with a special name
+        const crashScreenshotPath = path.join(SS_PATH, `crash_${Date.now()}.png`);
+        fs.copyFileSync(imagePath, crashScreenshotPath);
+        
+        // Update test status in database - FAILED due to crash
+        const crashInfo = {
+            screen: 'Crash Screen',
+            crashText: detectedText,
+            detectedKeywords: crashKeywords.filter(keyword => detectedText.includes(keyword)),
+            screenshotPath: crashScreenshotPath
+        };
+        await updateTestStatus('FAILED', crashInfo);
+        
         setScreenshotFlag(false); // Disable screenshots
         await stopMonkey();
         // Exit the process
@@ -124,5 +155,6 @@ async function getCurrentScreen() {
 module.exports = {
     getCurrentScreen,
     attemptRecovery,
-    getScreenLimits
+    getScreenLimits,
+    updateTestStatus
 };

@@ -44,6 +44,9 @@ function Dashboard() {
     const [showLogsOverlay, setShowLogsOverlay] = useState(false);
     const [loadingLogs, setLoadingLogs] = useState(false);
     const [directorySearchTerm, setDirectorySearchTerm] = useState('');
+    const [testStatuses, setTestStatuses] = useState({});
+    const [selectedRunStatus, setSelectedRunStatus] = useState(null);
+    const [showCrashInfo, setShowCrashInfo] = useState(false);
 
     // Define fetchDirectories first so it can be referenced by other functions
     const fetchDirectories = async () => {
@@ -307,6 +310,91 @@ function Dashboard() {
         dir.toLowerCase().includes(directorySearchTerm.toLowerCase())
     );
 
+    const fetchTestStatuses = async () => {
+        try {
+            const response = await axios.get(`${config.apiUrl}/api/test-statuses`);
+            if (response.data.success) {
+                // Convert array to object with runId as key for easy access
+                const statusMap = {};
+                response.data.testStatuses.forEach(status => {
+                    statusMap[status.runId] = status;
+                });
+                setTestStatuses(statusMap);
+                
+                // Update selected run status if we have a selected directory
+                if (selectedDirectory !== 'dynamic_path' && statusMap[selectedDirectory]) {
+                    setSelectedRunStatus(statusMap[selectedDirectory]);
+                }
+            } else {
+                console.error('Failed to fetch test statuses');
+            }
+        } catch (error) {
+            console.error('Error fetching test statuses:', error);
+        }
+    };
+    
+    // Add a useEffect to fetch test statuses when the component mounts
+    useEffect(() => {
+        fetchTestStatuses();
+        
+        // Poll for test statuses every 5 seconds
+        const intervalId = setInterval(fetchTestStatuses, 5000);
+        return () => clearInterval(intervalId);
+    }, []);
+    
+    // Update selected run status when directory changes
+    useEffect(() => {
+        if (selectedDirectory !== 'dynamic_path' && testStatuses[selectedDirectory]) {
+            setSelectedRunStatus(testStatuses[selectedDirectory]);
+        } else {
+            setSelectedRunStatus(null);
+        }
+    }, [selectedDirectory, testStatuses]);
+
+    // Helper function to get a status badge
+    const getStatusBadge = (status) => {
+        if (!status) return null;
+        
+        let badgeClass = '';
+        let icon = '';
+        
+        switch (status) {
+            case 'RUNNING':
+                badgeClass = 'bg-info';
+                icon = '⏳';
+                break;
+            case 'PASSED':
+                badgeClass = 'bg-success';
+                icon = '✅';
+                break;
+            case 'FAILED':
+                badgeClass = 'bg-danger';
+                icon = '❌';
+                break;
+            case 'ABORTED':
+                badgeClass = 'bg-warning';
+                icon = '⚠️';
+                break;
+            default:
+                badgeClass = 'bg-secondary';
+                icon = '❓';
+        }
+        
+        return <span className={`badge ${badgeClass}`}>{icon} {status}</span>;
+    };
+    
+    // Function to view crash details
+    const viewCrashDetails = () => {
+        if (selectedRunStatus && selectedRunStatus.status === 'FAILED' && selectedRunStatus.crashInfo) {
+            setShowCrashInfo(true);
+        }
+    };
+    
+    // Function to close crash details overlay
+    const handleCloseCrashOverlay = () => {
+        setShowCrashInfo(false);
+    };
+
     return (
         <>
             <Navbar />
@@ -402,10 +490,42 @@ function Dashboard() {
                     </option>
                     {filteredDirectories.map((dir, index) => (
                         <option key={index} value={dir}>
-                            {dir}
+                            {dir} {testStatuses[dir] ? `[${testStatuses[dir].status}]` : ''}
                         </option>
                     ))}
                 </select>
+                
+                {/* Test Status Display */}
+                {selectedRunStatus && (
+                    <div className="card mb-4">
+                        <div className="card-header">
+                            <h4>Test Status {getStatusBadge(selectedRunStatus.status)}</h4>
+                        </div>
+                        <div className="card-body">
+                            <div className="d-flex justify-content-between">
+                                <div>
+                                    <p><strong>Run ID:</strong> {selectedRunStatus.runId}</p>
+                                    <p><strong>Started:</strong> {new Date(selectedRunStatus.startTime).toLocaleString()}</p>
+                                    {selectedRunStatus.endTime && (
+                                        <p><strong>Ended:</strong> {new Date(selectedRunStatus.endTime).toLocaleString()}</p>
+                                    )}
+                                    {selectedRunStatus.duration && (
+                                        <p><strong>Duration:</strong> {Math.round(selectedRunStatus.duration / 1000)} seconds</p>
+                                    )}
+                                </div>
+                                {selectedRunStatus.status === 'FAILED' && selectedRunStatus.crashInfo && (
+                                    <button 
+                                        className="btn btn-danger"
+                                        onClick={viewCrashDetails}
+                                    >
+                                        View Crash Details
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                )}
+                
                 <h3 className="mb-3">Performance Chart</h3>
                 <div className="chart-container mb-5">
                     <Line key={data.length} data={chartData} options={chartOptions} />
@@ -491,6 +611,37 @@ function Dashboard() {
                                 </div>
                             )}
                             <button className="btn btn-secondary mt-3" onClick={handleCloseLogsOverlay}>
+                                Close
+                            </button>
+                        </div>
+                    </div>
+                )}
+                
+                {/* Crash Info Overlay */}
+                {showCrashInfo && selectedRunStatus && selectedRunStatus.crashInfo && (
+                    <div className="overlay">
+                        <div className="overlay-content">
+                            <h4 className="text-danger mb-4">Crash Details</h4>
+                            <div className="text-left">
+                                <p><strong>Screen:</strong> {selectedRunStatus.crashInfo.screen}</p>
+                                <p><strong>Detected Keywords:</strong> {selectedRunStatus.crashInfo.detectedKeywords.join(', ')}</p>
+                                <div className="mt-3 mb-3">
+                                    <h5>Crash Text:</h5>
+                                    <pre className="text-danger bg-light p-3">{selectedRunStatus.crashInfo.crashText}</pre>
+                                </div>
+                                {selectedRunStatus.crashInfo.screenshotPath && (
+                                    <div>
+                                        <h5>Crash Screenshot:</h5>
+                                        <img 
+                                            src={selectedRunStatus.crashInfo.screenshotPath.replace('crash_', `${selectedDirectory}/crash_`)} 
+                                            alt="Crash Screenshot" 
+                                            className="img-fluid rounded mb-3" 
+                                            style={{ maxWidth: '100%', maxHeight: '400px' }}
+                                        />
+                                    </div>
+                                )}
+                            </div>
+                            <button className="btn btn-secondary mt-3" onClick={handleCloseCrashOverlay}>
                                 Close
                             </button>
                         </div>

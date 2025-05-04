@@ -1,7 +1,7 @@
 const { takeScreenshot, setScreenshotFlag } = require('./modules/screenshotUtils');
 const { startLogcat, stopLogcat } = require('./modules/logcatManager');
 const { startMonkey,stopMonkey} = require('./modules/monkeyController');
-const { getCurrentScreen,getScreenLimits,attemptRecovery } = require('./modules/screenManager');
+const { getCurrentScreen,getScreenLimits,attemptRecovery,updateTestStatus } = require('./modules/screenManager');
 const { delay,ensureWiFiEnabled } = require('./modules/systemUtils');
 const { log ,monkeyLogs} = require('./modules/logger');
 const {runCommand} = require('./modules/adbUtils');
@@ -22,7 +22,7 @@ const intervalIds = [];
 
 // Function to clean up all resources before exiting
 let isCleaningUp = false;
-async function cleanup() {
+async function cleanup(exitStatus = 'ABORTED') {
     // Prevent multiple cleanup attempts
     if (isCleaningUp) {
         console.log('Cleanup already in progress...');
@@ -34,6 +34,11 @@ async function cleanup() {
     monkeyLogs('Starting cleanup process...');
     
     try {
+        // If we're not exiting due to a crash (which already updates the status), update the test status
+        if (exitStatus !== 'FAILED') {
+            await updateTestStatus(exitStatus);
+        }
+        
         // Clear all active intervals
         console.log(`Clearing ${intervalIds.length} intervals...`);
         intervalIds.forEach(id => clearInterval(id));
@@ -45,6 +50,28 @@ async function cleanup() {
         console.log('Stopping logcat...');
         stopLogcat();
         
+        // Force stop the application to ensure clean state
+        console.log(`Force stopping application: ${PACKAGE_NAME}`);
+        try {
+            await runCommand(`adb -s ${deviceId} shell am force-stop ${PACKAGE_NAME}`);
+            monkeyLogs(`Application ${PACKAGE_NAME} force stopped`);
+        } catch (err) {
+            console.error(`Error force stopping application: ${err.message}`);
+        }
+        
+        // Kill any lingering adb monkey processes
+        console.log('Cleaning up any lingering monkey processes...');
+        try {
+            await runCommand(`adb -s ${deviceId} shell pkill -f monkey`);
+        } catch (err) {
+            // This might fail if no processes exist, which is fine
+            console.log('No lingering monkey processes found or unable to kill them');
+        }
+        
+        // Ensure Wi-Fi is enabled as a final step
+        console.log('Ensuring Wi-Fi is enabled before exit...');
+        await ensureWiFiEnabled();
+        
         console.log('All resources cleaned up. Exiting gracefully.');
         monkeyLogs('All resources cleaned up. Exiting gracefully.');
     } catch (error) {
@@ -53,21 +80,25 @@ async function cleanup() {
     
     // Allow some time for final logging before exit
     setTimeout(() => {
-        process.exit(0);
+        process.exit(exitStatus === 'FAILED' ? 1 : 0);
     }, 1000);
 }
 
 // Handle unexpected exits
-process.on('SIGINT', cleanup);
-process.on('SIGTERM', cleanup);
+process.on('SIGINT', () => cleanup('ABORTED'));
+process.on('SIGTERM', () => cleanup('ABORTED'));
 process.on('uncaughtException', async (err) => {
     console.error('Uncaught Exception:', err);
-    await cleanup();
+    await cleanup('FAILED');
 });
 
 async function mainLoop(durationInMinutes) {
     const startTime = Date.now(); // Record the start time
     const durationInMilliseconds = durationInMinutes * 60 * 1000; // Convert minutes to milliseconds
+
+    // Set the initial status to RUNNING
+    await updateTestStatus('RUNNING');
+    monkeyLogs(`Test started with runId: ${runId}`);
 
     const isMonkeyStarted = await startMonkey(PACKAGE_NAME);
     
@@ -116,7 +147,6 @@ async function mainLoop(durationInMinutes) {
 
     while (true) {
         try {
-
             const currentTime = Date.now();
             const elapsedTime = currentTime - startTime;
 
@@ -124,7 +154,7 @@ async function mainLoop(durationInMinutes) {
             if (elapsedTime >= durationInMilliseconds) {
                 console.error(`Monkey Test Reached Configured Time : ${durationInMinutes} Minutes . Exiting...`);
                 monkeyLogs(`Monkey Test Reached Configured Time : ${durationInMinutes} Minutes . Exiting...`);
-                await cleanup(); // Clean up all resources before exiting
+                await cleanup('PASSED'); // Mark as PASSED if we reach the full duration
                 break; // Exit the loop (though cleanup will call process.exit)
             }
 
