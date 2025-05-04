@@ -47,18 +47,33 @@ function Dashboard() {
     const [testStatuses, setTestStatuses] = useState({});
     const [selectedRunStatus, setSelectedRunStatus] = useState(null);
     const [showCrashInfo, setShowCrashInfo] = useState(false);
+    const [liveUpdating, setLiveUpdating] = useState(false); // Track if live updates are happening
 
-    // Define fetchDirectories first so it can be referenced by other functions
+    // Function to fetch directories and sort by newest first
     const fetchDirectories = async () => {
         try {
             const response = await axios.get(`${config.apiUrl}/api/directories`);
             console.log('Fetched directories:', response.data);
-            setDirectories(response.data);
             
-            // If there's a new runId in monkeyStatus, select it
-            if (monkeyStatus.isRunning && monkeyStatus.runId && 
-                response.data.includes(monkeyStatus.runId)) {
-                setSelectedDirectory(monkeyStatus.runId);
+            // Sort directories by timestamp in directory name, newest first
+            const sortedDirectories = [...response.data].sort((a, b) => {
+                // Extract timestamps if possible and compare
+                // This handles directory names with dates/times in them
+                return b.localeCompare(a);
+            });
+            
+            console.log('Sorted directories (newest first):', sortedDirectories);
+            setDirectories(sortedDirectories);
+            
+            // If monkey is running and we have directories, select the newest one
+            if (monkeyStatus.isRunning && sortedDirectories.length > 0) {
+                const newestDir = sortedDirectories[0];
+                
+                // Only update if needed to avoid unnecessary re-renders
+                if (selectedDirectory !== newestDir) {
+                    console.log(`Auto-selecting newest directory: ${newestDir}`);
+                    setSelectedDirectory(newestDir);
+                }
             }
         } catch (error) {
             console.error('Failed to fetch directories:', error);
@@ -71,14 +86,22 @@ function Dashboard() {
             const response = await axios.get(`${config.apiUrl}/api/monkey/status`);
             setMonkeyStatus(response.data);
             
-            // If monkey just started running and has a runId, select that directory
-            if (response.data.isRunning && response.data.runId && 
-                (!monkeyStatus.isRunning || response.data.runId !== monkeyStatus.runId)) {
-                if (directories.includes(response.data.runId)) {
-                    setSelectedDirectory(response.data.runId);
+            // If monkey is running, always select the most recent directory
+            if (response.data.isRunning) {
+                // Make sure we have directories
+                if (directories.length > 0) {
+                    // The first directory is the most recent since we're sorting by newest first
+                    const latestDirectory = directories[0];
+                    
+                    // Only update if not already selected to avoid unnecessary re-renders
+                    if (selectedDirectory !== latestDirectory) {
+                        console.log(`Auto-selecting latest directory: ${latestDirectory}`);
+                        setSelectedDirectory(latestDirectory);
+                    }
                 } else {
-                    // If directory not in list yet, wait and refresh directory list
-                    setTimeout(fetchDirectories, 2000);
+                    // If no directories yet, refresh directory list
+                    console.log('No directories found. Refreshing directory list...');
+                    fetchDirectories();
                 }
             }
         } catch (error) {
@@ -86,19 +109,28 @@ function Dashboard() {
         }
     };
 
-    useEffect(() => {
-        const fetchData = async () => {
-            try {
-                const response = await axios.get(`${config.apiUrl}/api/runs`, {
-                    params: { runId: selectedDirectory }, // Pass selectedDirectory as runId
-                });
-                console.log('Dashboard logs: Fetched data:', response.data);
-                setData(response.data);
-            } catch (error) {
-                console.error('Dashboard logs: Failed to fetch data:', error);
-            }
-        };
+    // Function to fetch data for the selected directory
+    const fetchData = async (runDirectory) => {
+        try {
+            const response = await axios.get(`${config.apiUrl}/api/runs`, {
+                params: { runId: runDirectory },
+            });
+            console.log('Dashboard logs: Fetched data:', response.data);
+            setData(response.data);
+        } catch (error) {
+            console.error('Dashboard logs: Failed to fetch data:', error);
+        }
+    };
 
+    useEffect(() => {
+        // Initial fetch when directory is selected
+        if (selectedDirectory !== 'dynamic_path') {
+            fetchData(selectedDirectory);
+        }
+
+        fetchDirectories();
+        
+        // Fetch app configs once on mount
         const fetchAppConfigs = async () => {
             try {
                 const response = await axios.get(`${config.apiUrl}/api/app-config`);
@@ -109,14 +141,9 @@ function Dashboard() {
                 console.error('Failed to fetch app configurations:', error);
             }
         };
-
-        if (selectedDirectory !== 'dynamic_path') {
-            fetchData(); // Fetch data only when a directory is selected
-        }
-        fetchDirectories();
         fetchAppConfigs();
 
-        // Fetch devices on mount
+        // Fetch devices once on mount
         const fetchDevices = async () => {
             try {
                 const response = await axios.get(`${config.apiUrl}/api/monkey/devices`);
@@ -132,6 +159,58 @@ function Dashboard() {
         };
         fetchDevices();
     }, [selectedDirectory]);
+
+    // Set up continuous data refresh for the active test
+    useEffect(() => {
+        let intervalId = null;
+        
+        // If monkey is running and we have directories, start polling for data updates
+        if (monkeyStatus.isRunning && directories.length > 0) {
+            // Use the most recent directory for data polling
+            const latestDirectory = directories[0];
+            
+            console.log(`Setting up data polling for latest directory: ${latestDirectory}`);
+            setLiveUpdating(true); // Set live updating flag
+            
+            // Poll for data every 2 seconds
+            intervalId = setInterval(() => {
+                fetchData(latestDirectory);
+            }, 2000);
+        } else {
+            setLiveUpdating(false); // Clear live updating flag when not running
+        }
+        
+        // Clean up the interval when component unmounts or monkeyStatus changes
+        return () => {
+            if (intervalId) {
+                clearInterval(intervalId);
+            }
+            setLiveUpdating(false); // Clear flag when unmounting
+        };
+    }, [monkeyStatus.isRunning, directories]);
+
+    // Set up periodic directory refresh when a test is running
+    useEffect(() => {
+        let refreshIntervalId = null;
+        
+        // When monkey is running, periodically refresh the directory list
+        if (monkeyStatus.isRunning) {
+            console.log('Setting up periodic directory refresh');
+            
+            // Refresh directory list every 5 seconds
+            refreshIntervalId = setInterval(() => {
+                console.log('Auto-refreshing directory list...');
+                fetchDirectories();
+            }, 5000);
+        }
+        
+        // Clean up the interval when component unmounts or monkey status changes
+        return () => {
+            if (refreshIntervalId) {
+                clearInterval(refreshIntervalId);
+            }
+        };
+    }, [monkeyStatus.isRunning]);
 
     const handleAISummary = async () => {
         setIsLoading(true);
@@ -456,16 +535,11 @@ function Dashboard() {
                             <strong>PID:</strong> {monkeyStatus.pid}
                         </span>
                     )}
-                     {monkeyStatus.runId && (
-                        <span className="ms-3">
-                            <strong>Run ID:</strong> {monkeyStatus.runId}
-                        </span>
-                    )}
                 </div>
             </div>
             <div className="container mt-5">
                 <h1 className="text-center mb-4">Smart Monkey Dashboard</h1>
-                <h3 className="mb-3">Select Directory</h3>
+                <h3 className="mb-3">Select Directory (Newest First)</h3>
                 <input
                     type="text"
                     className="form-control mb-2"
@@ -491,6 +565,7 @@ function Dashboard() {
                     {filteredDirectories.map((dir, index) => (
                         <option key={index} value={dir}>
                             {dir} {testStatuses[dir] ? `[${testStatuses[dir].status}]` : ''}
+                            {index === 0 && monkeyStatus.isRunning ? ' [ACTIVE]' : ''}
                         </option>
                     ))}
                 </select>
@@ -498,13 +573,18 @@ function Dashboard() {
                 {/* Test Status Display */}
                 {selectedRunStatus && (
                     <div className="card mb-4">
-                        <div className="card-header">
+                        <div className="card-header d-flex justify-content-between align-items-center">
                             <h4>Test Status {getStatusBadge(selectedRunStatus.status)}</h4>
+                            {liveUpdating && (
+                                <span className="badge bg-info">
+                                    <span className="spinner-grow spinner-grow-sm me-1" role="status" aria-hidden="true"></span>
+                                    Live Updates
+                                </span>
+                            )}
                         </div>
                         <div className="card-body">
                             <div className="d-flex justify-content-between">
                                 <div>
-                                    <p><strong>Run ID:</strong> {selectedRunStatus.runId}</p>
                                     <p><strong>Started:</strong> {new Date(selectedRunStatus.startTime).toLocaleString()}</p>
                                     {selectedRunStatus.endTime && (
                                         <p><strong>Ended:</strong> {new Date(selectedRunStatus.endTime).toLocaleString()}</p>
@@ -526,7 +606,15 @@ function Dashboard() {
                     </div>
                 )}
                 
-                <h3 className="mb-3">Performance Chart</h3>
+                <div className="d-flex justify-content-between align-items-center mb-3">
+                    <h3>Performance Chart</h3>
+                    {liveUpdating && (
+                        <span className="badge bg-info">
+                            <span className="spinner-grow spinner-grow-sm me-1" role="status" aria-hidden="true"></span>
+                            Real-time Updates
+                        </span>
+                    )}
+                </div>
                 <div className="chart-container mb-5">
                     <Line key={data.length} data={chartData} options={chartOptions} />
                 </div>
