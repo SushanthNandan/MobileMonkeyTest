@@ -255,6 +255,19 @@ function Dashboard() {
         try {
             const response = await axios.get(`${config.apiUrl}/api/logs/${selectedDirectory}`);
             if (response.data.success) {
+                console.log('Fetched log files:', response.data.logFiles);
+                
+                // Test timestamp parsing for each file
+                if (response.data.logFiles.length > 0) {
+                    console.log('Sample timestamp parsing:');
+                    response.data.logFiles.forEach(file => {
+                        console.log(`File: ${file.name}`);
+                        console.log(`Parsed as: ${formatLogFilenameToIST(file.name)}`);
+                        console.log(`Display as: ${formatLogFileDisplay(file)}`);
+                        console.log('---');
+                    });
+                }
+                
                 setLogFiles(response.data.logFiles);
                 setShowLogsOverlay(true);
             } else {
@@ -272,8 +285,39 @@ function Dashboard() {
         window.open(`${config.apiUrl}/api/logs/download/${logPath}`, '_blank');
     };
 
+    // Function to format dates in IST 
+    const formatDateToIST = (date) => {
+        if (!date) return '';
+        
+        const options = { 
+            timeZone: 'Asia/Kolkata',
+            hour12: false,
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+        };
+        
+        return new Date(date).toLocaleString('en-IN', options);
+    };
+    
+    // Function to get IST time for chart
+    const getISTTimeForChart = (timestamp) => {
+        const options = { 
+            timeZone: 'Asia/Kolkata',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false
+        };
+        
+        return new Date(timestamp).toLocaleString('en-IN', options);
+    };
+
     const chartData = {
-        labels: data.map((item) => new Date(item.timestamp).toLocaleTimeString()),
+        labels: data.map((item) => getISTTimeForChart(item.timestamp)),
         datasets: [
             {
                 label: 'CPU Usage',
@@ -474,6 +518,111 @@ function Dashboard() {
         setShowCrashInfo(false);
     };
 
+    // Function to extract and format timestamp from log filename to IST
+    const formatLogFilenameToIST = (filename) => {
+        try {
+            // First check if this is a standard format log file
+            if (!filename.includes('T') || !filename.endsWith('.txt')) {
+                return filename; // Not a timestamp format we recognize
+            }
+            
+            // Extract timestamp from filename patterns like: 
+            // monkey_log_2025-05-04T06-25-02-879Z.txt or 
+            // log_2025-05-04T06-25-02.txt
+            const parts = filename.split('_');
+            // Get the part that contains the timestamp (usually the last part before .txt)
+            let timestampPart = '';
+            for (const part of parts) {
+                if (part.includes('T') && part.includes('-')) {
+                    timestampPart = part;
+                    break;
+                }
+            }
+            
+            if (!timestampPart) {
+                return filename; // No timestamp found
+            }
+            
+            // Clean up the timestamp (remove .txt and any Z suffix)
+            timestampPart = timestampPart.replace('.txt', '').replace('Z', '');
+            
+            // Parse the ISO-like format with dashes instead of colons
+            const [datePart, timePart] = timestampPart.split('T');
+            if (!datePart || !timePart) {
+                return filename; // Invalid format
+            }
+            
+            const [year, month, day] = datePart.split('-').map(num => parseInt(num, 10));
+            // Time parts might have dashes instead of colons
+            const [hour, minute, secondPart] = timePart.split('-').map(num => parseInt(num, 10));
+            
+            // The seconds part might include milliseconds
+            let second = secondPart;
+            let millisecond = 0;
+            if (String(secondPart).length > 2) {
+                // Extract actual seconds from the combined seconds+milliseconds
+                const secondStr = String(secondPart);
+                second = parseInt(secondStr.substring(0, 2), 10);
+                millisecond = parseInt(secondStr.substring(2), 10);
+            }
+            
+            // Create a date object (months are 0-indexed in JS)
+            const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second, millisecond));
+            
+            if (isNaN(date.getTime())) {
+                console.log('Invalid date from parts:', { year, month, day, hour, minute, second, millisecond });
+                return filename; // Invalid date
+            }
+            
+            // Format to IST
+            const options = { 
+                timeZone: 'Asia/Kolkata',
+                hour12: false,
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            };
+            
+            return date.toLocaleString('en-IN', options);
+        } catch (err) {
+            console.error('Error parsing filename:', filename, err);
+            return filename; // Return original filename if parsing fails
+        }
+    };
+
+    // Function to format log file display in the UI
+    const formatLogFileDisplay = (file) => {
+        try {
+            // Format timestamp for display
+            const istTimestamp = formatLogFilenameToIST(file.name);
+            
+            // If the timestamp conversion was successful (not the same as original)
+            if (istTimestamp !== file.name) {
+                // Just show the IST timestamp for cleaner UI
+                return istTimestamp;
+            }
+            
+            // For files where timestamp extraction failed, show a friendly name
+            // Extract log type from filename if possible
+            if (file.name.startsWith('monkey_log_')) {
+                return 'Monkey Log';
+            } else if (file.name.startsWith('crash_log_')) {
+                return 'Crash Log';
+            } else if (file.name.startsWith('system_log_')) {
+                return 'System Log';
+            }
+            
+            // Return original as fallback
+            return file.name;
+        } catch (err) {
+            console.error('Error formatting log file display:', err);
+            return file.name;
+        }
+    };
+
     return (
         <>
             <Navbar />
@@ -585,9 +734,9 @@ function Dashboard() {
                         <div className="card-body">
                             <div className="d-flex justify-content-between">
                                 <div>
-                                    <p><strong>Started:</strong> {new Date(selectedRunStatus.startTime).toLocaleString()}</p>
+                                    <p><strong>Started (IST):</strong> {formatDateToIST(selectedRunStatus.startTime)}</p>
                                     {selectedRunStatus.endTime && (
-                                        <p><strong>Ended:</strong> {new Date(selectedRunStatus.endTime).toLocaleString()}</p>
+                                        <p><strong>Ended (IST):</strong> {formatDateToIST(selectedRunStatus.endTime)}</p>
                                     )}
                                     {selectedRunStatus.duration && (
                                         <p><strong>Duration:</strong> {Math.round(selectedRunStatus.duration / 1000)} seconds</p>
@@ -615,9 +764,10 @@ function Dashboard() {
                         </span>
                     )}
                 </div>
-                <div className="chart-container mb-5">
+                <div className="chart-container mb-2">
                     <Line key={data.length} data={chartData} options={chartOptions} />
                 </div>
+                <p className="text-muted text-center small mb-4">All timestamps are displayed in Indian Standard Time (UTC+5:30)</p>
                 {hoveredScreenshot && (
                     <div className="text-center mb-5">
                         <h5>Hovered Screenshot</h5>
@@ -666,7 +816,7 @@ function Dashboard() {
                 {showLogsOverlay && (
                     <div className="overlay">
                         <div className="overlay-content">
-                            <h5>Log Files</h5>
+                            <h5>Log Files (IST)</h5>
                             {logFiles.length === 0 ? (
                                 <p>No log files found.</p>
                             ) : (
@@ -682,7 +832,7 @@ function Dashboard() {
                                         <tbody>
                                             {logFiles.map((file, index) => (
                                                 <tr key={index}>
-                                                    <td>{file.name}</td>
+                                                    <td title={`Original filename: ${file.name}`}>{formatLogFileDisplay(file)}</td>
                                                     <td>{Math.round(file.size / 1024)} KB</td>
                                                     <td>
                                                         <button 
@@ -698,6 +848,7 @@ function Dashboard() {
                                     </table>
                                 </div>
                             )}
+                            <p className="text-muted small mb-3">All timestamps are displayed in Indian Standard Time (UTC+5:30)</p>
                             <button className="btn btn-secondary mt-3" onClick={handleCloseLogsOverlay}>
                                 Close
                             </button>
@@ -740,7 +891,7 @@ function Dashboard() {
                 <table className="table table-striped table-bordered">
                     <thead className="thead-dark">
                         <tr>
-                            <th>Timestamp</th>
+                            <th>Timestamp (IST)</th>
                             <th>CPU</th>
                             <th>Memory</th>
                             <th>Frame Rate</th>
@@ -749,7 +900,7 @@ function Dashboard() {
                     <tbody>
                         {data.map((item, index) => (
                             <tr key={index}>
-                                <td>{item.timestamp}</td>
+                                <td>{formatDateToIST(item.timestamp)}</td>
                                 <td>{item.cpu}</td>
                                 <td>{item.memory}</td>
                                 <td>{item.frameRate}</td>
