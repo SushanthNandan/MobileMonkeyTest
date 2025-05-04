@@ -95,15 +95,26 @@ process.on('uncaughtException', async (err) => {
 async function mainLoop(durationInMinutes) {
     const startTime = Date.now(); // Record the start time
     const durationInMilliseconds = durationInMinutes * 60 * 1000; // Convert minutes to milliseconds
+    const endTime = startTime + durationInMilliseconds; // Calculate the exact end time
+    
+    // Add a global flag to signal when the test should end
+    let testShouldEnd = false;
 
     // Set the initial status to RUNNING
     await updateTestStatus('RUNNING');
     monkeyLogs(`Test started with runId: ${runId}`);
+    monkeyLogs(`Test will end at: ${new Date(endTime).toISOString()}`);
 
     const isMonkeyStarted = await startMonkey(PACKAGE_NAME);
     
     // Poll CPU, Memory, Framerate
     const metricsIntervalId = setInterval(async () => {
+        // Check global flag first
+        if (testShouldEnd) {
+            clearInterval(metricsIntervalId);
+            return;
+        }
+        
         try {
             const combinedCommand = `
                 adb -s ${deviceId} shell top -n 1 | grep ${PROCCESS_NAME} &&
@@ -138,6 +149,12 @@ async function mainLoop(durationInMinutes) {
 
     // Every minute, make sure Wi-Fi is ON
     const wifiIntervalId = setInterval(() => {
+        // Check global flag first
+        if (testShouldEnd) {
+            clearInterval(wifiIntervalId);
+            return;
+        }
+        
         ensureWiFiEnabled();
     }, 20000);
     intervalIds.push(wifiIntervalId);
@@ -145,15 +162,33 @@ async function mainLoop(durationInMinutes) {
     // Start logcat and pass a callback for additional logging
     startLogcat(PACKAGE_NAME);
 
+    // Create a single master timeout that will end the test
+    const timeoutId = setTimeout(async () => {
+        console.log(`Test duration of ${durationInMinutes} minutes reached. Setting end flag...`);
+        monkeyLogs(`Test duration of ${durationInMinutes} minutes reached. Setting end flag...`);
+        
+        // Set the global flag to signal all intervals to stop
+        testShouldEnd = true;
+        
+        // Then initiate cleanup
+        await cleanup('PASSED');
+    }, durationInMilliseconds);
+    
+    // Store the timeout ID for cleanup
+    intervalIds.push(timeoutId);
+
     while (true) {
         try {
             const currentTime = Date.now();
-            const elapsedTime = currentTime - startTime;
-
-            // Exit the loop if the elapsed time exceeds the specified duration
-            if (elapsedTime >= durationInMilliseconds) {
-                console.error(`Monkey Test Reached Configured Time : ${durationInMinutes} Minutes . Exiting...`);
-                monkeyLogs(`Monkey Test Reached Configured Time : ${durationInMinutes} Minutes . Exiting...`);
+            
+            // Check if we've reached the end time
+            if (currentTime >= endTime || testShouldEnd) {
+                console.log(`Monkey Test Reached Configured Time: ${durationInMinutes} Minutes. Exiting...`);
+                monkeyLogs(`Monkey Test Reached Configured Time: ${durationInMinutes} Minutes. Exiting...`);
+                
+                // Set the flag to signal other intervals
+                testShouldEnd = true;
+                
                 await cleanup('PASSED'); // Mark as PASSED if we reach the full duration
                 break; // Exit the loop (though cleanup will call process.exit)
             }
@@ -176,11 +211,12 @@ async function mainLoop(durationInMinutes) {
                 await attemptRecovery(currentScreen);
                 updateScreenTimer(currentScreen, Date.now() / 1000); // Update the shared screenTimers
             }
+            
+            // Short delay to avoid excessive CPU usage
+            await delay(1000);
         } catch (err) {
             console.error('Error:', err);
         }
-
-        //await delay(5000);
     }
 }
  

@@ -48,6 +48,7 @@ function Dashboard() {
     const [selectedRunStatus, setSelectedRunStatus] = useState(null);
     const [showCrashInfo, setShowCrashInfo] = useState(false);
     const [liveUpdating, setLiveUpdating] = useState(false); // Track if live updates are happening
+    const [testDuration, setTestDuration] = useState(2); // Default test duration in minutes
 
     // Function to fetch directories and sort by newest first
     const fetchDirectories = async () => {
@@ -392,7 +393,7 @@ function Dashboard() {
         try {
             const response = await axios.post(`${config.apiUrl}/api/monkey/start`, {
                 app: selectedApp,
-                timeout: 2,
+                timeout: testDuration,
                 deviceId: selectedDevice
             });
             if (response.data.success) {
@@ -657,6 +658,22 @@ function Dashboard() {
                     </select>
                 </div>
                 
+                <div className="mb-3">
+                    <label htmlFor="durationSelect" className="form-label"><strong>Test Duration:</strong></label>
+                    <select
+                        id="durationSelect"
+                        className="form-select w-auto d-inline-block ms-2"
+                        value={testDuration}
+                        onChange={e => setTestDuration(parseInt(e.target.value, 10))}
+                    >
+                        {[1, 2, 3, 4, 5, 10, 15, 20, 30, 45, 60].map(minutes => (
+                            <option key={minutes} value={minutes}>
+                                {minutes} {minutes === 1 ? 'minute' : 'minutes'}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+                
                 <button
                     className="btn btn-success me-2"
                     onClick={startMonkey}
@@ -682,6 +699,11 @@ function Dashboard() {
                     {typeof monkeyStatus.pid === "number" && (
                         <span className="ms-3">
                             <strong>PID:</strong> {monkeyStatus.pid}
+                        </span>
+                    )}
+                    {monkeyStatus.isRunning && (
+                        <span className="ms-3">
+                            <strong>Duration:</strong> {monkeyStatus.timeout || testDuration} minutes
                         </span>
                     )}
                 </div>

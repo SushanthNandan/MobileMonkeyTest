@@ -1,5 +1,6 @@
 const { spawn, exec } = require('child_process');
 let monkeyProcess = null;
+let monkeyTimeout = 5; // Default timeout in minutes
 const path = require('path');
 const { runId } = require('../../src/modules/config'); // Adjust path as needed
 const { loadAppConfig } = require('../../src/modules/appConfigLoader');
@@ -34,6 +35,10 @@ const startMonkey = (req, res) => {
         if (!deviceId) {
             return res.status(400).json({ success: false, message: 'Device ID is required' });
         }
+        
+        // Store the timeout for status reporting
+        monkeyTimeout = parseInt(timeout) || 5;
+        
         let homeDir = path.resolve(process.cwd(), '..'); // Navigate to the home directory
         let resolvedLogDir = path.join(homeDir, 'src/monkey_runner.js'); // Append 'src' to the home directory path
         console.log(`Resolved Log Directory: ${resolvedLogDir}`);
@@ -42,7 +47,7 @@ const startMonkey = (req, res) => {
         monkeyProcess = spawn('node', [
             `${resolvedLogDir}`,
             `--app=${app}`,
-            `--timeout=${timeout || 5}`,
+            `--timeout=${monkeyTimeout}`,
             `--device-id=${deviceId}`
         ]);
 
@@ -77,7 +82,8 @@ const startMonkey = (req, res) => {
         res.json({ 
             success: true, 
             message: 'Monkey started successfully',
-            pid: monkeyProcess.pid
+            pid: monkeyProcess.pid,
+            timeout: monkeyTimeout
         });
 
     } catch (error) {
@@ -173,7 +179,8 @@ const getMonkeyStatus = (req, res) => {
             success: true,
             isRunning: monkeyProcess !== null,
             pid: monkeyProcess ? monkeyProcess.pid : null,
-            runId: monkeyProcess ? runId : null // Only send runId if running
+            runId: monkeyProcess ? runId : null,
+            timeout: monkeyTimeout // Return the test duration
         });
     } catch (error) {
         res.status(500).json({
