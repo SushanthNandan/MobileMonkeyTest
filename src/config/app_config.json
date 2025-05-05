@@ -5,6 +5,12 @@
         "activityName": "com.my11circle.android.stage/com.games24x7.coregame.common.deeplink.DeepLinkActivity",
         "processName": "com.my11circle."
     },
+    "my11circle-prod": {
+        "appName": "My11Circle",
+        "packageName": "com.my11circle.android",
+        "activityName": "com.my11circle.android/com.games24x7.coregame.common.deeplink.DeepLinkActivity",
+        "processName": "com.my11circle."
+    },
     "rummycircle": {
         "appName": "RummyCircle",
         "packageName": "apps.rummycircle.com.mobilerummy.stage",

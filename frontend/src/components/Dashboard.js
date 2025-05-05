@@ -1,0 +1,938 @@
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
+import config from '../config'; // Add this import
+
+import {
+    Chart as ChartJS,
+    CategoryScale,
+    LinearScale,
+    PointElement,
+    LineElement,
+    Title,
+    Tooltip,
+    Legend,
+} from 'chart.js';
+import { Line } from 'react-chartjs-2';
+import 'bootstrap/dist/css/bootstrap.min.css';
+import './Dashboard.css';
+import Navbar from './Navbar';
+
+ChartJS.register(
+    CategoryScale,
+    LinearScale,
+    PointElement,
+    LineElement,
+    Title,
+    Tooltip,
+    Legend
+);
+
+function Dashboard() {
+    const [data, setData] = useState([]);
+    const [hoveredScreenshot, setHoveredScreenshot] = useState(null);
+    const [directories, setDirectories] = useState([]); // List of directories
+    const [selectedDirectory, setSelectedDirectory] = useState('dynamic_path'); // Selected directory
+    const [isLoading, setIsLoading] = useState(false); // Loading state for AI summary
+    const [aiSummary, setAISummary] = useState(''); // AI summary text
+    const [showOverlay, setShowOverlay] = useState(false); // Overlay visibility
+    const [monkeyStatus, setMonkeyStatus] = useState({ isRunning: false, pid: null });
+    const [devices, setDevices] = useState([]);
+    const [selectedDevice, setSelectedDevice] = useState('');
+    const [appConfigs, setAppConfigs] = useState({});
+    const [selectedApp, setSelectedApp] = useState('my11circle-prod');
+    const [logFiles, setLogFiles] = useState([]);
+    const [showLogsOverlay, setShowLogsOverlay] = useState(false);
+    const [loadingLogs, setLoadingLogs] = useState(false);
+    const [directorySearchTerm, setDirectorySearchTerm] = useState('');
+    const [testStatuses, setTestStatuses] = useState({});
+    const [selectedRunStatus, setSelectedRunStatus] = useState(null);
+    const [showCrashInfo, setShowCrashInfo] = useState(false);
+    const [liveUpdating, setLiveUpdating] = useState(false); // Track if live updates are happening
+    const [testDuration, setTestDuration] = useState(2); // Default test duration in minutes
+
+    // Function to fetch directories and sort by newest first
+    const fetchDirectories = async () => {
+        try {
+            const response = await axios.get(`${config.apiUrl}/api/directories`);
+            console.log('Fetched directories:', response.data);
+            
+            // Sort directories by timestamp in directory name, newest first
+            const sortedDirectories = [...response.data].sort((a, b) => {
+                // Extract timestamps if possible and compare
+                // This handles directory names with dates/times in them
+                return b.localeCompare(a);
+            });
+            
+            console.log('Sorted directories (newest first):', sortedDirectories);
+            setDirectories(sortedDirectories);
+            
+            // If monkey is running and we have directories, select the newest one
+            if (monkeyStatus.isRunning && sortedDirectories.length > 0) {
+                const newestDir = sortedDirectories[0];
+                
+                // Only update if needed to avoid unnecessary re-renders
+                if (selectedDirectory !== newestDir) {
+                    console.log(`Auto-selecting newest directory: ${newestDir}`);
+                    setSelectedDirectory(newestDir);
+                }
+            }
+        } catch (error) {
+            console.error('Failed to fetch directories:', error);
+        }
+    };
+
+    // Function to check monkey status
+    const checkMonkeyStatus = async () => {
+        try {
+            const response = await axios.get(`${config.apiUrl}/api/monkey/status`);
+            setMonkeyStatus(response.data);
+            
+            // If monkey is running, always select the most recent directory
+            if (response.data.isRunning) {
+                // Make sure we have directories
+                if (directories.length > 0) {
+                    // The first directory is the most recent since we're sorting by newest first
+                    const latestDirectory = directories[0];
+                    
+                    // Only update if not already selected to avoid unnecessary re-renders
+                    if (selectedDirectory !== latestDirectory) {
+                        console.log(`Auto-selecting latest directory: ${latestDirectory}`);
+                        setSelectedDirectory(latestDirectory);
+                    }
+                } else {
+                    // If no directories yet, refresh directory list
+                    console.log('No directories found. Refreshing directory list...');
+                    fetchDirectories();
+                }
+            }
+        } catch (error) {
+            console.error('Failed to get monkey status:', error);
+        }
+    };
+
+    // Function to fetch data for the selected directory
+    const fetchData = async (runDirectory) => {
+        try {
+            const response = await axios.get(`${config.apiUrl}/api/runs`, {
+                params: { runId: runDirectory },
+            });
+            console.log('Dashboard logs: Fetched data:', response.data);
+            setData(response.data);
+        } catch (error) {
+            console.error('Dashboard logs: Failed to fetch data:', error);
+        }
+    };
+
+    useEffect(() => {
+        // Initial fetch when directory is selected
+        if (selectedDirectory !== 'dynamic_path') {
+            fetchData(selectedDirectory);
+        }
+
+        fetchDirectories();
+        
+        // Fetch app configs once on mount
+        const fetchAppConfigs = async () => {
+            try {
+                const response = await axios.get(`${config.apiUrl}/api/app-config`);
+                if (response.data.success) {
+                    setAppConfigs(response.data.appConfigs);
+                }
+            } catch (error) {
+                console.error('Failed to fetch app configurations:', error);
+            }
+        };
+        fetchAppConfigs();
+
+        // Fetch devices once on mount
+        const fetchDevices = async () => {
+            try {
+                const response = await axios.get(`${config.apiUrl}/api/monkey/devices`);
+                if (response.data.success) {
+                    setDevices(response.data.devices);
+                    if (response.data.devices.length > 0) {
+                        setSelectedDevice(response.data.devices[0]);
+                    }
+                }
+            } catch (error) {
+                console.error('Failed to fetch devices:', error);
+            }
+        };
+        fetchDevices();
+    }, [selectedDirectory]);
+
+    // Set up continuous data refresh for the active test
+    useEffect(() => {
+        let intervalId = null;
+        
+        // If monkey is running and we have directories, start polling for data updates
+        if (monkeyStatus.isRunning && directories.length > 0) {
+            // Use the most recent directory for data polling
+            const latestDirectory = directories[0];
+            
+            console.log(`Setting up data polling for latest directory: ${latestDirectory}`);
+            setLiveUpdating(true); // Set live updating flag
+            
+            // Poll for data every 2 seconds
+            intervalId = setInterval(() => {
+                fetchData(latestDirectory);
+            }, 2000);
+        } else {
+            setLiveUpdating(false); // Clear live updating flag when not running
+        }
+        
+        // Clean up the interval when component unmounts or monkeyStatus changes
+        return () => {
+            if (intervalId) {
+                clearInterval(intervalId);
+            }
+            setLiveUpdating(false); // Clear flag when unmounting
+        };
+    }, [monkeyStatus.isRunning, directories]);
+
+    // Set up periodic directory refresh when a test is running
+    useEffect(() => {
+        let refreshIntervalId = null;
+        
+        // When monkey is running, periodically refresh the directory list
+        if (monkeyStatus.isRunning) {
+            console.log('Setting up periodic directory refresh');
+            
+            // Refresh directory list every 5 seconds
+            refreshIntervalId = setInterval(() => {
+                console.log('Auto-refreshing directory list...');
+                fetchDirectories();
+            }, 5000);
+        }
+        
+        // Clean up the interval when component unmounts or monkey status changes
+        return () => {
+            if (refreshIntervalId) {
+                clearInterval(refreshIntervalId);
+            }
+        };
+    }, [monkeyStatus.isRunning]);
+
+    const handleAISummary = async () => {
+        setIsLoading(true);
+        setAISummary(''); // Clear previous summary
+        try {
+            const response = await axios.get(`${config.apiUrl}/api/ai-summary`, {
+                params: { runId: selectedDirectory }, // Pass runId in the request
+            });
+            if (response.data.success) {
+                setAISummary(response.data.summary); // Set the AI summary text
+                setShowOverlay(true); // Show the overlay
+            } else {
+                setAISummary('Failed to generate AI summary. Check the console for details.');
+            }
+        } catch (error) {
+            console.error('Error generating AI summary:', error);
+            setAISummary('Failed to generate AI summary. Check the console for details.');
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const handleCloseOverlay = () => {
+        setShowOverlay(false);
+    };
+
+    const handleCloseLogsOverlay = () => {
+        setShowLogsOverlay(false);
+    };
+
+    const handleDirectoryChange = (event) => {
+        setSelectedDirectory(event.target.value);
+        // Clear log files when directory changes
+        setLogFiles([]);
+    };
+
+    // Function to fetch log files
+    const fetchLogFiles = async () => {
+        if (selectedDirectory === 'dynamic_path') return;
+        
+        setLoadingLogs(true);
+        try {
+            const response = await axios.get(`${config.apiUrl}/api/logs/${selectedDirectory}`);
+            if (response.data.success) {
+                console.log('Fetched log files:', response.data.logFiles);
+                
+                // Test timestamp parsing for each file
+                if (response.data.logFiles.length > 0) {
+                    console.log('Sample timestamp parsing:');
+                    response.data.logFiles.forEach(file => {
+                        console.log(`File: ${file.name}`);
+                        console.log(`Parsed as: ${formatLogFilenameToIST(file.name)}`);
+                        console.log(`Display as: ${formatLogFileDisplay(file)}`);
+                        console.log('---');
+                    });
+                }
+                
+                setLogFiles(response.data.logFiles);
+                setShowLogsOverlay(true);
+            } else {
+                console.error('Failed to fetch log files:', response.data.error);
+            }
+        } catch (error) {
+            console.error('Error fetching log files:', error);
+        } finally {
+            setLoadingLogs(false);
+        }
+    };
+
+    // Function to download a log file
+    const downloadLogFile = (logPath) => {
+        window.open(`${config.apiUrl}/api/logs/download/${logPath}`, '_blank');
+    };
+
+    // Function to format dates in IST 
+    const formatDateToIST = (date) => {
+        if (!date) return '';
+        
+        const options = { 
+            timeZone: 'Asia/Kolkata',
+            hour12: false,
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+        };
+        
+        return new Date(date).toLocaleString('en-IN', options);
+    };
+    
+    // Function to get IST time for chart
+    const getISTTimeForChart = (timestamp) => {
+        const options = { 
+            timeZone: 'Asia/Kolkata',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false
+        };
+        
+        return new Date(timestamp).toLocaleString('en-IN', options);
+    };
+
+    const chartData = {
+        labels: data.map((item) => getISTTimeForChart(item.timestamp)),
+        datasets: [
+            {
+                label: 'CPU Usage',
+                data: data.map((item) => parseFloat(item.cpu)),
+                borderColor: 'rgba(75, 192, 192, 1)',
+                backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                fill: true,
+                tension: 0.4,
+            },
+            {
+                label: 'Memory Usage (MB)',
+                data: data.map((item) => parseFloat(item.memory)),
+                borderColor: 'rgba(255, 99, 132, 1)',
+                backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                fill: true,
+                tension: 0.4,
+            },
+            {
+                label: 'Frame Rate (FPS)',
+                data: data.map((item) => parseFloat(item.frameRate)),
+                borderColor: 'rgba(54, 162, 235, 1)',
+                backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                fill: true,
+                tension: 0.4,
+            },
+        ],
+    };
+
+    const chartOptions = {
+        responsive: true,
+        plugins: {
+            tooltip: {
+                callbacks: {
+                    label: (tooltipItem) => {
+                        const index = tooltipItem.dataIndex;
+                        let screenshotPath = data[index]?.screenshotPath;
+
+                        // Replace 'dynamic_path' with the selected directory
+                        if (screenshotPath) {
+                            screenshotPath = screenshotPath.replace('dynamic_path', selectedDirectory);
+                        }
+
+                        setHoveredScreenshot(screenshotPath);
+                        return `${tooltipItem.dataset.label}: ${tooltipItem.raw}`;
+                    },
+                },
+            },
+        },
+        scales: {
+            x: {
+                title: {
+                    display: true,
+                    text: 'Time',
+                },
+            },
+            y: {
+                title: {
+                    display: true,
+                    text: 'Usage',
+                },
+            },
+        },
+        onHover: (event, chartElement) => {
+            if (!chartElement.length) {
+                setHoveredScreenshot(null);
+            }
+        },
+    };
+
+    // Function to start the monkey
+    const startMonkey = async () => {
+        try {
+            const response = await axios.post(`${config.apiUrl}/api/monkey/start`, {
+                app: selectedApp,
+                timeout: testDuration,
+                deviceId: selectedDevice
+            });
+            if (response.data.success) {
+                // After successfully starting, immediately check status 
+                // to get the new runId and update selected directory
+                await checkMonkeyStatus();
+                
+                // If the directory list doesn't contain the runId yet, refresh directories after a delay
+                if (monkeyStatus.runId && !directories.includes(monkeyStatus.runId)) {
+                    setTimeout(fetchDirectories, 3000);
+                }
+            }
+        } catch (error) {
+            console.error('Failed to start monkey:', error);
+        }
+    };
+
+    // Function to stop the monkey
+    const stopMonkey = async () => {
+        try {
+            const response = await axios.post(`${config.apiUrl}/api/monkey/stop`);
+            if (response.data.success) {
+                checkMonkeyStatus(); // Update status after stopping
+            }
+        } catch (error) {
+            console.error('Failed to stop monkey:', error);
+        }
+    };
+
+    // Add this to your useEffect to periodically check status
+    useEffect(() => {
+        const statusInterval = setInterval(checkMonkeyStatus, 5000); // Check every 5 seconds
+        return () => clearInterval(statusInterval);
+    }, []);
+
+    // Filter directories based on search term
+    const filteredDirectories = directories.filter(dir => 
+        dir.toLowerCase().includes(directorySearchTerm.toLowerCase())
+    );
+
+    const fetchTestStatuses = async () => {
+        try {
+            const response = await axios.get(`${config.apiUrl}/api/test-statuses`);
+            if (response.data.success) {
+                // Convert array to object with runId as key for easy access
+                const statusMap = {};
+                response.data.testStatuses.forEach(status => {
+                    statusMap[status.runId] = status;
+                });
+                setTestStatuses(statusMap);
+                
+                // Update selected run status if we have a selected directory
+                if (selectedDirectory !== 'dynamic_path' && statusMap[selectedDirectory]) {
+                    setSelectedRunStatus(statusMap[selectedDirectory]);
+                }
+            } else {
+                console.error('Failed to fetch test statuses');
+            }
+        } catch (error) {
+            console.error('Error fetching test statuses:', error);
+        }
+    };
+    
+    // Add a useEffect to fetch test statuses when the component mounts
+    useEffect(() => {
+        fetchTestStatuses();
+        
+        // Poll for test statuses every 5 seconds
+        const intervalId = setInterval(fetchTestStatuses, 5000);
+        return () => clearInterval(intervalId);
+    }, []);
+    
+    // Update selected run status when directory changes
+    useEffect(() => {
+        if (selectedDirectory !== 'dynamic_path' && testStatuses[selectedDirectory]) {
+            setSelectedRunStatus(testStatuses[selectedDirectory]);
+        } else {
+            setSelectedRunStatus(null);
+        }
+    }, [selectedDirectory, testStatuses]);
+
+    // Helper function to get a status badge
+    const getStatusBadge = (status) => {
+        if (!status) return null;
+        
+        let badgeClass = '';
+        let icon = '';
+        
+        switch (status) {
+            case 'RUNNING':
+                badgeClass = 'bg-info';
+                icon = '⏳';
+                break;
+            case 'PASSED':
+                badgeClass = 'bg-success';
+                icon = '✅';
+                break;
+            case 'FAILED':
+                badgeClass = 'bg-danger';
+                icon = '❌';
+                break;
+            case 'ABORTED':
+                badgeClass = 'bg-warning';
+                icon = '⚠️';
+                break;
+            default:
+                badgeClass = 'bg-secondary';
+                icon = '❓';
+        }
+        
+        return <span className={`badge ${badgeClass}`}>{icon} {status}</span>;
+    };
+    
+    // Function to view crash details
+    const viewCrashDetails = () => {
+        if (selectedRunStatus && selectedRunStatus.status === 'FAILED' && selectedRunStatus.crashInfo) {
+            setShowCrashInfo(true);
+        }
+    };
+    
+    // Function to close crash details overlay
+    const handleCloseCrashOverlay = () => {
+        setShowCrashInfo(false);
+    };
+
+    // Function to extract and format timestamp from log filename to IST
+    const formatLogFilenameToIST = (filename) => {
+        try {
+            // First check if this is a standard format log file
+            if (!filename.includes('T') || !filename.endsWith('.txt')) {
+                return filename; // Not a timestamp format we recognize
+            }
+            
+            // Extract timestamp from filename patterns like: 
+            // monkey_log_2025-05-04T06-25-02-879Z.txt or 
+            // log_2025-05-04T06-25-02.txt
+            const parts = filename.split('_');
+            // Get the part that contains the timestamp (usually the last part before .txt)
+            let timestampPart = '';
+            for (const part of parts) {
+                if (part.includes('T') && part.includes('-')) {
+                    timestampPart = part;
+                    break;
+                }
+            }
+            
+            if (!timestampPart) {
+                return filename; // No timestamp found
+            }
+            
+            // Clean up the timestamp (remove .txt and any Z suffix)
+            timestampPart = timestampPart.replace('.txt', '').replace('Z', '');
+            
+            // Parse the ISO-like format with dashes instead of colons
+            const [datePart, timePart] = timestampPart.split('T');
+            if (!datePart || !timePart) {
+                return filename; // Invalid format
+            }
+            
+            const [year, month, day] = datePart.split('-').map(num => parseInt(num, 10));
+            // Time parts might have dashes instead of colons
+            const [hour, minute, secondPart] = timePart.split('-').map(num => parseInt(num, 10));
+            
+            // The seconds part might include milliseconds
+            let second = secondPart;
+            let millisecond = 0;
+            if (String(secondPart).length > 2) {
+                // Extract actual seconds from the combined seconds+milliseconds
+                const secondStr = String(secondPart);
+                second = parseInt(secondStr.substring(0, 2), 10);
+                millisecond = parseInt(secondStr.substring(2), 10);
+            }
+            
+            // Create a date object (months are 0-indexed in JS)
+            const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second, millisecond));
+            
+            if (isNaN(date.getTime())) {
+                console.log('Invalid date from parts:', { year, month, day, hour, minute, second, millisecond });
+                return filename; // Invalid date
+            }
+            
+            // Format to IST
+            const options = { 
+                timeZone: 'Asia/Kolkata',
+                hour12: false,
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            };
+            
+            return date.toLocaleString('en-IN', options);
+        } catch (err) {
+            console.error('Error parsing filename:', filename, err);
+            return filename; // Return original filename if parsing fails
+        }
+    };
+
+    // Function to format log file display in the UI
+    const formatLogFileDisplay = (file) => {
+        try {
+            // Format timestamp for display
+            const istTimestamp = formatLogFilenameToIST(file.name);
+            
+            // If the timestamp conversion was successful (not the same as original)
+            if (istTimestamp !== file.name) {
+                // Just show the IST timestamp for cleaner UI
+                return istTimestamp;
+            }
+            
+            // For files where timestamp extraction failed, show a friendly name
+            // Extract log type from filename if possible
+            if (file.name.startsWith('monkey_log_')) {
+                return 'Monkey Log';
+            } else if (file.name.startsWith('crash_log_')) {
+                return 'Crash Log';
+            } else if (file.name.startsWith('system_log_')) {
+                return 'System Log';
+            }
+            
+            // Return original as fallback
+            return file.name;
+        } catch (err) {
+            console.error('Error formatting log file display:', err);
+            return file.name;
+        }
+    };
+
+    return (
+        <>
+            <Navbar />
+            <div className="text-center mt-4">
+                <div className="mb-3">
+                    <label htmlFor="deviceSelect" className="form-label"><strong>Select Device:</strong></label>
+                    <select
+                        id="deviceSelect"
+                        className="form-select w-auto d-inline-block ms-2"
+                        value={selectedDevice}
+                        onChange={e => setSelectedDevice(e.target.value)}
+                    >
+                        {devices.map(device => (
+                            <option key={device} value={device}>{device}</option>
+                        ))}
+                    </select>
+                </div>
+                
+                <div className="mb-3">
+                    <label htmlFor="appSelect" className="form-label"><strong>Select App:</strong></label>
+                    <select
+                        id="appSelect"
+                        className="form-select w-auto d-inline-block ms-2"
+                        value={selectedApp}
+                        onChange={e => setSelectedApp(e.target.value)}
+                    >
+                        {Object.keys(appConfigs).map(appKey => (
+                            <option key={appKey} value={appKey}>
+                                {appConfigs[appKey].appName} ({appKey})
+                            </option>
+                        ))}
+                    </select>
+                </div>
+                
+                <div className="mb-3">
+                    <label htmlFor="durationSelect" className="form-label"><strong>Test Duration:</strong></label>
+                    <select
+                        id="durationSelect"
+                        className="form-select w-auto d-inline-block ms-2"
+                        value={testDuration}
+                        onChange={e => setTestDuration(parseInt(e.target.value, 10))}
+                    >
+                        {[1, 2, 3, 4, 5, 10, 15, 20, 30, 45, 60].map(minutes => (
+                            <option key={minutes} value={minutes}>
+                                {minutes} {minutes === 1 ? 'minute' : 'minutes'}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+                
+                <button
+                    className="btn btn-success me-2"
+                    onClick={startMonkey}
+                    disabled={monkeyStatus.isRunning}
+                >
+                    Start Monkey
+                </button>
+                <button
+                    className="btn btn-danger"
+                    onClick={stopMonkey}
+                    disabled={!monkeyStatus.isRunning}
+                >
+                    Stop Monkey
+                </button>
+                <div className="mt-2">
+                    <span>
+                        Status:{" "}
+                        {monkeyStatus.isRunning
+                            ? <span className="text-success">Running</span>
+                            : <span className="text-muted">Not running</span>
+                        }
+                    </span>
+                    {typeof monkeyStatus.pid === "number" && (
+                        <span className="ms-3">
+                            <strong>PID:</strong> {monkeyStatus.pid}
+                        </span>
+                    )}
+                    {monkeyStatus.isRunning && (
+                        <span className="ms-3">
+                            <strong>Duration:</strong> {monkeyStatus.timeout || testDuration} minutes
+                        </span>
+                    )}
+                </div>
+            </div>
+            <div className="container mt-5">
+                <h1 className="text-center mb-4">Smart Monkey Dashboard</h1>
+                <h3 className="mb-3">Select Directory (Newest First)</h3>
+                <input
+                    type="text"
+                    className="form-control mb-2"
+                    placeholder="Search directories"
+                    value={directorySearchTerm}
+                    onChange={(e) => setDirectorySearchTerm(e.target.value)}
+                />
+                
+                {directorySearchTerm && filteredDirectories.length === 0 && (
+                    <div className="alert alert-info mb-2">
+                        No directories match your search
+                    </div>
+                )}
+                
+                <select
+                    className="form-select mb-4"
+                    value={selectedDirectory}
+                    onChange={handleDirectoryChange}
+                >
+                    <option value="dynamic_path" disabled>
+                        Select a directory
+                    </option>
+                    {filteredDirectories.map((dir, index) => (
+                        <option key={index} value={dir}>
+                            {dir} {testStatuses[dir] ? `[${testStatuses[dir].status}]` : ''}
+                            {index === 0 && monkeyStatus.isRunning ? ' [ACTIVE]' : ''}
+                        </option>
+                    ))}
+                </select>
+                
+                {/* Test Status Display */}
+                {selectedRunStatus && (
+                    <div className="card mb-4">
+                        <div className="card-header d-flex justify-content-between align-items-center">
+                            <h4>Test Status {getStatusBadge(selectedRunStatus.status)}</h4>
+                            {liveUpdating && (
+                                <span className="badge bg-info">
+                                    <span className="spinner-grow spinner-grow-sm me-1" role="status" aria-hidden="true"></span>
+                                    Live Updates
+                                </span>
+                            )}
+                        </div>
+                        <div className="card-body">
+                            <div className="d-flex justify-content-between">
+                                <div>
+                                    <p><strong>Started (IST):</strong> {formatDateToIST(selectedRunStatus.startTime)}</p>
+                                    {selectedRunStatus.endTime && (
+                                        <p><strong>Ended (IST):</strong> {formatDateToIST(selectedRunStatus.endTime)}</p>
+                                    )}
+                                    {selectedRunStatus.duration && (
+                                        <p><strong>Duration:</strong> {Math.round(selectedRunStatus.duration / 1000)} seconds</p>
+                                    )}
+                                </div>
+                                {selectedRunStatus.status === 'FAILED' && selectedRunStatus.crashInfo && (
+                                    <button 
+                                        className="btn btn-danger"
+                                        onClick={viewCrashDetails}
+                                    >
+                                        View Crash Details
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                )}
+                
+                <div className="d-flex justify-content-between align-items-center mb-3">
+                    <h3>Performance Chart</h3>
+                    {liveUpdating && (
+                        <span className="badge bg-info">
+                            <span className="spinner-grow spinner-grow-sm me-1" role="status" aria-hidden="true"></span>
+                            Real-time Updates
+                        </span>
+                    )}
+                </div>
+                <div className="chart-container mb-2">
+                    <Line key={data.length} data={chartData} options={chartOptions} />
+                </div>
+                <p className="text-muted text-center small mb-4">All timestamps are displayed in Indian Standard Time (UTC+5:30)</p>
+                {hoveredScreenshot && (
+                    <div className="text-center mb-5">
+                        <h5>Hovered Screenshot</h5>
+                        <img
+                            src={hoveredScreenshot} // Updated screenshot path
+                            alt="Hovered Screenshot"
+                            className="img-fluid rounded shadow"
+                            style={{ maxWidth: '400px' }}
+                        />
+                    </div> 
+                )}
+
+                {/* Action Buttons */}
+                <div className="text-center mt-4">
+                    <button
+                        className="btn btn-primary me-2"
+                        onClick={handleAISummary}
+                        disabled={isLoading || selectedDirectory === 'dynamic_path'}
+                    >
+                        {isLoading ? 'Generating AI Summary...' : 'View AI Summary'}
+                    </button>
+                    
+                    <button 
+                        className="btn btn-info"
+                        onClick={fetchLogFiles}
+                        disabled={loadingLogs || selectedDirectory === 'dynamic_path'}
+                    >
+                        {loadingLogs ? 'Loading Logs...' : 'Download Logs'}
+                    </button>
+                </div>
+
+                {/* AI Summary Overlay */}
+                {showOverlay && (
+                    <div className="overlay">
+                        <div className="overlay-content">
+                            <h5>AI Summary</h5>
+                            <pre>{aiSummary || 'No summary available.'}</pre> {/* Use <pre> for formatted text */}
+                            <button className="btn btn-secondary" onClick={handleCloseOverlay}>
+                                Close
+                            </button>
+                        </div>
+                    </div>
+                )}
+                
+                {/* Logs Overlay */}
+                {showLogsOverlay && (
+                    <div className="overlay">
+                        <div className="overlay-content">
+                            <h5>Log Files (IST)</h5>
+                            {logFiles.length === 0 ? (
+                                <p>No log files found.</p>
+                            ) : (
+                                <div className="table-responsive">
+                                    <table className="table table-striped">
+                                        <thead>
+                                            <tr>
+                                                <th>File Name</th>
+                                                <th>Size</th>
+                                                <th>Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {logFiles.map((file, index) => (
+                                                <tr key={index}>
+                                                    <td title={`Original filename: ${file.name}`}>{formatLogFileDisplay(file)}</td>
+                                                    <td>{Math.round(file.size / 1024)} KB</td>
+                                                    <td>
+                                                        <button 
+                                                            className="btn btn-sm btn-primary"
+                                                            onClick={() => downloadLogFile(file.path)}
+                                                        >
+                                                            Download
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                            <p className="text-muted small mb-3">All timestamps are displayed in Indian Standard Time (UTC+5:30)</p>
+                            <button className="btn btn-secondary mt-3" onClick={handleCloseLogsOverlay}>
+                                Close
+                            </button>
+                        </div>
+                    </div>
+                )}
+                
+                {/* Crash Info Overlay */}
+                {showCrashInfo && selectedRunStatus && selectedRunStatus.crashInfo && (
+                    <div className="overlay">
+                        <div className="overlay-content">
+                            <h4 className="text-danger mb-4">Crash Details</h4>
+                            <div className="text-left">
+                                <p><strong>Screen:</strong> {selectedRunStatus.crashInfo.screen}</p>
+                                <p><strong>Detected Keywords:</strong> {selectedRunStatus.crashInfo.detectedKeywords.join(', ')}</p>
+                                <div className="mt-3 mb-3">
+                                    <h5>Crash Text:</h5>
+                                    <pre className="text-danger bg-light p-3">{selectedRunStatus.crashInfo.crashText}</pre>
+                                </div>
+                                {selectedRunStatus.crashInfo.screenshotPath && (
+                                    <div>
+                                        <h5>Crash Screenshot:</h5>
+                                        <img 
+                                            src={selectedRunStatus.crashInfo.screenshotPath.replace('crash_', `${selectedDirectory}/crash_`)} 
+                                            alt="Crash Screenshot" 
+                                            className="img-fluid rounded mb-3" 
+                                            style={{ maxWidth: '100%', maxHeight: '400px' }}
+                                        />
+                                    </div>
+                                )}
+                            </div>
+                            <button className="btn btn-secondary mt-3" onClick={handleCloseCrashOverlay}>
+                                Close
+                            </button>
+                        </div>
+                    </div>
+                )}
+                
+                <h3 className="mb-3">Real-Time Data</h3>
+                <table className="table table-striped table-bordered">
+                    <thead className="thead-dark">
+                        <tr>
+                            <th>Timestamp (IST)</th>
+                            <th>CPU</th>
+                            <th>Memory</th>
+                            <th>Frame Rate</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {data.map((item, index) => (
+                            <tr key={index}>
+                                <td>{formatDateToIST(item.timestamp)}</td>
+                                <td>{item.cpu}</td>
+                                <td>{item.memory}</td>
+                                <td>{item.frameRate}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </>
+    );
+}
+
+export default Dashboard;

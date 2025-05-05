@@ -11,7 +11,9 @@ function execCmd(cmd, ignoreNonZeroExit = false) {
                 }
                 const errorMessage = `Command failed: ${cmd}\nError: ${stderr || err.message}`;
                 console.error(errorMessage); // Log the error for debugging
-                return reject(new Error(errorMessage)); // Reject with an Error object
+               // return reject(new Error(errorMessage)); // Reject with an Error object
+               return resolve(''); // Resolve with an empty string
+
             }
             if (stderr) {
                 console.warn(`Command executed with warnings: ${cmd}\nWarning: ${stderr}`);

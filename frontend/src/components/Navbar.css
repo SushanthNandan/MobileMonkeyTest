@@ -1,0 +1,32 @@
+.company-logo {
+    height: 40px;
+    width: auto;
+    max-width: 180px;
+}
+
+.navbar {
+    border-bottom: 1px solid #eaeaea;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.navbar-brand {
+    font-weight: 600;
+    font-size: 1.2rem;
+    color: #333;
+}
+
+.navbar-brand span {
+    color: #333;
+}
+
+/* Adjust logo size on smaller screens */
+@media (max-width: 576px) {
+    .company-logo {
+        height: 30px;
+        max-width: 120px;
+    }
+    
+    .navbar-brand span {
+        font-size: 1rem;
+    }
+} 
