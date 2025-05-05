@@ -51,7 +51,7 @@ function getFormattedActivity(activityName, packageName) {
 // WebdriverIO configuration for Android Appium tests (compatible with Appium 2)
 exports.config = {
     runner: 'local',
-    hostname: '127.0.0.1',
+    hostname: 'localhost',
     port: 4723,
     // For Appium 2, use either '/wd/hub' or '/' depending on your setup
     // If you get connection errors, try switching between these options
