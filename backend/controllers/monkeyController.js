@@ -219,27 +219,8 @@ const runWdioTest = async (testData) => {
                     wdioProcess.on('close', (code) => {
                         console.log(`WebdriverIO test exited with code ${code}`);
                         
-                        if (code === 0) {
-                            // Update current test status
-                            updateCurrentTestStatus(
-                                {
-                                    isRunning: false,
-                                    status: 'PASSED'
-                                },
-                                'PASSED',
-                                {
-                                    testId: testData.testId,
-                                    testName: test.name,
-                                    endTime: new Date()
-                                }
-                            );
-                            
-                            resolve({
-                                success: true,
-                                message: `Test "${test.name}" completed successfully`,
-                                test
-                            });
-                        } else {
+                        if (code != 0) {
+                
                             // Update current test status
                             updateCurrentTestStatus(
                                 {
