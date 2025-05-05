@@ -397,23 +397,6 @@ const startMonkey = async (req, res) => {
         // Store the current device ID for cleanup
         currentDeviceId = deviceId;
 
-        // Update test status to indicate Monkey is starting
-        await updateCurrentTestStatus(
-            {
-                isRunning: true,
-                type: 'monkey',
-                testName: `Monkey Test (${app})`,
-                startTime: new Date(),
-                status: 'MONKEY_STARTING'
-            },
-            'MONKEY_STARTING',
-            {
-                app,
-                deviceId,
-                timeout: monkeyTimeout,
-                startTime: new Date()
-            }
-        );
         
         // Run test if requested
         if (runTest && testData && testData.testId) {
@@ -441,18 +424,15 @@ const startMonkey = async (req, res) => {
             } catch (error) {
                 console.error('Test failed:', error);
                 
-                // Update test status to indicate Monkey failed to start due to test failure
-                await updateCurrentTestStatus(
+                  // Update current test status for WebdriverIO test
+                  await updateCurrentTestStatus(
                     {
                         isRunning: false,
-                        type: 'monkey',
-                        status: 'MONKEY_FAILED'
-                    },
-                    'MONKEY_FAILED',
-                    {
-                        reason: 'Test failed before Monkey could start',
-                        error: error.message,
-                        endTime: new Date()
+                        type: 'wdio',
+                        testId: testData.testId,
+                        testName: `WebDriverIO Test (${app})`,
+                        startTime: new Date(),
+                        status: 'FAILED'
                     }
                 );
                 
@@ -497,77 +477,13 @@ const startMonkey = async (req, res) => {
 
         // Handle process events
         monkeyProcess.stdout.on('data', (data) => {
-            console.log(`Monkey stdout: ${data}`);
+            monkeyLogs(`Monkey stdout: ${data}`);
         });
 
         monkeyProcess.stderr.on('data', (data) => {
-            console.error(`Monkey stderr: ${data}`);
+            monkeyLogs(`Monkey stderr: ${data}`);
         });
 
-        monkeyProcess.on('close', (code) => {
-            console.log(`Monkey process exited with code ${code}`);
-            
-            // If the process exited unexpectedly (non-zero exit code)
-            if (code !== 0) {
-                console.log(`Monkey process exited unexpectedly with code ${code}, performing cleanup...`);
-                // Perform any necessary cleanup here
-                cleanupAfterExit(deviceId);
-                
-                // Update current test status
-                updateCurrentTestStatus(
-                    {
-                        isRunning: false,
-                        status: 'MONKEY_CRASHED',
-                        endTime: new Date(),
-                        exitCode: code
-                    },
-                    'MONKEY_CRASHED',
-                    {
-                        exitCode: code,
-                        endTime: new Date()
-                    }
-                );
-            } else {
-                // Update current test status
-                updateCurrentTestStatus(
-                    {
-                        isRunning: false,
-                        status: 'MONKEY_COMPLETED',
-                        endTime: new Date(),
-                        exitCode: code
-                    },
-                    'MONKEY_COMPLETED',
-                    {
-                        exitCode: code,
-                        endTime: new Date()
-                    }
-                );
-            }
-            
-            monkeyProcess = null;
-        });
-
-        monkeyProcess.on('error', (error) => {
-            console.error(`Monkey process error: ${error.message}`);
-            cleanupAfterExit(deviceId);
-            
-            // Update current test status
-            updateCurrentTestStatus(
-                {
-                    isRunning: false,
-                    status: 'MONKEY_FAILED',
-                    endTime: new Date(),
-                    error: error.message
-                },
-                'MONKEY_FAILED',
-                {
-                    error: error.message,
-                    endTime: new Date()
-                }
-            );
-            
-            monkeyProcess = null;
-        });
 
         res.json({ 
             success: true, 
@@ -578,7 +494,7 @@ const startMonkey = async (req, res) => {
 
     } catch (error) {
         console.error('Error starting monkey:', error);
-        
+       
         // Update test status to indicate Monkey failed to start
         updateCurrentTestStatus(
             {
