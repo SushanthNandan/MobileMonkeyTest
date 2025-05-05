@@ -51,6 +51,14 @@ function Dashboard() {
     const [liveUpdating, setLiveUpdating] = useState(false); // Track if live updates are happening
     const [testDuration, setTestDuration] = useState(2); // Default test duration in minutes
     const [showConfigPanel, setShowConfigPanel] = useState(false); // Add this line for ConfigPanel visibility
+    const [apkFiles, setApkFiles] = useState([]); // List of available APK files
+    const [selectedApk, setSelectedApk] = useState(''); // Selected APK file
+    const [showApkModal, setShowApkModal] = useState(false); // Modal visibility
+    const [uploadProgress, setUploadProgress] = useState(0); // Upload progress
+    const [isUploading, setIsUploading] = useState(false); // Upload in progress
+    const [uploadError, setUploadError] = useState(''); // Upload error message
+    const [uploadSuccess, setUploadSuccess] = useState(''); // Success message
+    const [deletingApkId, setDeletingApkId] = useState(null); // ID of APK being deleted
 
     // Function to fetch directories and sort by newest first
     const fetchDirectories = async () => {
@@ -647,6 +655,135 @@ function Dashboard() {
         setShowConfigPanel(!showConfigPanel);
     };
 
+    // Function to fetch available APK files
+    const fetchApkFiles = async () => {
+        try {
+            const response = await axios.get(`${config.apiUrl}/api/apk/list`);
+            if (response.data.success) {
+                setApkFiles(response.data.apkFiles);
+                // Select the first APK if none is selected
+                if (response.data.apkFiles.length > 0 && !selectedApk) {
+                    setSelectedApk(response.data.apkFiles[0].id);
+                }
+            } else {
+                console.error('Failed to fetch APK files:', response.data.error);
+            }
+        } catch (error) {
+            console.error('Error fetching APK files:', error);
+        }
+    };
+
+    // Function to handle APK file upload
+    const handleApkUpload = async (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        // Validate file type
+        if (!file.name.endsWith('.apk')) {
+            setUploadError('Only APK files are allowed');
+            setUploadSuccess('');
+            return;
+        }
+
+        setIsUploading(true);
+        setUploadError('');
+        setUploadSuccess('');
+        setUploadProgress(0);
+
+        const formData = new FormData();
+        formData.append('apk', file);
+
+        try {
+            const response = await axios.post(
+                `${config.apiUrl}/api/apk/upload`,
+                formData,
+                {
+                    headers: {
+                        'Content-Type': 'multipart/form-data'
+                    },
+                    onUploadProgress: (progressEvent) => {
+                        const percentCompleted = Math.round(
+                            (progressEvent.loaded * 100) / progressEvent.total
+                        );
+                        setUploadProgress(percentCompleted);
+                    }
+                }
+            );
+
+            if (response.data.success) {
+                // Refresh APK list after successful upload
+                fetchApkFiles();
+                setSelectedApk(response.data.apkId);
+                setUploadError('');
+                setUploadSuccess('APK uploaded successfully!');
+            } else {
+                setUploadError(response.data.error || 'Upload failed');
+                setUploadSuccess('');
+            }
+        } catch (error) {
+            console.error('Error uploading APK:', error);
+            setUploadError('Failed to upload APK. Please try again.');
+            setUploadSuccess('');
+        } finally {
+            setIsUploading(false);
+        }
+    };
+
+    // Function to toggle APK modal
+    const toggleApkModal = () => {
+        setShowApkModal(!showApkModal);
+        if (!showApkModal) {
+            fetchApkFiles(); // Fetch APK files when opening the modal
+        }
+    };
+
+    // Add APK files fetch when component mounts
+    useEffect(() => {
+        fetchApkFiles();
+    }, []);
+
+    // Function to handle APK deletion with confirmation
+    const handleDeleteApk = async (apkId, apkName, e) => {
+        // Stop event propagation to prevent selecting the APK when clicking delete
+        e.stopPropagation();
+        
+        // Show confirmation dialog
+        if (!window.confirm(`Are you sure you want to delete "${apkName}"?`)) {
+            return; // User cancelled the deletion
+        }
+        
+        // Set the deleting state to show loading indicator
+        setDeletingApkId(apkId);
+        
+        try {
+            const response = await axios.delete(`${config.apiUrl}/api/apk/${apkId}`);
+            
+            if (response.data.success) {
+                // Remove the deleted APK from the list
+                setApkFiles(prevApkFiles => prevApkFiles.filter(apk => apk.id !== apkId));
+                
+                // If the deleted APK was selected, clear the selection
+                if (selectedApk === apkId) {
+                    setSelectedApk('');
+                }
+                
+                // Show success message
+                setUploadError('');
+                setUploadSuccess(`"${apkName}" was deleted successfully`);
+            } else {
+                setUploadError(response.data.error || 'Failed to delete APK');
+                setUploadSuccess('');
+            }
+        } catch (error) {
+            console.error('Error deleting APK:', error);
+            setUploadError('Failed to delete APK. Please try again.');
+            setUploadSuccess('');
+        } finally {
+            // Clear the deleting state
+            setDeletingApkId(null);
+        }
+    };
+
     return (
         <>
             <Navbar />
@@ -683,17 +820,17 @@ function Dashboard() {
                                     <div className="col-md-3 mb-3">
                                         <label htmlFor="appSelect" className="form-label">Select App</label>
                                         <select
-                                        id="appSelect"
-                                        className="form-select w-auto d-inline-block ms-2"
-                                        value={selectedApp}
-                                        onChange={e => setSelectedApp(e.target.value)}
+                                            id="appSelect"
+                                            className="form-select"
+                                            value={selectedApp}
+                                            onChange={e => setSelectedApp(e.target.value)}
                                         >
-                                        {Object.keys(appConfigs).map(appKey => (
+                                            {Object.keys(appConfigs).map(appKey => (
                                                 <option key={appKey} value={appKey}>
-                                                    {appConfigs[appKey].appName} ({appKey})
+                                                    {appConfigs[appKey].appName || appKey}
                                                 </option>
-                                        ))}
-                                    </select>
+                                            ))}
+                                        </select>
                                     </div>
                                     <div className="col-md-2 mb-3">
                                         <label htmlFor="durationSelect" className="form-label">Test Duration</label>
@@ -731,6 +868,13 @@ function Dashboard() {
                                             >
                                                 Configurations
                                             </button>
+                                            <button 
+                                                className="btn btn-info"
+                                                onClick={toggleApkModal}
+                                                disabled={monkeyStatus.isRunning}
+                                            >
+                                                Upload/Select APK
+                                            </button>
                                         </div>
                                     </div>
                                     <div className="mt-2">
@@ -753,6 +897,14 @@ function Dashboard() {
                                         )}
                                     </div>
                                 </div>
+                                
+                                {/* Display selected APK if any */}
+                                {selectedApk && (
+                                    <div className="mt-2">
+                                        <span className="badge bg-success me-2">APK Selected</span>
+                                        <span>{apkFiles.find(apk => apk.id === selectedApk)?.name || 'Unknown APK'}</span>
+                                    </div>
+                                )}
                                 
                                 {/* Display test status if available */}
                                 {selectedRunStatus && (
@@ -796,8 +948,121 @@ function Dashboard() {
                     </div>
                 </div>
 
+                {/* APK Upload/Select Modal */}
+                {showApkModal && (
+                    <div className="modal-overlay">
+                        <div className="modal-content">
+                            <div className="modal-header">
+                                <h4>Upload or Select APK</h4>
+                                <button className="close-button" onClick={toggleApkModal}>×</button>
+                            </div>
+                            <div className="modal-body">
+                                {/* APK Upload Section */}
+                                <div className="mb-4">
+                                    <h5>Upload New APK</h5>
+                                    <div className="mb-3">
+                                        <input 
+                                            type="file" 
+                                            className="form-control" 
+                                            accept=".apk"
+                                            onChange={handleApkUpload}
+                                            disabled={isUploading}
+                                        />
+                                    </div>
+                                    
+                                    {isUploading && (
+                                        <div className="progress mb-3">
+                                            <div 
+                                                className="progress-bar" 
+                                                role="progressbar" 
+                                                style={{ width: `${uploadProgress}%` }}
+                                                aria-valuenow={uploadProgress} 
+                                                aria-valuemin="0" 
+                                                aria-valuemax="100"
+                                            >
+                                                {uploadProgress}%
+                                            </div>
+                                        </div>
+                                    )}
+                                    
+                                    {uploadError && (
+                                        <div className="alert alert-danger">{uploadError}</div>
+                                    )}
+                                    
+                                    {uploadSuccess && (
+                                        <div className="alert alert-success">{uploadSuccess}</div>
+                                    )}
+                                </div>
+                                
+                                {/* APK Selection Section */}
+                                <div>
+                                    <h5>Select Existing APK</h5>
+                                    {apkFiles.length === 0 ? (
+                                        <p>No APK files available. Upload one above.</p>
+                                    ) : (
+                                        <div className="list-group">
+                                            {apkFiles.map(apk => (
+                                                <div
+                                                    key={apk.id}
+                                                    className={`list-group-item list-group-item-action ${selectedApk === apk.id ? 'active' : ''}`}
+                                                    onClick={() => setSelectedApk(apk.id)}
+                                                >
+                                                    <div className="d-flex justify-content-between align-items-center">
+                                                        <div>
+                                                            <strong>{apk.name}</strong>
+                                                            <div className="small text-muted">
+                                                                Size: {(apk.size / (1024 * 1024)).toFixed(2)} MB
+                                                            </div>
+                                                        </div>
+                                                        <div className="d-flex align-items-center">
+                                                            <div className="text-muted me-3">
+                                                                {new Date(apk.uploadDate).toLocaleString()}
+                                                            </div>
+                                                            <button 
+                                                                className={`btn btn-sm ${selectedApk === apk.id ? 'btn-danger' : 'btn-outline-danger'}`}
+                                                                onClick={(e) => handleDeleteApk(apk.id, apk.name, e)}
+                                                                title="Delete APK"
+                                                                disabled={deletingApkId === apk.id}
+                                                            >
+                                                                {deletingApkId === apk.id ? (
+                                                                    <>
+                                                                        <span className="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                                                        Deleting...
+                                                                    </>
+                                                                ) : (
+                                                                    <>
+                                                                        <i className="bi bi-trash"></i> Delete
+                                                                    </>
+                                                                )}
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                            <div className="modal-footer">
+                                <button 
+                                    className="btn btn-secondary" 
+                                    onClick={toggleApkModal}
+                                >
+                                    Cancel
+                                </button>
+                                <button 
+                                    className="btn btn-primary" 
+                                    onClick={toggleApkModal}
+                                    disabled={!selectedApk}
+                                >
+                                    Confirm Selection
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
 
-{/* Configuration Panel Overlay */}
+                {/* Configuration Panel Overlay */}
                 <ConfigPanel 
                     isOpen={showConfigPanel} 
                     onClose={toggleConfigPanel} 
