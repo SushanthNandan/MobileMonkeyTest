@@ -72,7 +72,7 @@ exports.config = {
     capabilities: [{
         'appium:deviceName': process.env.DEVICE_ID || '192.168.100.39:7417', // Add fallback
         'appium:automationName': 'UiAutomator2',
-        'appium:platformName': 'Android',
+        'platformName': 'Android',
         'appium:newCommandTimeout': 600,
         'appium:uiautomator2ServerInstallTimeout': 120000, // Increase timeout to 2 minutes
         'appium:adbExecTimeout': 120000, // Add ADB execution timeout (2 minutes)
