@@ -457,6 +457,9 @@ function Dashboard() {
         // Close the test modal
         closeTestModal();
         
+        // Reset the selected run status when starting a new test
+        setSelectedRunStatus(null);
+        
         try {
             let testData = {};
             if (!skipTest && selectedTest) {
@@ -582,15 +585,27 @@ function Dashboard() {
                 icon = '✅';
                 break;
             case 'FAILED':
-                badgeClass = 'bg-danger';
+                badgeClass = 'bg-danger text-white';
                 icon = '❌';
                 break;
             case 'ABORTED':
-                badgeClass = 'bg-warning';
+                badgeClass = 'bg-warning text-dark';
                 icon = '⚠️';
                 break;
+            case 'MONKEY_FAILED':
+                badgeClass = 'bg-danger text-white';
+                icon = '❌';
+                break;
+            case 'MONKEY_COMPLETED':
+                badgeClass = 'bg-success text-white';
+                icon = '✅';
+                break;
+            case 'MONKEY_RUNNING':
+                badgeClass = 'bg-info text-white';
+                icon = '⏳';
+                break;
             default:
-                badgeClass = 'bg-secondary';
+                badgeClass = 'bg-secondary text-white';
                 icon = '❓';
         }
         
@@ -962,17 +977,20 @@ function Dashboard() {
                                             </span>
                                         )}
                                         {monkeyStatus.testStatus && monkeyStatus.testStatus.status && !monkeyStatus.testStatus.isRunning && (
-                                            <span className="ms-3">
-                                                <strong>Last Test:</strong> {monkeyStatus.testStatus.testName} - 
-                                                <span className={
-                                                    monkeyStatus.testStatus.status === 'PASSED' || 
-                                                    monkeyStatus.testStatus.status === 'MONKEY_COMPLETED' 
-                                                        ? 'text-success' 
-                                                        : 'text-danger'
-                                                }>
-                                                    {monkeyStatus.testStatus.status}
-                                                </span>
-                                            </span>
+                                            <div className="mt-2">
+                                                <div><strong>Last Test:</strong></div>
+                                                <div className="mt-1">
+                                                    {monkeyStatus.testStatus.testName} - 
+                                                    <span className={
+                                                        monkeyStatus.testStatus.status === 'PASSED' || 
+                                                        monkeyStatus.testStatus.status === 'MONKEY_COMPLETED' 
+                                                            ? 'text-success' 
+                                                            : 'text-danger'
+                                                    }>
+                                                        {monkeyStatus.testStatus.status}
+                                                    </span>
+                                                </div>
+                                            </div>
                                         )}
                                     </div>
                                 </div>
