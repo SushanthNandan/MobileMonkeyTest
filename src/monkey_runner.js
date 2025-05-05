@@ -141,6 +141,10 @@ class MonkeyRunner {
 
     // Cleanup resources
     async cleanup(exitStatus = 'ABORTED') {
+
+        const {  deviceId } = loadAppConfig();
+        this.deviceId = deviceId;
+        
         if (this.isCleaningUp) {
             console.log('Cleanup already in progress...');
             return;
@@ -202,6 +206,8 @@ class MonkeyRunner {
 
     // Main test execution
     async runTest(durationInMinutes) {
+
+
         const startTime = Date.now();
         const durationInMilliseconds = durationInMinutes * 60 * 1000;
         const endTime = startTime + durationInMilliseconds;
