@@ -51,14 +51,18 @@ function Dashboard() {
     const [liveUpdating, setLiveUpdating] = useState(false); // Track if live updates are happening
     const [testDuration, setTestDuration] = useState(2); // Default test duration in minutes
     const [showConfigPanel, setShowConfigPanel] = useState(false); // Add this line for ConfigPanel visibility
-    const [apkFiles, setApkFiles] = useState([]); // List of available APK files
-    const [selectedApk, setSelectedApk] = useState(''); // Selected APK file
-    const [showApkModal, setShowApkModal] = useState(false); // Modal visibility
-    const [uploadProgress, setUploadProgress] = useState(0); // Upload progress
-    const [isUploading, setIsUploading] = useState(false); // Upload in progress
-    const [uploadError, setUploadError] = useState(''); // Upload error message
-    const [uploadSuccess, setUploadSuccess] = useState(''); // Success message
-    const [deletingApkId, setDeletingApkId] = useState(null); // ID of APK being deleted
+    const [apkFiles, setApkFiles] = useState([]);
+    const [selectedApk, setSelectedApk] = useState('');
+    const [showApkModal, setShowApkModal] = useState(false);
+    const [uploadProgress, setUploadProgress] = useState(0);
+    const [isUploading, setIsUploading] = useState(false);
+    const [uploadError, setUploadError] = useState('');
+    const [uploadSuccess, setUploadSuccess] = useState('');
+    const [deletingApkId, setDeletingApkId] = useState(null);
+    const [showTestModal, setShowTestModal] = useState(false);
+    const [selectedTest, setSelectedTest] = useState('');
+    const [availableTests, setAvailableTests] = useState([]);
+    const [isLoadingTests, setIsLoadingTests] = useState(false);
 
     // Function to fetch directories and sort by newest first
     const fetchDirectories = async () => {
@@ -398,20 +402,80 @@ function Dashboard() {
         },
     };
 
-    // Function to start the monkey
-    const startMonkey = async () => {
+    // Function to fetch available test methods
+    const fetchTestMethods = async () => {
+        setIsLoadingTests(true);
         try {
+            const response = await axios.get(`${config.apiUrl}/api/tests/list`);
+            if (response.data.success) {
+                setAvailableTests(response.data.tests);
+                if (response.data.tests.length > 0) {
+                    setSelectedTest(response.data.tests[0].id);
+                }
+            } else {
+                console.error('Failed to fetch test methods:', response.data.error);
+            }
+        } catch (error) {
+            console.error('Error fetching test methods:', error);
+        } finally {
+            setIsLoadingTests(false);
+        }
+    };
+
+    // Function to open test selection modal
+    const openTestModal = () => {
+        setShowTestModal(true);
+        fetchTestMethods();
+    };
+
+    // Function to close test selection modal
+    const closeTestModal = () => {
+        setShowTestModal(false);
+    };
+
+    // Modified version of startMonkey to show test method selection first
+    const handleStartButtonClick = () => {
+        if (!selectedDevice) {
+            alert('Please select a device first');
+            return;
+        }
+        
+        // Check if we have a selected APK
+        if (!selectedApk) {
+            // Ask if they want to continue without an APK
+            if (!window.confirm('No APK selected. Continue with Monkey test only?')) {
+                return;
+            }
+        }
+        
+        // Open test method selection modal
+        openTestModal();
+    };
+
+    // Function to start monkey with or without test
+    const startMonkeyWithTest = async (skipTest = false) => {
+        // Close the test modal
+        closeTestModal();
+        
+        try {
+            let testData = {};
+            if (!skipTest && selectedTest) {
+                testData = {
+                    testId: selectedTest,
+                    apkId: selectedApk // Pass the selected APK ID
+                };
+            }
+            
             const response = await axios.post(`${config.apiUrl}/api/monkey/start`, {
                 app: selectedApp,
                 timeout: testDuration,
-                deviceId: selectedDevice
+                deviceId: selectedDevice,
+                runTest: !skipTest && selectedTest ? true : false,
+                testData
             });
+            
             if (response.data.success) {
-                // After successfully starting, immediately check status 
-                // to get the new runId and update selected directory
                 await checkMonkeyStatus();
-                
-                // If the directory list doesn't contain the runId yet, refresh directories after a delay
                 if (monkeyStatus.runId && !directories.includes(monkeyStatus.runId)) {
                     setTimeout(fetchDirectories, 3000);
                 }
@@ -827,7 +891,7 @@ function Dashboard() {
                                         >
                                             {Object.keys(appConfigs).map(appKey => (
                                                 <option key={appKey} value={appKey}>
-                                                    {appConfigs[appKey].appName || appKey}
+                                                    {appKey}
                                                 </option>
                                             ))}
                                         </select>
@@ -849,27 +913,27 @@ function Dashboard() {
                                     <div className="col-md-4 mb-3 d-flex align-items-end">
                                         <div className="d-flex gap-2">
                                             <button 
-                                                className="btn btn-primary"
-                                                onClick={startMonkey}
+                                                className="btn btn-sm btn-primary"
+                                                onClick={handleStartButtonClick}
                                                 disabled={monkeyStatus.isRunning || !selectedDevice}
                                             >
                                                 Start Monkey
                                             </button>
                                             <button 
-                                                className="btn btn-danger"
+                                                className="btn btn-sm btn-danger"
                                                 onClick={stopMonkey}
                                                 disabled={!monkeyStatus.isRunning}
                                             >
                                                 Stop Monkey
                                             </button>
                                             <button 
-                                                className="btn btn-secondary"
+                                                className="btn btn-sm btn-secondary"
                                                 onClick={toggleConfigPanel}
                                             >
                                                 Configurations
                                             </button>
                                             <button 
-                                                className="btn btn-info"
+                                                className="btn btn-sm btn-info"
                                                 onClick={toggleApkModal}
                                                 disabled={monkeyStatus.isRunning}
                                             >
@@ -881,10 +945,12 @@ function Dashboard() {
                                         <span>
                                             Status:{" "}
                                             {monkeyStatus.isRunning
-                                                ? <span className="text-success">Running</span>
+                                                ? <span className="text-success">Monkey Running</span>
+                                                : monkeyStatus.testStatus && monkeyStatus.testStatus.isRunning
+                                                ? <span className="text-info">WebdriverIO Test Running: {monkeyStatus.testStatus.testName}</span>
                                                 : <span className="text-muted">Not running</span>
                                             }
-                                     </span>
+                                        </span>
                                         {typeof monkeyStatus.pid === "number" && (
                                             <span className="ms-3">
                                                 <strong>PID:</strong> {monkeyStatus.pid}
@@ -893,6 +959,19 @@ function Dashboard() {
                                         {monkeyStatus.isRunning && (
                                             <span className="ms-3">
                                                 <strong>Duration:</strong> {monkeyStatus.timeout || testDuration} minutes
+                                            </span>
+                                        )}
+                                        {monkeyStatus.testStatus && monkeyStatus.testStatus.status && !monkeyStatus.testStatus.isRunning && (
+                                            <span className="ms-3">
+                                                <strong>Last Test:</strong> {monkeyStatus.testStatus.testName} - 
+                                                <span className={
+                                                    monkeyStatus.testStatus.status === 'PASSED' || 
+                                                    monkeyStatus.testStatus.status === 'MONKEY_COMPLETED' 
+                                                        ? 'text-success' 
+                                                        : 'text-danger'
+                                                }>
+                                                    {monkeyStatus.testStatus.status}
+                                                </span>
                                             </span>
                                         )}
                                     </div>
@@ -1069,6 +1148,84 @@ function Dashboard() {
                     selectedApp={selectedApp}
                 />
                 
+                {/* Test Method Selection Modal */}
+                {showTestModal && (
+                    <div className="modal-overlay">
+                        <div className="modal-content" style={{ maxWidth: '500px' }}>
+                            <div className="modal-header">
+                                <h4>Select Test Method</h4>
+                                <button className="close-button" onClick={closeTestModal}>×</button>
+                            </div>
+                            <div className="modal-body">
+                                {isLoadingTests ? (
+                                    <div className="text-center py-3">
+                                        <div className="spinner-border" role="status">
+                                            <span className="visually-hidden">Loading...</span>
+                                        </div>
+                                        <p className="mt-2">Loading available tests...</p>
+                                    </div>
+                                ) : (
+                                    <>
+                                        {availableTests.length === 0 ? (
+                                            <div className="alert alert-info">
+                                                No test methods available. You can proceed with Monkey test only.
+                                            </div>
+                                        ) : (
+                                            <>
+                                                <p>Select a test method to run before Monkey test:</p>
+                                                <div className="list-group mb-3">
+                                                    {availableTests.map(test => (
+                                                        <button
+                                                            key={test.id}
+                                                            type="button"
+                                                            className={`list-group-item list-group-item-action ${selectedTest === test.id ? 'active' : ''}`}
+                                                            onClick={() => setSelectedTest(test.id)}
+                                                        >
+                                                            <div className="d-flex w-100 justify-content-between">
+                                                                <h5 className="mb-1">{test.name}</h5>
+                                                            </div>
+                                                            <p className="mb-1">{test.description}</p>
+                                                            <small>{test.type}</small>
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </>
+                                        )}
+                                        
+                                        {selectedApk ? (
+                                            <div className="alert alert-info">
+                                                <i className="bi bi-info-circle me-2"></i>
+                                                Selected APK will be used: <strong>{apkFiles.find(apk => apk.id === selectedApk)?.name || 'Unknown APK'}</strong>
+                                            </div>
+                                        ) : (
+                                            <div className="alert alert-warning">
+                                                <i className="bi bi-exclamation-triangle me-2"></i>
+                                                No APK selected. Tests requiring app installation may fail.
+                                            </div>
+                                        )}
+                                    </>
+                                )}
+                            </div>
+                            <div className="modal-footer">
+                                <button 
+                                    className="btn btn-secondary" 
+                                    onClick={() => startMonkeyWithTest(true)}
+                                    disabled={isLoadingTests || monkeyStatus.isRunning}
+                                >
+                                    Skip Test & Start Monkey
+                                </button>
+                                <button 
+                                    className="btn btn-primary" 
+                                    onClick={() => startMonkeyWithTest(false)}
+                                    disabled={isLoadingTests || monkeyStatus.isRunning || (availableTests.length > 0 && !selectedTest)}
+                                >
+                                    Run Test & Start Monkey
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
                 {/* ... existing overlays and other UI elements */}
             </div>
         

@@ -8,7 +8,22 @@ const TestStatusSchema = new mongoose.Schema({
     },
     status: {
         type: String,
-        enum: ['RUNNING', 'PASSED', 'FAILED', 'ABORTED'],
+        enum: [
+            // Test statuses
+            'RUNNING', 
+            'PASSED', 
+            'FAILED', 
+            'ABORTED',
+            // Monkey statuses
+            'MONKEY_STARTING',
+            'MONKEY_RUNNING',
+            'MONKEY_STOPPING',
+            'MONKEY_STOPPED',
+            'MONKEY_CRASHED',
+            'MONKEY_COMPLETED',
+            'MONKEY_FAILED',
+            'MONKEY_ERROR'
+        ],
         default: 'RUNNING'
     },
     timestamp: {
@@ -16,10 +31,8 @@ const TestStatusSchema = new mongoose.Schema({
         default: Date.now
     },
     crashInfo: {
-        screen: String,
-        crashText: String,
-        detectedKeywords: [String],
-        screenshotPath: String
+        type: mongoose.Schema.Types.Mixed, // Allow any structure
+        default: null
     },
     duration: {
         type: Number, // Duration in milliseconds

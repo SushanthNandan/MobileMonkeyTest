@@ -7,6 +7,7 @@ const mongoose = require('mongoose');
 const path = require('path');
 const monkeyRoutes = require('./routes/monkeyRoutes');
 const apkRoutes = require('./routes/apkRoutes'); // Import APK routes
+const testRoutes = require('./routes/testRoutes'); // Import test routes
 
 const app = express();
 const server = http.createServer(app);
@@ -21,6 +22,7 @@ app.use('/screenshots', (req, res, next) => {
 }, express.static(path.join(__dirname, 'screenshots')));
 app.use('/api/monkey', monkeyRoutes);
 app.use('/api/apk', apkRoutes); // Use APK routes under "/api/apk" prefix
+app.use('/api/tests', testRoutes); // Use test routes under "/api/tests" prefix
 
 // Make the apks directory accessible for downloads
 app.use('/apks', (req, res, next) => {
