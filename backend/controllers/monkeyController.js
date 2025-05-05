@@ -504,49 +504,7 @@ const startMonkey = async (req, res) => {
             console.error(`Monkey stderr: ${data}`);
         });
 
-        monkeyProcess.on('close', (code) => {
-            console.log(`Monkey process exited with code ${code}`);
-            
-            // If the process exited unexpectedly (non-zero exit code)
-            if (code !== 0) {
-                console.log(`Monkey process exited unexpectedly with code ${code}, performing cleanup...`);
-                // Perform any necessary cleanup here
-                cleanupAfterExit(deviceId);
-                
-                // Update current test status
-                updateCurrentTestStatus(
-                    {
-                        isRunning: false,
-                        status: 'MONKEY_CRASHED',
-                        endTime: new Date(),
-                        exitCode: code
-                    },
-                    'MONKEY_CRASHED',
-                    {
-                        exitCode: code,
-                        endTime: new Date()
-                    }
-                );
-            } else {
-                // Update current test status
-                updateCurrentTestStatus(
-                    {
-                        isRunning: false,
-                        status: 'MONKEY_COMPLETED',
-                        endTime: new Date(),
-                        exitCode: code
-                    },
-                    'MONKEY_COMPLETED',
-                    {
-                        exitCode: code,
-                        endTime: new Date()
-                    }
-                );
-            }
-            
-            monkeyProcess = null;
-        });
-
+    
         monkeyProcess.on('error', (error) => {
             console.error(`Monkey process error: ${error.message}`);
             cleanupAfterExit(deviceId);
