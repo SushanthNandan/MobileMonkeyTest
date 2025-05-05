@@ -130,161 +130,108 @@ const runWdioTest = async (testData) => {
                 env.DEVICE_ID = testData.deviceId;
             }
             
-            // First check if device is available
-            exec('adb devices', (error, stdout, stderr) => {
-                if (error) {
-                    console.error(`Error checking devices: ${error.message}`);
-                    
-                    // Update current test status
-                    updateCurrentTestStatus(
-                        {
-                            isRunning: false,
-                            status: 'FAILED',
-                            error: 'No devices available and error checking devices'
-                        },
-                        'FAILED',
-                        {
-                            testId: testData.testId,
-                            testName: test.name,
-                            error: 'No devices available and error checking devices',
-                            endTime: new Date()
-                        }
-                    );
-                    
-                    return reject(new Error('No devices available and error checking devices'));
-                }
-
-                const devices = stdout.trim().split('\n').slice(1)
-                    .map(line => line.split('\t')[0].trim())
-                    .filter(id => id && id !== '');
+            try {
+                // Run the test using WebdriverIO directly
+                const wdioPath = path.join(__dirname, '../../node_modules/.bin/wdio');
+                const configPath = path.join(__dirname, '../../tests/wdio/wdio.conf.js');
                 
-                if (devices.length === 0) {
-                    console.log('No devices found');
-                    
-                    // Update current test status
-                    updateCurrentTestStatus(
-                        {
-                            isRunning: false,
-                            status: 'FAILED',
-                            error: 'No devices found'
-                        },
-                        'FAILED',
-                        {
-                            testId: testData.testId,
-                            testName: test.name,
-                            error: 'No devices found',
-                            endTime: new Date()
-                        }
-                    );
-                    
-                    return reject(new Error('No devices found'));
-                }
+                console.log(`Starting WebdriverIO with spec: ${testFilePath}`);
                 
-                // Try to run with WebdriverIO
-                try {
-                    // Run the test using WebdriverIO directly
-                    const wdioPath = path.join(__dirname, '../../node_modules/.bin/wdio');
-                    const configPath = path.join(__dirname, '../../tests/wdio/wdio.conf.js');
-                    
-                    console.log(`Starting WebdriverIO with spec: ${testFilePath}`);
-                    
-                    // Add additional command line arguments if needed
-                    const wdioArgs = [configPath, '--spec', testFilePath];
-                    
-                    // Log environment variables for debugging
-                    console.log('Test environment variables:');
-                    if (env.APK_PATH) console.log(`- APK_PATH: ${env.APK_PATH}`);
-                    if (env.PACKAGE_NAME) console.log(`- PACKAGE_NAME: ${env.PACKAGE_NAME}`);
-                    if (env.DEVICE_ID) console.log(`- DEVICE_ID: ${env.DEVICE_ID}`);
-                    
-                    const wdioProcess = spawn(wdioPath, wdioArgs, { 
-                        env,
-                        stdio: 'pipe'
-                    });
-                    
-                    let output = '';
-                    
-                    wdioProcess.stdout.on('data', (data) => {
-                        const dataStr = data.toString();
-                        output += dataStr;
-                        console.log(`WebdriverIO: ${dataStr}`);
-                    });
-                    
-                    wdioProcess.stderr.on('data', (data) => {
-                        const dataStr = data.toString();
-                        output += dataStr;
-                        console.error(`WebdriverIO error: ${dataStr}`);
-                    });
-                    
-                    wdioProcess.on('close', (code) => {
-                        console.log(`WebdriverIO test exited with code ${code}`);
-                        
-                        if (code != 0) {
+                // Add additional command line arguments if needed
+                const wdioArgs = [configPath, '--spec', testFilePath];
                 
-                            // Update current test status
-                            updateCurrentTestStatus(
-                                {
-                                    isRunning: false,
-                                    status: 'FAILED',
-                                    error: `WebdriverIO test failed with exit code ${code}`
-                                },
-                                'FAILED',
-                                {
-                                    testId: testData.testId,
-                                    testName: test.name,
-                                    error: `WebdriverIO test failed with exit code ${code}`,
-                                    errorOutput: output,
-                                    endTime: new Date()
-                                }
-                            );
-                            
-                            reject(new Error(`WebdriverIO test failed with exit code ${code}. Output: ${output}`));
-                        }
-                    });
+                // Log environment variables for debugging
+                console.log('Test environment variables:');
+                if (env.APK_PATH) console.log(`- APK_PATH: ${env.APK_PATH}`);
+                if (env.PACKAGE_NAME) console.log(`- PACKAGE_NAME: ${env.PACKAGE_NAME}`);
+                if (env.DEVICE_ID) console.log(`- DEVICE_ID: ${env.DEVICE_ID}`);
+                
+                const wdioProcess = spawn(wdioPath, wdioArgs, { 
+                    env,
+                    stdio: 'pipe'
+                });
+                
+                let output = '';
+                
+                wdioProcess.stdout.on('data', (data) => {
+                    const dataStr = data.toString();
+                    output += dataStr;
+                    console.log(`WebdriverIO: ${dataStr}`);
+                });
+                
+                wdioProcess.stderr.on('data', (data) => {
+                    const dataStr = data.toString();
+                    output += dataStr;
+                    console.error(`WebdriverIO error: ${dataStr}`);
+                });
+                
+                wdioProcess.on('close', (code) => {
+                    console.log(`WebdriverIO test exited with code ${code}`);
                     
-                    wdioProcess.on('error', (error) => {
-                        console.error(`WebdriverIO process error: ${error.message}`);
-                        
+                    if (code !== 0) {
                         // Update current test status
                         updateCurrentTestStatus(
                             {
                                 isRunning: false,
                                 status: 'FAILED',
-                                error: `WebdriverIO process error: ${error.message}`
+                                error: `WebdriverIO test failed with exit code ${code}`
                             },
                             'FAILED',
                             {
                                 testId: testData.testId,
                                 testName: test.name,
-                                error: `WebdriverIO process error: ${error.message}`,
+                                error: `WebdriverIO test failed with exit code ${code}`,
+                                errorOutput: output,
                                 endTime: new Date()
                             }
                         );
                         
-                        reject(error);
-                    });
-                } catch (error) {
-                    console.error('Error running WebdriverIO test:', error);
+                        reject(new Error(`WebdriverIO test failed with exit code ${code}. Output: ${output}`));
+                    } 
+                });
+                
+                wdioProcess.on('error', (error) => {
+                    console.error(`WebdriverIO process error: ${error.message}`);
                     
                     // Update current test status
                     updateCurrentTestStatus(
                         {
                             isRunning: false,
                             status: 'FAILED',
-                            error: `Error running WebdriverIO test: ${error.message}`
+                            error: `WebdriverIO process error: ${error.message}`
                         },
                         'FAILED',
                         {
                             testId: testData.testId,
                             testName: test.name,
-                            error: `Error running WebdriverIO test: ${error.message}`,
+                            error: `WebdriverIO process error: ${error.message}`,
                             endTime: new Date()
                         }
                     );
                     
                     reject(error);
-                }
-            });
+                });
+            } catch (error) {
+                console.error('Error running WebdriverIO test:', error);
+                
+                // Update current test status
+                updateCurrentTestStatus(
+                    {
+                        isRunning: false,
+                        status: 'FAILED',
+                        error: `Error running WebdriverIO test: ${error.message}`
+                    },
+                    'FAILED',
+                    {
+                        testId: testData.testId,
+                        testName: test.name,
+                        error: `Error running WebdriverIO test: ${error.message}`,
+                        endTime: new Date()
+                    }
+                );
+                
+                reject(error);
+            }
             
         } catch (error) {
             console.error('Error in test setup:', error);
@@ -486,27 +433,7 @@ const startMonkey = async (req, res) => {
         });
 
     
-        monkeyProcess.on('error', (error) => {
-            console.error(`Monkey process error: ${error.message}`);
-            cleanupAfterExit(deviceId);
-            
-            // Update current test status
-            updateCurrentTestStatus(
-                {
-                    isRunning: false,
-                    status: 'MONKEY_FAILED',
-                    endTime: new Date(),
-                    error: error.message
-                },
-                'MONKEY_FAILED',
-                {
-                    error: error.message,
-                    endTime: new Date()
-                }
-            );
-            
-            monkeyProcess = null;
-        });
+
 
         res.json({ 
             success: true, 
