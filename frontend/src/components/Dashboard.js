@@ -577,32 +577,27 @@ function Dashboard() {
         
         switch (status) {
             case 'RUNNING':
-                badgeClass = 'bg-info';
+            case 'MONKEY_RUNNING':
+            case 'MONKEY_STARTING':
+                badgeClass = 'bg-info text-white';
                 icon = '⏳';
                 break;
             case 'PASSED':
-                badgeClass = 'bg-success';
-                icon = '✅';
-                break;
-            case 'FAILED':
-                badgeClass = 'bg-danger text-white';
-                icon = '❌';
-                break;
-            case 'ABORTED':
-                badgeClass = 'bg-warning text-dark';
-                icon = '⚠️';
-                break;
-            case 'MONKEY_FAILED':
-                badgeClass = 'bg-danger text-white';
-                icon = '❌';
-                break;
             case 'MONKEY_COMPLETED':
                 badgeClass = 'bg-success text-white';
                 icon = '✅';
                 break;
-            case 'MONKEY_RUNNING':
-                badgeClass = 'bg-info text-white';
-                icon = '⏳';
+            case 'FAILED':
+            case 'MONKEY_FAILED':
+            case 'MONKEY_CRASHED':
+                badgeClass = 'bg-danger text-white';
+                icon = '❌';
+                break;
+            case 'ABORTED':
+            case 'MONKEY_STOPPED':
+            case 'MONKEY_STOPPING':
+                badgeClass = 'bg-warning text-dark';
+                icon = '⚠️';
                 break;
             default:
                 badgeClass = 'bg-secondary text-white';
@@ -1008,7 +1003,7 @@ function Dashboard() {
                                     <div className="mt-3">
                                         <div className="d-flex align-items-center">
                                             <span className="me-2">Test Status:</span>
-                                            <span className={`badge ${getStatusBadge(selectedRunStatus.status)}`}>
+                                            <span className="me-2">
                                                 {selectedRunStatus.status} {getStatusIcon(selectedRunStatus.status)}
                                             </span>
                                             

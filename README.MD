@@ -1,5 +1,7 @@
 Command to run :
 
+npm run install:all
+
 npm install pm2 -g     
 
 node src/monkey_runner.js --app=my11circle-prod --timeout=2

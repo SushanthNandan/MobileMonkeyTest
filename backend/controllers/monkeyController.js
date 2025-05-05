@@ -8,6 +8,7 @@ const { updateTestStatus } = require('../../src/modules/screenManager');
 // Global state variables
 let monkeyProcess = null;
 let monkeyTimeout = 5; // Default timeout in minutes
+let currentDeviceId = null; // Track the current device ID
 
 // Load the app configuration for cleanup purposes
 let packageName;
@@ -332,15 +333,22 @@ const runWdioTest = async (testData) => {
 
 /**
  * Helper function to perform cleanup after unexpected exits
+ * @param {string} deviceId - The device ID to target for cleanup
  */
-function cleanupAfterExit() {
+function cleanupAfterExit(deviceId) {
     try {
         console.log('Performing cleanup...');
         
+        // Only proceed if we have a device ID
+        if (!deviceId) {
+            console.error('No device ID provided for cleanup, skipping ADB commands');
+            return;
+        }
+        
         // Clear any dangling ADB processes or app processes
         if (packageName) {
-            console.log(`Attempting to force-stop app: ${packageName}`);
-            exec(`adb shell am force-stop ${packageName}`, (error) => {
+            console.log(`Attempting to force-stop app: ${packageName} on device ${deviceId}`);
+            exec(`adb -s ${deviceId} shell am force-stop ${packageName}`, (error) => {
                 if (error) {
                     console.error(`Error force-stopping app: ${error.message}`);
                 }
@@ -348,7 +356,7 @@ function cleanupAfterExit() {
         }
         
         // Kill any existing monkey processes
-        exec('adb shell pkill monkey', (error) => {
+        exec(`adb -s ${deviceId} shell pkill monkey`, (error) => {
             if (error) {
                 console.error(`Error killing monkey: ${error.message}`);
             }
@@ -385,6 +393,9 @@ const startMonkey = async (req, res) => {
         
         // Store the timeout for status reporting
         monkeyTimeout = parseInt(timeout) || 5;
+        
+        // Store the current device ID for cleanup
+        currentDeviceId = deviceId;
 
         // Update test status to indicate Monkey is starting
         await updateCurrentTestStatus(
@@ -500,7 +511,7 @@ const startMonkey = async (req, res) => {
             if (code !== 0) {
                 console.log(`Monkey process exited unexpectedly with code ${code}, performing cleanup...`);
                 // Perform any necessary cleanup here
-                cleanupAfterExit();
+                cleanupAfterExit(deviceId);
                 
                 // Update current test status
                 updateCurrentTestStatus(
@@ -538,17 +549,17 @@ const startMonkey = async (req, res) => {
 
         monkeyProcess.on('error', (error) => {
             console.error(`Monkey process error: ${error.message}`);
-            cleanupAfterExit();
+            cleanupAfterExit(deviceId);
             
             // Update current test status
             updateCurrentTestStatus(
                 {
                     isRunning: false,
-                    status: 'MONKEY_ERROR',
+                    status: 'MONKEY_FAILED',
                     endTime: new Date(),
                     error: error.message
                 },
-                'MONKEY_ERROR',
+                'MONKEY_FAILED',
                 {
                     error: error.message,
                     endTime: new Date()
@@ -639,6 +650,11 @@ const stopMonkey = (req, res) => {
                 console.log(`Forcefully killing monkey process ${monkeyProcess.pid}`);
                 monkeyProcess.kill('SIGKILL');
                 
+                // Clean up any lingering processes
+                if (currentDeviceId) {
+                    cleanupAfterExit(currentDeviceId);
+                }
+                
                 // Update current test status for force kill
                 updateCurrentTestStatus(
                     {
@@ -648,6 +664,7 @@ const stopMonkey = (req, res) => {
                 );
                 
                 monkeyProcess = null;
+                currentDeviceId = null; // Reset device ID
             }
         }, 5000); // Wait 5 seconds before force killing
         
@@ -655,6 +672,11 @@ const stopMonkey = (req, res) => {
         monkeyProcess.once('exit', () => {
             console.log(`Monkey process exited gracefully`);
             clearTimeout(killTimeout);
+            
+            // Clean up any lingering processes
+            if (currentDeviceId) {
+                cleanupAfterExit(currentDeviceId);
+            }
             
             // Update current test status for graceful exit
             updateCurrentTestStatus(
@@ -665,6 +687,7 @@ const stopMonkey = (req, res) => {
             );
             
             monkeyProcess = null;
+            currentDeviceId = null; // Reset device ID
         });
 
         res.json({ 
@@ -675,11 +698,16 @@ const stopMonkey = (req, res) => {
     } catch (error) {
         console.error('Error stopping monkey:', error);
         
+        // Try to clean up anyway
+        if (currentDeviceId) {
+            cleanupAfterExit(currentDeviceId);
+        }
+        
         // Update current test status for error
         updateCurrentTestStatus(
             {
                 isRunning: false,
-                status: 'MONKEY_ERROR',
+                status: 'MONKEY_FAILED',
                 error: `Error stopping monkey: ${error.message}`
             }
         );

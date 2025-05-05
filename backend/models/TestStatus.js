@@ -21,8 +21,7 @@ const TestStatusSchema = new mongoose.Schema({
             'MONKEY_STOPPED',
             'MONKEY_CRASHED',
             'MONKEY_COMPLETED',
-            'MONKEY_FAILED',
-            'MONKEY_ERROR'
+            'MONKEY_FAILED'
         ],
         default: 'RUNNING'
     },
