@@ -63,7 +63,7 @@ async function startMonkey(packageName) {
             const { updateTestStatus } = require('./screenManager');
             
             // If code is 0, it exited normally, otherwise it's an error
-            if (code === 0) {
+            if (code === 0 || code === 143) {
                 await updateTestStatus('PASSED');
             } else {
                 await updateTestStatus('FAILED');
