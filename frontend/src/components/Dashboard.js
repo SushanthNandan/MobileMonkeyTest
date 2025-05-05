@@ -16,6 +16,7 @@ import { Line } from 'react-chartjs-2';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './Dashboard.css';
 import Navbar from './Navbar';
+import ConfigPanel from './ConfigPanel';
 
 ChartJS.register(
     CategoryScale,
@@ -49,6 +50,7 @@ function Dashboard() {
     const [showCrashInfo, setShowCrashInfo] = useState(false);
     const [liveUpdating, setLiveUpdating] = useState(false); // Track if live updates are happening
     const [testDuration, setTestDuration] = useState(2); // Default test duration in minutes
+    const [showConfigPanel, setShowConfigPanel] = useState(false); // Add this line for ConfigPanel visibility
 
     // Function to fetch directories and sort by newest first
     const fetchDirectories = async () => {
@@ -475,6 +477,22 @@ function Dashboard() {
         }
     }, [selectedDirectory, testStatuses]);
 
+    // Helper function to get a status icon
+    const getStatusIcon = (status) => {
+        switch (status) {
+            case 'RUNNING':
+                return '⏳';
+            case 'PASSED':
+                return '✅';
+            case 'FAILED':
+                return '❌';
+            case 'ABORTED':
+                return '⚠️';
+            default:
+                return '❓';
+        }
+    };
+
     // Helper function to get a status badge
     const getStatusBadge = (status) => {
         if (!status) return null;
@@ -624,90 +642,171 @@ function Dashboard() {
         }
     };
 
+    // Add this function to toggle the config panel visibility
+    const toggleConfigPanel = () => {
+        setShowConfigPanel(!showConfigPanel);
+    };
+
     return (
         <>
             <Navbar />
-            <div className="text-center mt-4">
-                <div className="mb-3">
-                    <label htmlFor="deviceSelect" className="form-label"><strong>Select Device:</strong></label>
-                    <select
-                        id="deviceSelect"
-                        className="form-select w-auto d-inline-block ms-2"
-                        value={selectedDevice}
-                        onChange={e => setSelectedDevice(e.target.value)}
-                    >
-                        {devices.map(device => (
-                            <option key={device} value={device}>{device}</option>
-                        ))}
-                    </select>
+          
+            <div className="container mt-4">
+                {/* Control Panel */}
+                <div className="row mb-4">
+                    <div className="col-md-12">
+                        <div className="card">
+                            <div className="card-header d-flex justify-content-between align-items-center">
+                                <h5 className="mb-0">Control Panel</h5>
+                                <img 
+                                    src="logo.svg" 
+                                    alt="Company Logo" 
+                                    className="company-logo" 
+                                />
+                            </div>
+                            <div className="card-body">
+                                <div className="row">
+                                    <div className="col-md-3 mb-3">
+                                        <label htmlFor="deviceSelect" className="form-label">Select Device</label>
+                                        <select 
+                                            id="deviceSelect" 
+                                            className="form-select"
+                                            value={selectedDevice}
+                                            onChange={(e) => setSelectedDevice(e.target.value)}
+                                            disabled={monkeyStatus.isRunning}
+                                        >
+                                            {devices.map((device, index) => (
+                                                <option key={index} value={device}>{device}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="col-md-3 mb-3">
+                                        <label htmlFor="appSelect" className="form-label">Select App</label>
+                                        <select
+                                        id="appSelect"
+                                        className="form-select w-auto d-inline-block ms-2"
+                                        value={selectedApp}
+                                        onChange={e => setSelectedApp(e.target.value)}
+                                        >
+                                        {Object.keys(appConfigs).map(appKey => (
+                                                <option key={appKey} value={appKey}>
+                                                    {appConfigs[appKey].appName} ({appKey})
+                                                </option>
+                                        ))}
+                                    </select>
+                                    </div>
+                                    <div className="col-md-2 mb-3">
+                                        <label htmlFor="durationSelect" className="form-label">Test Duration</label>
+                                        <select 
+                                            id="durationSelect" 
+                                            className="form-select"
+                                            value={testDuration}
+                                            onChange={(e) => setTestDuration(parseInt(e.target.value))}
+                                            disabled={monkeyStatus.isRunning}
+                                        >
+                                            {[1, 2, 5, 10, 15, 20, 30, 45, 60].map(duration => (
+                                                <option key={duration} value={duration}>{duration} {duration === 1 ? 'minute' : 'minutes'}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="col-md-4 mb-3 d-flex align-items-end">
+                                        <div className="d-flex gap-2">
+                                            <button 
+                                                className="btn btn-primary"
+                                                onClick={startMonkey}
+                                                disabled={monkeyStatus.isRunning || !selectedDevice}
+                                            >
+                                                Start Monkey
+                                            </button>
+                                            <button 
+                                                className="btn btn-danger"
+                                                onClick={stopMonkey}
+                                                disabled={!monkeyStatus.isRunning}
+                                            >
+                                                Stop Monkey
+                                            </button>
+                                            <button 
+                                                className="btn btn-secondary"
+                                                onClick={toggleConfigPanel}
+                                            >
+                                                Configurations
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div className="mt-2">
+                                        <span>
+                                            Status:{" "}
+                                            {monkeyStatus.isRunning
+                                                ? <span className="text-success">Running</span>
+                                                : <span className="text-muted">Not running</span>
+                                            }
+                                     </span>
+                                        {typeof monkeyStatus.pid === "number" && (
+                                            <span className="ms-3">
+                                                <strong>PID:</strong> {monkeyStatus.pid}
+                                            </span>
+                                        )}
+                                        {monkeyStatus.isRunning && (
+                                            <span className="ms-3">
+                                                <strong>Duration:</strong> {monkeyStatus.timeout || testDuration} minutes
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                                
+                                {/* Display test status if available */}
+                                {selectedRunStatus && (
+                                    <div className="mt-3">
+                                        <div className="d-flex align-items-center">
+                                            <span className="me-2">Test Status:</span>
+                                            <span className={`badge ${getStatusBadge(selectedRunStatus.status)}`}>
+                                                {selectedRunStatus.status} {getStatusIcon(selectedRunStatus.status)}
+                                            </span>
+                                            
+                                            {/* Show "View Details" button for failed tests */}
+                                            {selectedRunStatus.status === 'FAILED' && selectedRunStatus.crashInfo && (
+                                                <button 
+                                                    className="btn btn-sm btn-outline-danger ms-3"
+                                                    onClick={viewCrashDetails}
+                                                    disabled={!selectedRunStatus.crashInfo}
+                                                >
+                                                    View Crash Details
+                                                </button>
+                                            )}
+                                        </div>
+                                        
+                                        {/* Show test timestamp */}
+                                        <div className="text-muted small mt-1">
+                                            Updated: {formatDateToIST(selectedRunStatus.timestamp)}
+                                        </div>
+                                    </div>
+                                )}
+                                
+                                {/* Live updating indicator */}
+                                {liveUpdating && (
+                                    <div className="mt-2 d-flex align-items-center text-info">
+                                        <div className="spinner-grow spinner-grow-sm me-2" role="status">
+                                            <span className="visually-hidden">Updating...</span>
+                                        </div>
+                                        <span>Live updating...</span>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
                 </div>
+
+
+{/* Configuration Panel Overlay */}
+                <ConfigPanel 
+                    isOpen={showConfigPanel} 
+                    onClose={toggleConfigPanel} 
+                    selectedApp={selectedApp}
+                />
                 
-                <div className="mb-3">
-                    <label htmlFor="appSelect" className="form-label"><strong>Select App:</strong></label>
-                    <select
-                        id="appSelect"
-                        className="form-select w-auto d-inline-block ms-2"
-                        value={selectedApp}
-                        onChange={e => setSelectedApp(e.target.value)}
-                    >
-                        {Object.keys(appConfigs).map(appKey => (
-                            <option key={appKey} value={appKey}>
-                                {appConfigs[appKey].appName} ({appKey})
-                            </option>
-                        ))}
-                    </select>
-                </div>
-                
-                <div className="mb-3">
-                    <label htmlFor="durationSelect" className="form-label"><strong>Test Duration:</strong></label>
-                    <select
-                        id="durationSelect"
-                        className="form-select w-auto d-inline-block ms-2"
-                        value={testDuration}
-                        onChange={e => setTestDuration(parseInt(e.target.value, 10))}
-                    >
-                        {[1, 2, 3, 4, 5, 10, 15, 20, 30, 45, 60].map(minutes => (
-                            <option key={minutes} value={minutes}>
-                                {minutes} {minutes === 1 ? 'minute' : 'minutes'}
-                            </option>
-                        ))}
-                    </select>
-                </div>
-                
-                <button
-                    className="btn btn-success me-2"
-                    onClick={startMonkey}
-                    disabled={monkeyStatus.isRunning}
-                >
-                    Start Monkey
-                </button>
-                <button
-                    className="btn btn-danger"
-                    onClick={stopMonkey}
-                    disabled={!monkeyStatus.isRunning}
-                >
-                    Stop Monkey
-                </button>
-                <div className="mt-2">
-                    <span>
-                        Status:{" "}
-                        {monkeyStatus.isRunning
-                            ? <span className="text-success">Running</span>
-                            : <span className="text-muted">Not running</span>
-                        }
-                    </span>
-                    {typeof monkeyStatus.pid === "number" && (
-                        <span className="ms-3">
-                            <strong>PID:</strong> {monkeyStatus.pid}
-                        </span>
-                    )}
-                    {monkeyStatus.isRunning && (
-                        <span className="ms-3">
-                            <strong>Duration:</strong> {monkeyStatus.timeout || testDuration} minutes
-                        </span>
-                    )}
-                </div>
+                {/* ... existing overlays and other UI elements */}
             </div>
+        
             <div className="container mt-5">
                 <h1 className="text-center mb-4">Smart Monkey Dashboard</h1>
                 <h3 className="mb-3">Select Directory (Newest First)</h3>

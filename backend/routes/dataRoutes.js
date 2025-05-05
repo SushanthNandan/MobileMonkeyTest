@@ -213,6 +213,84 @@ router.get('/app-config', (req, res) => {
     }
 });
 
+// Endpoint to get specific configuration (screen_config, deeplink_config, app_config)
+router.get('/get-config', (req, res) => {
+    try {
+        const { product, configType } = req.query;
+        
+        if (!product || !configType) {
+            return res.status(400).json({ success: false, error: 'Product and configType are required.' });
+        }
+        
+        // Path to the requested config file
+        const configFilePath = path.resolve(process.cwd(), `../src/config/${configType}.json`);
+        
+        if (!fs.existsSync(configFilePath)) {
+            return res.status(404).json({ success: false, error: `Config file ${configType}.json not found.` });
+        }
+        
+        // Read the config file
+        const configData = JSON.parse(fs.readFileSync(configFilePath, 'utf8'));
+        
+        // Return the product-specific configuration or an empty object if not found
+        const productConfig = configData[product] || {};
+        
+        res.json({ success: true, config: productConfig });
+    } catch (error) {
+        console.error(`Error fetching ${req.query.configType} configuration:`, error);
+        res.status(500).json({ success: false, error: `Failed to fetch ${req.query.configType} configuration.` });
+    }
+});
+
+// Endpoint to get crash configuration
+router.get('/get-crash-config', (req, res) => {
+    try {
+        const { product } = req.query;
+        
+        if (!product) {
+            return res.status(400).json({ success: false, error: 'Product is required.' });
+        }
+        
+        // Path to crash.json
+        const configFilePath = path.resolve(process.cwd(), '../src/config/crash.json');
+        
+        if (!fs.existsSync(configFilePath)) {
+            return res.status(404).json({ success: false, error: 'Crash config file not found.' });
+        }
+        
+        // Read the crash config file
+        const configData = JSON.parse(fs.readFileSync(configFilePath, 'utf8'));
+        
+        // Return the product-specific crash configuration or an empty array if not found
+        const productConfig = configData[product] || [];
+        
+        res.json({ success: true, config: productConfig });
+    } catch (error) {
+        console.error('Error fetching crash configuration:', error);
+        res.status(500).json({ success: false, error: 'Failed to fetch crash configuration.' });
+    }
+});
+
+// Endpoint to get monkey configuration
+router.get('/get-monkey-config', (req, res) => {
+    try {
+        // Path to monkey_config.json
+        const configFilePath = path.resolve(process.cwd(), '../src/config/monkey_config.json');
+        
+        if (!fs.existsSync(configFilePath)) {
+            return res.status(404).json({ success: false, error: 'Monkey config file not found.' });
+        }
+        
+        // Read the monkey config file
+        const configData = JSON.parse(fs.readFileSync(configFilePath, 'utf8'));
+        
+        res.json({ success: true, config: configData });
+    } catch (error) {
+        console.error('Error fetching monkey configuration:', error);
+        res.status(500).json({ success: false, error: 'Failed to fetch monkey configuration.' });
+    }
+});
+
 // Endpoint to get log files for a specific run
 router.get('/logs/:runId', (req, res) => {
     try {

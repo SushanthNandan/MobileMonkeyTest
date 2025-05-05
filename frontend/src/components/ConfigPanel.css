@@ -1,0 +1,164 @@
+.config-panel-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, 0.5);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.config-panel-container {
+    background-color: white;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    width: 90%;
+    max-width: 1200px;
+    height: 85vh;
+    max-height: 800px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.config-panel-header {
+    padding: 15px 20px;
+    border-bottom: 1px solid #e5e5e5;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.config-panel-header h2 {
+    margin: 0;
+    font-size: 1.5rem;
+    color: #333;
+}
+
+.close-button {
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+    cursor: pointer;
+    color: #777;
+}
+
+.close-button:hover {
+    color: #333;
+}
+
+.config-panel-content {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+}
+
+.config-types-sidebar {
+    width: 280px;
+    border-right: 1px solid #e5e5e5;
+    padding: 15px 0;
+    overflow-y: auto;
+    background-color: #f8f9fa;
+}
+
+.config-types-sidebar h3 {
+    padding: 0 15px;
+    margin-bottom: 15px;
+    font-size: 1.1rem;
+    color: #555;
+}
+
+.config-types-sidebar ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.config-types-sidebar li {
+    padding: 12px 15px;
+    cursor: pointer;
+    border-left: 3px solid transparent;
+    transition: all 0.2s ease;
+}
+
+.config-types-sidebar li:hover {
+    background-color: #f0f0f0;
+}
+
+.config-types-sidebar li.active {
+    background-color: #e9ecef;
+    border-left-color: #007bff;
+}
+
+.config-types-sidebar li span {
+    font-weight: 500;
+    color: #444;
+    display: block;
+}
+
+.config-type-description {
+    margin: 5px 0 0;
+    font-size: 0.8rem;
+    color: #777;
+}
+
+.config-editor {
+    flex: 1;
+    padding: 20px;
+    overflow-y: auto;
+}
+
+.config-editor h3 {
+    margin-top: 0;
+    margin-bottom: 15px;
+    color: #333;
+}
+
+.config-sections {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.current-config, .config-update {
+    background-color: #f8f9fa;
+    border-radius: 6px;
+    padding: 15px;
+    border: 1px solid #e5e5e5;
+}
+
+.config-json {
+    background-color: #f5f5f5;
+    border-radius: 4px;
+    padding: 10px;
+    max-height: 200px;
+    overflow-y: auto;
+    font-family: monospace;
+    font-size: 0.9rem;
+    margin: 0;
+    border: 1px solid #ddd;
+    white-space: pre-wrap;
+}
+
+.config-textarea {
+    font-family: monospace;
+    font-size: 0.9rem;
+    resize: vertical;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .config-panel-content {
+        flex-direction: column;
+    }
+    
+    .config-types-sidebar {
+        width: 100%;
+        border-right: none;
+        border-bottom: 1px solid #e5e5e5;
+        max-height: 200px;
+    }
+} 
