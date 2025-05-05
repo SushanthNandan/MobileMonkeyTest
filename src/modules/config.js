@@ -20,7 +20,7 @@ const SS_PATH = path.resolve(process.cwd(), `../frontend/public/images/${runId}`
 
 // Ensure the screenshots directory exists
 if (!fs.existsSync(SS_PATH)) {
-    fs.mkdirSync(SS_PATH);
+    fs.mkdirSync(SS_PATH, { recursive: true });
 }
 
 module.exports = {
