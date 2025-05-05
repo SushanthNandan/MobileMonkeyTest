@@ -187,7 +187,13 @@ const runWdioTest = async (testData) => {
                         );
                         
                         reject(new Error(`WebdriverIO test failed with exit code ${code}. Output: ${output}`));
-                    } 
+                    } else{
+                        resolve({
+                            success: true,
+                            message: `Test "${test.name}" completed successfully`,
+                            test
+                        });
+                    }
                 });
                 
                 wdioProcess.on('error', (error) => {
