@@ -6,9 +6,11 @@ const { delay } = require('./systemUtils');
 const { resumeMonkey,pauseMonkey, stopMonkey, startMonkey } = require('./monkeyController');
 const { loadAppConfig } = require('./appConfigLoader');
 const { setScreenTimers, getScreenTimers } = require('./stateManager');
-const { takeScreenshot, setScreenshotFlag } = require('./screenshotUtils');
+const { takeScreenshot } = require('./screenshotUtils');
 const path = require('path');
 const axios = require('axios'); // Make sure axios is available
+const  ApiService  = require('./apiService');
+const { runCommand } = require('./adbUtils');
 
 const crashConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '../config/crash.json'), 'utf8')); // Load crash.json
 
@@ -91,10 +93,75 @@ async function updateTestStatus(status, crashInfo = null) {
     }
 }
 
+
+async function sendDataToBackend(metrics) {
+    try {
+        await ApiService.sendMetrics(runId, metrics);
+    } catch (err) {
+        console.error('Failed to send data to backend:', err.message);
+    }
+}
+
+
+ // Extract metrics helpers
+function extractCpu(output) {
+    const match = output.match(/S\s+([\d.]+)\s+/);
+    return match ? `${match[1]}%` : 'N/A';
+}
+
+function extractMemory(output) {
+    const totalMatch = output.match(/TOTAL PSS:\s+(\d+)/);
+    const swapMatch = output.match(/TOTAL SWAP PSS:\s+(\d+)/);
+    
+    return {
+        memory: totalMatch ? `${(parseInt(totalMatch[1], 10) / 1024).toFixed(2)} MB` : 'N/A',
+        swapMemory: swapMatch ? `${(parseInt(swapMatch[1], 10) / 1024).toFixed(2)} MB` : 'N/A'
+    };
+}
+
+function extractFrameRate(output) {
+    const match = output.match(/Janky frames:\s+\d+\s+\(([\d.]+)%\)/);
+    return match ? `${match[1]}%` : 'N/A';
+}
+
+
+// Performance metrics collection
+async function collectMetrics(screenshotPath) {
+    console.log('Collecting metrics...', deviceId);
+    try {
+        const combinedCommand = `
+            adb -s ${deviceId} shell top -n 1 | grep ${PROCCESS_NAME} &&
+            adb -s ${deviceId} shell dumpsys meminfo ${PACKAGE_NAME} &&
+            adb -s ${deviceId} shell dumpsys gfxinfo ${PACKAGE_NAME} | grep -E 'Janky|Frames'
+        `;
+        console.log('Combined command:', combinedCommand);
+        const output = await runCommand(combinedCommand, 'CPU, MEMORY and FRAMERATE');
+        log(output);
+        
+        const cpu = extractCpu(output);
+        const memory = extractMemory(output);
+        const frameRate = extractFrameRate(output);
+       
+        const metrics = {
+            cpu: cpu,
+            ...memory,
+            frameRate: frameRate,
+            screenshotPath: screenshotPath
+        };
+        await sendDataToBackend(metrics);
+        return metrics;
+    } catch (err) {
+        console.error('Error collecting metrics:', err);
+        return null;
+    }
+}
+
+
 async function getCurrentScreen() {
  
     monkeyLogs('Getting current screen...');
     const filename = await takeScreenshot();
+    const metrics = await collectMetrics(filename);
     const imagePath = path.resolve(process.cwd(), SS_PATH,  path.basename(filename)); // Fix the path
 
     const result = await Tesseract.recognize(
@@ -118,7 +185,6 @@ async function getCurrentScreen() {
         console.warn('⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔ Crash detected. ❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌');
         log('⛔ Crash detected. ❌');
         monkeyLogs('⛔ Crash detected. ❌');
-        
         // Save the crash screenshot with a special name
         const crashScreenshotPath = path.join(SS_PATH, `crash_${Date.now()}.png`);
         fs.copyFileSync(imagePath, crashScreenshotPath);
@@ -131,11 +197,9 @@ async function getCurrentScreen() {
             screenshotPath: crashScreenshotPath
         };
         await updateTestStatus('FAILED', crashInfo);
-        
-        setScreenshotFlag(false); // Disable screenshots
-        await stopMonkey();
-        // Exit the process
-        process.exit(1);
+       
+        return 'CRASH';
+
     }
      
     const productScreenConfig = screenConfig[appName] || {}; // Get screen config for the product
@@ -150,6 +214,7 @@ async function getCurrentScreen() {
 
     console.error('Unknown Screen: If you want to configure this screen, do it using api call /api/screen_config or refer README.md for more details.');
     return 'Unknown';
+
 }
 
 module.exports = {

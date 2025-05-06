@@ -8,7 +8,7 @@ const { runCommand } = require('./modules/adbUtils');
 const { loadAppConfig } = require('./modules/appConfigLoader');
 const { getScreenTimers, updateScreenTimer } = require('./modules/stateManager');
 const { runId } = require('./modules/config');
-const axios = require('axios');
+const ApiService = require('./modules/apiService');
 
 class MonkeyRunner {
     constructor() {
@@ -28,78 +28,10 @@ class MonkeyRunner {
         return await startMonkey(this.packageName);
     }
 
-    // Performance metrics collection
-    async collectMetrics() {
-        try {
-            const combinedCommand = `
-                adb -s ${this.deviceId} shell top -n 1 | grep ${this.processName} &&
-                adb -s ${this.deviceId} shell dumpsys meminfo ${this.packageName} &&
-                adb -s ${this.deviceId} shell dumpsys gfxinfo ${this.packageName} | grep -E 'Janky|Frames'
-            `;
-            const output = await runCommand(combinedCommand, 'CPU, MEMORY and FRAMERATE');
-            log(output);
-
-            const metrics = {
-                cpu: this.extractCpu(output),
-                ...this.extractMemory(output),
-                frameRate: this.extractFrameRate(output),
-                screenshotPath: await takeScreenshot()
-            };
-
-            console.log('Metrics:', metrics);
-            await this.sendDataToBackend(metrics);
-            return metrics;
-        } catch (err) {
-            console.error('Error collecting metrics:', err);
-            return null;
-        }
-    }
-
-    // Extract metrics helpers
-    extractCpu(output) {
-        const match = output.match(/S\s+([\d.]+)\s+/);
-        return match ? `${match[1]}%` : 'N/A';
-    }
-
-    extractMemory(output) {
-        const totalMatch = output.match(/TOTAL PSS:\s+(\d+)/);
-        const swapMatch = output.match(/TOTAL SWAP PSS:\s+(\d+)/);
-        
-        return {
-            memory: totalMatch ? `${(parseInt(totalMatch[1], 10) / 1024).toFixed(2)} MB` : 'N/A',
-            swapMemory: swapMatch ? `${(parseInt(swapMatch[1], 10) / 1024).toFixed(2)} MB` : 'N/A'
-        };
-    }
-
-    extractFrameRate(output) {
-        const match = output.match(/Janky frames:\s+\d+\s+\(([\d.]+)%\)/);
-        return match ? `${match[1]}%` : 'N/A';
-    }
-
-    async sendDataToBackend(metrics) {
-        try {
-            await axios.post('http://localhost:5001/api/runs', {
-                runId,
-                ...metrics,
-                timestamp: new Date()
-            });
-        } catch (err) {
-            console.error('Failed to send data to backend:', err.message);
-        }
-    }
-
+   
     // Setup monitoring intervals
     setupMonitoring() {
-        // Metrics collection interval
-        const metricsIntervalId = setInterval(async () => {
-            if (this.testShouldEnd) {
-                clearInterval(metricsIntervalId);
-                return;
-            }
-            await this.collectMetrics();
-        }, 1000);
-        this.intervalIds.push(metricsIntervalId);
-
+      
         // WiFi check interval
         const wifiIntervalId = setInterval(() => {
             if (this.testShouldEnd) {
@@ -116,8 +48,13 @@ class MonkeyRunner {
 
     // Screen monitoring and recovery
     async monitorScreen() {
+        console.log('Monitoring screen...');
         try {
             const currentScreen = await getCurrentScreen();
+            if (currentScreen === 'CRASH') {
+                await this.cleanup('FAILED');
+                return;
+            }
             const now = Date.now() / 1000;
             const screenTimers = getScreenTimers();
 
@@ -142,7 +79,11 @@ class MonkeyRunner {
     // Cleanup resources
     async cleanup(exitStatus = 'ABORTED') {
 
-        const {  deviceId } = loadAppConfig();
+        console.log('Cleanup called...');
+
+        this.testShouldEnd = true;
+        
+        const { deviceId } = loadAppConfig();
         this.deviceId = deviceId;
         
         if (this.isCleaningUp) {
@@ -155,20 +96,14 @@ class MonkeyRunner {
         monkeyLogs('Starting cleanup process...');
 
         try {
-            if (exitStatus !== 'FAILED') {
-                await updateTestStatus(exitStatus);
-            }
-
+            await updateTestStatus(exitStatus);
             // Clear intervals
             this.intervalIds.forEach(id => clearInterval(id));
-            
-            // Stop processes
+        
             await stopMonkey();
-            stopLogcat();
-
+            await stopLogcat();
             // Force stop app
-            await this.forceStopApp();
-            
+         
             // Kill lingering processes
             await this.killLingeringProcesses();
             
@@ -187,14 +122,7 @@ class MonkeyRunner {
         }, 1000);
     }
 
-    async forceStopApp() {
-        try {
-            await runCommand(`adb -s ${this.deviceId} shell am force-stop ${this.packageName}`);
-            monkeyLogs(`Application ${this.packageName} force stopped`);
-        } catch (err) {
-            console.error(`Error force stopping application: ${err.message}`);
-        }
-    }
+    
 
     async killLingeringProcesses() {
         try {
@@ -206,15 +134,14 @@ class MonkeyRunner {
 
     // Main test execution
     async runTest(durationInMinutes) {
-
-
         const startTime = Date.now();
         const durationInMilliseconds = durationInMinutes * 60 * 1000;
         const endTime = startTime + durationInMilliseconds;
 
         monkeyLogs(`Test will end at: ${new Date(endTime).toISOString()}`);
         
-        await this.initialize();
+        this.initialize();
+
         this.setupMonitoring();
 
         // Set timeout for test duration
@@ -227,18 +154,9 @@ class MonkeyRunner {
         this.intervalIds.push(timeoutId);
 
         // Main monitoring loop
-        while (!this.testShouldEnd) {
-            const currentTime = Date.now();
-            if (currentTime >= endTime) {
-                console.log(`Monkey Test Reached Configured Time: ${durationInMinutes} Minutes. Exiting...`);
-                monkeyLogs(`Monkey Test Reached Configured Time: ${durationInMinutes} Minutes. Exiting...`);
-                this.testShouldEnd = true;
-                await this.cleanup('PASSED');
-                break;
-            }
-
+        while (!this.testShouldEnd) {            
             await this.monitorScreen();
-            await delay(1000);
+            await delay(3000);
         }
     }
 }
@@ -257,10 +175,21 @@ if (isNaN(timeoutInMinutes) || timeoutInMinutes <= 0) {
 const runner = new MonkeyRunner();
 
 // Setup error handlers
-process.on('SIGINT', () => runner.cleanup('ABORTED'));
-process.on('SIGTERM', () => runner.cleanup('ABORTED'));
+process.on('SIGINT', () => {
+    console.log('Received SIGINT signal, setting end flag...');
+    runner.testShouldEnd = true;
+    runner.cleanup('ABORTED');
+});
+
+process.on('SIGTERM', () => {
+    console.log('Received SIGTERM signal, setting end flag...');
+    runner.testShouldEnd = true;
+    runner.cleanup('ABORTED');
+});
+
 process.on('uncaughtException', async (err) => {
     console.error('Uncaught Exception:', err);
+    runner.testShouldEnd = true;
     await runner.cleanup('FAILED');
 });
 

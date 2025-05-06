@@ -15,6 +15,8 @@ const humanReadableTimestamp = now.toLocaleString('en-US', { // Human-readable f
 // Define the global path for images
 const runId = `monkey_run_${humanReadableTimestamp}`; // Use human-readable timestamp for run ID
 
+// API URL for backend communication
+const API_URL = process.env.API_URL || 'http://localhost:5001';
 
 const SS_PATH = path.resolve(process.cwd(), `../frontend/public/images/${runId}`);
 
@@ -25,5 +27,6 @@ if (!fs.existsSync(SS_PATH)) {
 
 module.exports = {
     SS_PATH,
-    runId
+    runId,
+    API_URL
 };

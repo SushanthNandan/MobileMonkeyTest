@@ -493,7 +493,7 @@ function Dashboard() {
         try {
             const response = await axios.post(`${config.apiUrl}/api/monkey/stop`);
             if (response.data.success) {
-                checkMonkeyStatus(); // Update status after stopping
+                await checkMonkeyStatus(); // Update status after stopping
             }
         } catch (error) {
             console.error('Failed to stop monkey:', error);
@@ -564,7 +564,7 @@ function Dashboard() {
             case 'ABORTED':
                 return '⚠️';
             default:
-                return '❓';
+                return status;
         }
     };
 
@@ -601,7 +601,7 @@ function Dashboard() {
                 break;
             default:
                 badgeClass = 'bg-secondary text-white';
-                icon = '❓';
+                icon = status;
         }
         
         return <span className={`badge ${badgeClass}`}>{icon} {status}</span>;
@@ -952,39 +952,63 @@ function Dashboard() {
                                         </div>
                                     </div>
                                     <div className="mt-2">
-                                        <span>
-                                            Status:{" "}
-                                            {monkeyStatus.isRunning
-                                                ? <span className="text-success">Monkey Running</span>
-                                                : monkeyStatus.testStatus && monkeyStatus.testStatus.isRunning
-                                                ? <span className="text-info">WebdriverIO Test Running: {monkeyStatus.testStatus.testName}</span>
+                                        {/* Monkey Status */}
+                                        <div>
+                                            <strong>Monkey Status:</strong>{" "}
+                                            {monkeyStatus.isRunning || (monkeyStatus.monkeyStatus && monkeyStatus.monkeyStatus.isRunning)
+                                                ? <span className="text-success">
+                                                    {monkeyStatus.monkeyStatus && monkeyStatus.monkeyStatus.status 
+                                                        ? monkeyStatus.monkeyStatus.status.replace('MONKEY_', '') 
+                                                        : 'Running'}
+                                                  </span>
                                                 : <span className="text-muted">Not running</span>
                                             }
-                                        </span>
-                                        {typeof monkeyStatus.pid === "number" && (
-                                            <span className="ms-3">
-                                                <strong>PID:</strong> {monkeyStatus.pid}
-                                            </span>
-                                        )}
-                                        {monkeyStatus.isRunning && (
-                                            <span className="ms-3">
-                                                <strong>Duration:</strong> {monkeyStatus.timeout || testDuration} minutes
-                                            </span>
-                                        )}
-                                        {monkeyStatus.testStatus && monkeyStatus.testStatus.status && !monkeyStatus.testStatus.isRunning && (
-                                            <div className="mt-2">
-                                                <div><strong>Last Test:</strong></div>
-                                                <div className="mt-1">
-                                                    {monkeyStatus.testStatus.testName} - 
-                                                    <span className={
-                                                        monkeyStatus.testStatus.status === 'PASSED' || 
-                                                        monkeyStatus.testStatus.status === 'MONKEY_COMPLETED' 
-                                                            ? 'text-success' 
-                                                            : 'text-danger'
-                                                    }>
-                                                        {monkeyStatus.testStatus.status}
+                                            {typeof monkeyStatus.pid === "number" && (
+                                                <span className="ms-3">
+                                                    <strong>PID:</strong> {monkeyStatus.pid}
+                                                </span>
+                                            )}
+                                            {monkeyStatus.isRunning && (
+                                                <span className="ms-3">
+                                                    <strong>Duration:</strong> {monkeyStatus.timeout || testDuration} minutes
+                                                </span>
+                                            )}
+                                        </div>
+                                        
+                                        {/* WebdriverIO Test Status */}
+                                        <div className="mt-1">
+                                            <strong>Test Status:</strong>{" "}
+                                            {monkeyStatus.testStatus && monkeyStatus.testStatus.type === 'wdio'
+                                                ? <span>
+                                                    <span className="text-info">
+                                                        <b>{monkeyStatus.testStatus.testName}</b>
                                                     </span>
-                                                </div>
+                                                    {monkeyStatus.testStatus.status && (
+                                                        <span className="ms-2">- Status: <span className={
+                                                            monkeyStatus.testStatus.status === 'PASSED' || 
+                                                            monkeyStatus.testStatus.status === 'MONKEY_COMPLETED' 
+                                                                ? 'text-success' 
+                                                                : 'text-danger'
+                                                        }>
+                                                            {monkeyStatus.testStatus.status}
+                                                        </span></span>
+                                                    )}
+                                                    {monkeyStatus.testStatus.error && (
+                                                        <div className="mt-1 text-danger">
+                                                            <small>Error: {monkeyStatus.testStatus.error}</small>
+                                                        </div>
+                                                    )}
+                                                </span>
+                                                : <span className="text-muted">No test running</span>
+                                            }
+                                        </div>
+                                        
+                                        {/* Monkey Status Errors */}
+                                        {monkeyStatus.monkeyStatus && monkeyStatus.monkeyStatus.error && (
+                                            <div className="mt-1">
+                                                <span className="text-danger">
+                                                    <small>Monkey Error: {monkeyStatus.monkeyStatus.error}</small>
+                                                </span>
                                             </div>
                                         )}
                                     </div>
