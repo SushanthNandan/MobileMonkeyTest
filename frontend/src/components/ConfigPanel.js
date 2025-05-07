@@ -63,6 +63,8 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp }) => {
     const getApiEndpoint = (configType) => {
         if (configType === 'crash_config') {
             return `${config.apiUrl}/api/update-crash-config`;
+        }else if (configType === 'monkey_config') {
+            return `${config.apiUrl}/api/update-monkey-config`;
         }
         return `${config.apiUrl}/api/update-config`;
     };
