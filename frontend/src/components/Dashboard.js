@@ -37,6 +37,8 @@ function Dashboard() {
     const [aiSummary, setAISummary] = useState(''); // AI summary text
     const [showOverlay, setShowOverlay] = useState(false); // Overlay visibility
     const [monkeyStatus, setMonkeyStatus] = useState({ isRunning: false, pid: null });
+    const [testStatus, setTestStatus] = useState({ isRunning: false, type: null, status: null });
+
     const [devices, setDevices] = useState([]);
     const [selectedDevice, setSelectedDevice] = useState('');
     const [appConfigs, setAppConfigs] = useState({});
@@ -95,14 +97,58 @@ function Dashboard() {
         }
     };
 
+    const fetchTestStatuses = async () => {
+        try {
+            const response = await axios.get(`${config.apiUrl}/api/test-statuses`);
+            if (response.data.success) {
+                // Convert array to object with runId as key for easy access
+                const statusMap = {};
+                response.data.testStatuses.forEach(status => {
+                    statusMap[status.runId] = status;
+                });
+                setTestStatuses(statusMap);
+                
+                // Update selected run status if we have a selected directory
+                if (selectedDirectory !== 'dynamic_path' && statusMap[selectedDirectory]) {
+                    setSelectedRunStatus(statusMap[selectedDirectory]);
+                }
+            } else {
+                console.error('Failed to fetch test statuses');
+            }
+        } catch (error) {
+            console.error('Error fetching test statuses:', error);
+        }
+    };
+    
+    // Add a useEffect to fetch test statuses when the component mounts
+    useEffect(() => {
+        fetchTestStatuses();
+        
+        // Poll for test statuses every 5 seconds
+        const intervalId = setInterval(fetchTestStatuses, 1000);
+        return () => clearInterval(intervalId);
+    }, []);
+
     // Function to check monkey status
     const checkMonkeyStatus = async () => {
         try {
             const response = await axios.get(`${config.apiUrl}/api/monkey/status`);
-            setMonkeyStatus(response.data);
+            console.log('Monkey status:', response.data);
             
+            // Set both statuses from the response
+            setMonkeyStatus({
+                isRunning: response.data.monkeyStatus?.isRunning || false,
+                pid: response.data.pid,
+                timeout: response.data.timeout,
+                runId: response.data.runId,
+                ...response.data.monkeyStatus
+            });
+            
+            setTestStatus(response.data.testStatus || { isRunning: false, type: null, status: null });
+            
+            console.log('Test status:', testStatus);
             // If monkey is running, always select the most recent directory
-            if (response.data.isRunning) {
+            if (response.data.monkeyStatus?.isRunning) {
                 // Make sure we have directories
                 if (directories.length > 0) {
                     // The first directory is the most recent since we're sorting by newest first
@@ -460,6 +506,13 @@ function Dashboard() {
         // Reset the selected run status when starting a new test
         setSelectedRunStatus(null);
         
+        // Reset monkey and test status states
+        setMonkeyStatus({ isRunning: false, pid: null });
+        setTestStatus({ isRunning: false, type: null, status: null });
+        
+        // Clear test statuses to prevent old status from showing
+        setTestStatuses({});
+        
         try {
             let testData = {};
             if (!skipTest && selectedTest) {
@@ -511,37 +564,7 @@ function Dashboard() {
         dir.toLowerCase().includes(directorySearchTerm.toLowerCase())
     );
 
-    const fetchTestStatuses = async () => {
-        try {
-            const response = await axios.get(`${config.apiUrl}/api/test-statuses`);
-            if (response.data.success) {
-                // Convert array to object with runId as key for easy access
-                const statusMap = {};
-                response.data.testStatuses.forEach(status => {
-                    statusMap[status.runId] = status;
-                });
-                setTestStatuses(statusMap);
-                
-                // Update selected run status if we have a selected directory
-                if (selectedDirectory !== 'dynamic_path' && statusMap[selectedDirectory]) {
-                    setSelectedRunStatus(statusMap[selectedDirectory]);
-                }
-            } else {
-                console.error('Failed to fetch test statuses');
-            }
-        } catch (error) {
-            console.error('Error fetching test statuses:', error);
-        }
-    };
-    
-    // Add a useEffect to fetch test statuses when the component mounts
-    useEffect(() => {
-        fetchTestStatuses();
-        
-        // Poll for test statuses every 5 seconds
-        const intervalId = setInterval(fetchTestStatuses, 5000);
-        return () => clearInterval(intervalId);
-    }, []);
+   
     
     // Update selected run status when directory changes
     useEffect(() => {
@@ -954,7 +977,7 @@ function Dashboard() {
                                     <div className="mt-2">
                                         {/* Monkey Status */}
                                         <div>
-                                            <strong>Monkey Status:</strong>{" "}
+                                            <strong>Current Monkey Status:</strong>{" "}
                                             {monkeyStatus.isRunning || (monkeyStatus.monkeyStatus && monkeyStatus.monkeyStatus.isRunning)
                                                 ? <span className="text-success">
                                                     {monkeyStatus.monkeyStatus && monkeyStatus.monkeyStatus.status 
@@ -977,25 +1000,25 @@ function Dashboard() {
                                         
                                         {/* WebdriverIO Test Status */}
                                         <div className="mt-1">
-                                            <strong>Test Status:</strong>{" "}
-                                            {monkeyStatus.testStatus && monkeyStatus.testStatus.type === 'wdio'
+                                            <strong>Mobile Test Status:</strong>{" "}
+                                            {(testStatus.isRunning || monkeyStatus.isRunning) && testStatus.type === 'wdio'
                                                 ? <span>
                                                     <span className="text-info">
-                                                        <b>{monkeyStatus.testStatus.testName}</b>
+                                                        <b>{testStatus.testName}</b>
                                                     </span>
-                                                    {monkeyStatus.testStatus.status && (
+                                                    {testStatus.status && (
                                                         <span className="ms-2">- Status: <span className={
-                                                            monkeyStatus.testStatus.status === 'PASSED' || 
-                                                            monkeyStatus.testStatus.status === 'MONKEY_COMPLETED' 
+                                                            testStatus.status === 'PASSED' || 
+                                                            testStatus.status === 'MONKEY_COMPLETED' 
                                                                 ? 'text-success' 
                                                                 : 'text-danger'
                                                         }>
-                                                            {monkeyStatus.testStatus.status}
+                                                            {testStatus.status}
                                                         </span></span>
                                                     )}
-                                                    {monkeyStatus.testStatus.error && (
+                                                    {testStatus.error && (
                                                         <div className="mt-1 text-danger">
-                                                            <small>Error: {monkeyStatus.testStatus.error}</small>
+                                                            <small>Error: {testStatus.error}</small>
                                                         </div>
                                                     )}
                                                 </span>
@@ -1023,10 +1046,13 @@ function Dashboard() {
                                 )}
                                 
                                 {/* Display test status if available */}
-                                {selectedRunStatus && (
+                                {selectedRunStatus && 
+                 // Only show when BOTH are running OR BOTH are not running
+                 ((monkeyStatus.isRunning && selectedRunStatus.status === 'RUNNING') || 
+                  (!monkeyStatus.isRunning && selectedRunStatus.status !== 'RUNNING')) &&(
                                     <div className="mt-3">
                                         <div className="d-flex align-items-center">
-                                            <span className="me-2">Test Status:</span>
+                                            <span className="me-2">Monkey Test Status:</span>
                                             <span className="me-2">
                                                 {selectedRunStatus.status} {getStatusIcon(selectedRunStatus.status)}
                                             </span>
@@ -1300,10 +1326,13 @@ function Dashboard() {
                 </select>
                 
                 {/* Test Status Display */}
-                {selectedRunStatus && (
+                {selectedRunStatus && 
+                 // Only show when BOTH are running OR BOTH are not running
+                 ((monkeyStatus.isRunning && selectedRunStatus.status === 'RUNNING') || 
+                  (!monkeyStatus.isRunning && selectedRunStatus.status !== 'RUNNING')) && (
                     <div className="card mb-4">
                         <div className="card-header d-flex justify-content-between align-items-center">
-                            <h4>Test Status {getStatusBadge(selectedRunStatus.status)}</h4>
+                            <h4>Monkey Test Status {getStatusBadge(selectedRunStatus.status)}</h4>
                             {liveUpdating && (
                                 <span className="badge bg-info">
                                     <span className="spinner-grow spinner-grow-sm me-1" role="status" aria-hidden="true"></span>

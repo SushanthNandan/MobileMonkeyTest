@@ -191,7 +191,7 @@ const runWdioTest = async (testData) => {
                 
                 if (code === 0) {
                     updateCurrentTestStatus({
-                        isRunning: true,
+                        isRunning: false,
                         type: 'wdio',
                         testId: testData.testId,
                         testName: test.name,
@@ -321,15 +321,25 @@ const setupMonkeyProcessListeners = (app, deviceId) => {
              
             statusUpdate.status = 'MONKEY_CRASHED';
             updateCurrentMonkeyStatus(
-                statusUpdate,
+                {
+                    isRunning: false,
+                    status: 'MONKEY_CRASHED',
+                    exitCode: code,
+                    endTime: new Date()
+                },
                 'MONKEY_CRASHED',
                 { exitCode: code, endTime: new Date() }
             );
         } else {
-            statusUpdate.status = 'MONKEY_COMPLETED';
+            statusUpdate.status = 'PASSED';
             updateCurrentMonkeyStatus(
-                statusUpdate,
-                'MONKEY_COMPLETED',
+                {
+                    isRunning: false,
+                    status: 'PASSED',
+                    exitCode: code,
+                    endTime: new Date()
+                },
+                'PASSED',
                 { exitCode: code, endTime: new Date() }
             );
         }
@@ -389,8 +399,9 @@ const startMonkey = async (req, res) => {
         // Run test if requested
         if (runTest && testData && testData.testId) {
             try {
+
                 console.log(`Running test ${testData.testId} before starting Monkey`);
-                
+            
                 // Add device ID to test data
                 testData.deviceId = deviceId;
                 
