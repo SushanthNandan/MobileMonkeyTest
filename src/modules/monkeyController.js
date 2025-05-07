@@ -15,6 +15,10 @@ function buildMonkeyCommand(configFile, packageName) {
 
     const args = ['-s', deviceId, 'shell', 'monkey'];
 
+    if (config.throttle) {
+        args.push('--throttle', config.throttle);
+    }
+
     if (packageName) {
         args.push('-p', packageName);
     }
@@ -27,10 +31,7 @@ function buildMonkeyCommand(configFile, packageName) {
         args.push('-s', config.seed);
     }
 
-    if (config.throttle) {
-        args.push('--throttle', config.throttle);
-    }
-
+    
     for (const [key, value] of Object.entries(config)) {
         if (key.startsWith('pct-')) {
             args.push(`--${key}`, value);
