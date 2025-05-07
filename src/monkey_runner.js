@@ -102,11 +102,8 @@ class MonkeyRunner {
         
             await stopMonkey();
             await stopLogcat();
-            // Force stop app
-         
-            // Kill lingering processes
-            await this.killLingeringProcesses();
-            
+          
+
             // Final WiFi check
             await ensureWiFiEnabled();
 
@@ -122,15 +119,6 @@ class MonkeyRunner {
         }, 1000);
     }
 
-    
-
-    async killLingeringProcesses() {
-        try {
-            await runCommand(`adb -s ${this.deviceId} shell pkill -f monkey`);
-        } catch (err) {
-            console.log('No lingering monkey processes found or unable to kill them');
-        }
-    }
 
     // Main test execution
     async runTest(durationInMinutes) {
