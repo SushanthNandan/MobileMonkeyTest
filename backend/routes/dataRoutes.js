@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const { summarizeAppFromFile, getLatestLogFile } = require('../ai-summary');
 const { updateTestStatus, getTestStatus, getAllTestStatuses } = require('../controllers/testStatusController');
+const { cleanupOldData } = require('../cron/cleanupJob');
 
 const router = express.Router();
 
@@ -12,6 +13,22 @@ const router = express.Router();
 router.post('/test-status', updateTestStatus);
 router.get('/test-status/:runId', getTestStatus);
 router.get('/test-statuses', getAllTestStatuses);
+
+// Add test endpoint for cleanup job
+router.post('/test-cleanup', async (req, res) => {
+    try {
+        const { daysToKeep = 1 } = req.body;
+        console.log(`Manually triggering cleanup for data older than ${daysToKeep} days`);
+        
+        // Run the cleanup with specified days (default 1 for testing)
+        await cleanupOldData(daysToKeep);
+        
+        res.json({ success: true, message: 'Cleanup job completed successfully' });
+    } catch (error) {
+        console.error('Error running manual cleanup:', error);
+        res.status(500).json({ success: false, error: 'Cleanup job failed' });
+    }
+});
 
 router.get('/runs', async (req, res) => {
     const { runId } = req.query; // Get runId from query parameters
