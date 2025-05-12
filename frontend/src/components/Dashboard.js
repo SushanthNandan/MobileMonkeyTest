@@ -1481,7 +1481,7 @@ function Dashboard() {
                                     <div>
                                         <h5>Crash Screenshot:</h5>
                                         <img 
-                                            src={selectedRunStatus.crashInfo.screenshotPath.replace('crash_', `${selectedDirectory}/crash_`)} 
+                                            src={`/images/${selectedDirectory}/crash_${selectedRunStatus.crashInfo.screenshotPath.split('crash_')[1] || '0.png'}`}
                                             alt="Crash Screenshot" 
                                             className="img-fluid rounded mb-3" 
                                             style={{ maxWidth: '100%', maxHeight: '400px' }}
