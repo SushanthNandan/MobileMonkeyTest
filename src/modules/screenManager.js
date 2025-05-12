@@ -105,8 +105,17 @@ async function sendDataToBackend(metrics) {
 
  // Extract metrics helpers
 function extractCpu(output) {
-    const match = output.match(/S\s+([\d.]+)\s+/);
-    return match ? `${match[1]}%` : 'N/A';
+    // Match CPU percentage regardless of process state (R or S)
+    // This pattern looks for a percentage after the process state character
+    const match = output.match(/[RS]\s+([\d.]+)\s+/);
+    
+    // Fallback match in case the process state format changes
+    if (!match) {
+        const fallbackMatch = output.match(/\s+([\d.]+)%\s+/);
+        return fallbackMatch ? `${fallbackMatch[1]}%` : '0%';
+    }
+    
+    return match ? `${match[1]}%` : '0%';
 }
 
 function extractMemory(output) {

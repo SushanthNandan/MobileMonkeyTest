@@ -195,7 +195,7 @@ const runWdioTest = async (testData) => {
                         type: 'wdio',
                         testId: testData.testId,
                         testName: test.name,
-                        startTime: new Date(),
+                        endTime: new Date(),
                         status: 'PASSED'
                     });
 
@@ -211,10 +211,25 @@ const runWdioTest = async (testData) => {
                         testId: testData.testId,
                         testName: test.name,
                         status: 'FAILED',
+                        endTime: new Date(),
+                        error: `WebdriverIO test failed with exit code ${code}`
+                    });
+
+                    updateCurrentMonkeyStatus({
+                        isRunning: false,
+                        status: 'FAILED',
+                        endTime: new Date(),
                         error: `WebdriverIO test failed with exit code ${code}`
                     });
                     
-                    reject(new Error(`WebdriverIO test failed with exit code ${code}`));
+                    const crashInfo = {
+                        screen: 'WebdriverIO Test',
+                        crashText: `WebdriverIO test failed with exit code ${code}`,
+                        detectedKeywords: `WebdriverIO test failed with exit code ${code}`,
+                        screenshotPath: `WebdriverIO test failed with exit code ${code}`
+                    };
+
+                    updateTestStatus( 'FAILED', crashInfo);
                 }
             });
             
@@ -226,10 +241,30 @@ const runWdioTest = async (testData) => {
                     testId: testData.testId,
                     testName: testData.testName || "Unknown Test",
                     status: 'FAILED',
-                    error: error.message
-                });
+                    error: error.message,
+                    endTime: new Date()
+                }
+            );
                 
-                reject(error);
+
+            updateCurrentMonkeyStatus({
+                isRunning: false,
+                status: 'FAILED',
+                error: `WebdriverIO test failed with exit code ${code}`,
+                endTime: new Date()
+            });
+
+           
+            const crashInfo = {
+                screen: 'WebdriverIO Test',
+                crashText: `WebdriverIO test failed with exit code ${code}`,
+                detectedKeywords: `WebdriverIO test failed with exit code ${code}`,
+                screenshotPath: `WebdriverIO test failed with exit code ${code}`
+            };
+
+            updateTestStatus( 'FAILED', crashInfo);
+
+            reject(error);
             });
         } catch (error) {
             console.error('Error in test setup:', error);
@@ -239,8 +274,29 @@ const runWdioTest = async (testData) => {
                 testId: testData.testId,
                 testName: testData.testName || "Unknown Test",
                 status: 'FAILED',
-                error: error.message
+                error: error.message,
+                endTime: new Date()
+                }
+            );
+
+            updateCurrentMonkeyStatus({
+                isRunning: false,
+                status: 'FAILED',
+                error: `WebdriverIO test failed with exit code ${code}`,
+                endTime: new Date()
             });
+
+             
+           
+            const crashInfo = {
+                screen: 'WebdriverIO Test',
+                crashText: `WebdriverIO test failed with exit code ${code}`,
+                detectedKeywords: `WebdriverIO test failed with exit code ${code}`,
+                screenshotPath: `WebdriverIO test failed with exit code ${code}`
+            };
+
+            updateTestStatus( 'FAILED', crashInfo);
+
             
             reject(error);
         }
@@ -477,8 +533,8 @@ const startMonkey = async (req, res) => {
  * Get the current status of monkey testing
  */
 const getMonkeyStatus = (req, res) => {
-    const isRunning = monkeyProcess !== null;
-    const pid = isRunning ? monkeyProcess.pid : null;
+    const isRunning = monkeyProcess !== null || currentMonkeyStatus.isRunning === true;
+    const pid = monkeyProcess !== null ? monkeyProcess.pid : null;
     
     res.json({
         isRunning,

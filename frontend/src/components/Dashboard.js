@@ -587,7 +587,7 @@ function Dashboard() {
             case 'ABORTED':
                 return '⚠️';
             default:
-                return status;
+                return '🫤';
         }
     };
 
@@ -624,7 +624,7 @@ function Dashboard() {
                 break;
             default:
                 badgeClass = 'bg-secondary text-white';
-                icon = status;
+                icon = '🫤';
         }
         
         return <span className={`badge ${badgeClass}`}>{icon} {status}</span>;
@@ -1472,7 +1472,7 @@ function Dashboard() {
                             <h4 className="text-danger mb-4">Crash Details</h4>
                             <div className="text-left">
                                 <p><strong>Screen:</strong> {selectedRunStatus.crashInfo.screen}</p>
-                                <p><strong>Detected Keywords:</strong> {selectedRunStatus.crashInfo.detectedKeywords.join(', ')}</p>
+                                <p><strong>Detected Keywords:</strong> {selectedRunStatus.crashInfo.detectedKeywords}</p>
                                 <div className="mt-3 mb-3">
                                     <h5>Crash Text:</h5>
                                     <pre className="text-danger bg-light p-3">{selectedRunStatus.crashInfo.crashText}</pre>
