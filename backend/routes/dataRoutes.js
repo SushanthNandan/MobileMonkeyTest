@@ -362,6 +362,35 @@ router.get('/logs/download/:runId/:filename', (req, res) => {
     }
 });
 
+// Endpoint to view the content of a log file
+router.get('/logs/view/:runId/:filename', (req, res) => {
+    try {
+        const { runId, filename } = req.params;
+        
+        if (!runId || !filename) {
+            return res.status(400).json({ success: false, error: 'Run ID and filename are required.' });
+        }
+        
+        const logFilePath = path.resolve(process.cwd(), `../logs/${runId}/${filename}`);
+        
+        if (!fs.existsSync(logFilePath)) {
+            return res.status(404).json({ success: false, error: 'Log file not found.' });
+        }
+        
+        // Read file content
+        const content = fs.readFileSync(logFilePath, 'utf8');
+        
+        // Return the content as JSON
+        res.json({ 
+            success: true, 
+            content 
+        });
+    } catch (error) {
+        console.error('Error viewing log file:', error);
+        res.status(500).json({ success: false, error: 'Failed to view log file.' });
+    }
+});
+
 // Add endpoint to delete a specific run and its data
 router.delete('/run/:runId', async (req, res) => {
     try {

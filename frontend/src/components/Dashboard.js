@@ -65,6 +65,10 @@ function Dashboard() {
     const [selectedTest, setSelectedTest] = useState('');
     const [availableTests, setAvailableTests] = useState([]);
     const [isLoadingTests, setIsLoadingTests] = useState(false);
+    const [showLogContent, setShowLogContent] = useState(false);
+    const [selectedLogContent, setSelectedLogContent] = useState('');
+    const [selectedLogName, setSelectedLogName] = useState('');
+    const [loadingLogContent, setLoadingLogContent] = useState(false);
 
     // Function to fetch directories and sort by newest first
     const fetchDirectories = async () => {
@@ -344,6 +348,34 @@ function Dashboard() {
     // Function to download a log file
     const downloadLogFile = (logPath) => {
         window.open(`${config.apiUrl}/api/logs/download/${logPath}`, '_blank');
+    };
+
+    // Function to view log file content
+    const viewLogFile = async (logPath, logName) => {
+        setLoadingLogContent(true);
+        setSelectedLogName(logName);
+        try {
+            // Parse the path to extract runId and filename - logPath is in format "runId/filename.txt"
+            const response = await axios.get(`${config.apiUrl}/api/logs/view/${logPath}`);
+            if (response.data.success) {
+                setSelectedLogContent(response.data.content);
+                setShowLogContent(true);
+            } else {
+                alert('Failed to load log content: ' + (response.data.error || 'Unknown error'));
+                setSelectedLogContent('Error loading log content');
+            }
+        } catch (error) {
+            console.error('Error viewing log file:', error);
+            setSelectedLogContent(`Error loading log: ${error.message}`);
+        } finally {
+            setLoadingLogContent(false);
+        }
+    };
+
+    // Function to close log content overlay
+    const handleCloseLogContent = () => {
+        setShowLogContent(false);
+        setSelectedLogContent('');
     };
 
     // Function to format dates in IST 
@@ -1465,7 +1497,7 @@ function Dashboard() {
                         onClick={fetchLogFiles}
                         disabled={loadingLogs || selectedDirectory === 'dynamic_path'}
                     >
-                        {loadingLogs ? 'Loading Logs...' : 'Download Logs'}
+                        {loadingLogs ? 'Loading Logs...' : 'Download or View Logs'}
                     </button>
                 </div>
 
@@ -1505,12 +1537,20 @@ function Dashboard() {
                                                     <td title={`Original filename: ${file.name}`}>{formatLogFileDisplay(file)}</td>
                                                     <td>{Math.round(file.size / 1024)} KB</td>
                                                     <td>
-                                                        <button 
-                                                            className="btn btn-sm btn-primary"
-                                                            onClick={() => downloadLogFile(file.path)}
-                                                        >
-                                                            Download
-                                                        </button>
+                                                        <div className="btn-group">
+                                                            <button 
+                                                                className="btn btn-sm btn-primary me-2"
+                                                                onClick={() => downloadLogFile(file.path)}
+                                                            >
+                                                                Download
+                                                            </button>
+                                                            <button 
+                                                                className="btn btn-sm btn-info"
+                                                                onClick={() => viewLogFile(file.path, formatLogFileDisplay(file))}
+                                                            >
+                                                                View
+                                                            </button>
+                                                        </div>
                                                     </td>
                                                 </tr>
                                             ))}
@@ -1522,6 +1562,37 @@ function Dashboard() {
                             <button className="btn btn-secondary mt-3" onClick={handleCloseLogsOverlay}>
                                 Close
                             </button>
+                        </div>
+                    </div>
+                )}
+                
+                {/* Log Content Viewer Overlay */}
+                {showLogContent && (
+                    <div className="overlay">
+                        <div className="overlay-content" style={{ maxWidth: '90%', maxHeight: '90vh' }}>
+                            <div className="d-flex justify-content-between align-items-center mb-3">
+                                <h5>Log Content: {selectedLogName}</h5>
+                                <button className="btn-close" onClick={handleCloseLogContent}></button>
+                            </div>
+                            {loadingLogContent ? (
+                                <div className="text-center p-5">
+                                    <div className="spinner-border" role="status">
+                                        <span className="visually-hidden">Loading...</span>
+                                    </div>
+                                    <p className="mt-2">Loading log content...</p>
+                                </div>
+                            ) : (
+                                <div className="log-content-container">
+                                    <pre className="p-3 bg-light" style={{ maxHeight: '70vh', overflow: 'auto' }}>
+                                        {selectedLogContent}
+                                    </pre>
+                                </div>
+                            )}
+                            <div className="text-end mt-3">
+                                <button className="btn btn-secondary" onClick={handleCloseLogContent}>
+                                    Close
+                                </button>
+                            </div>
                         </div>
                     </div>
                 )}
