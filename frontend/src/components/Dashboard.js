@@ -881,6 +881,42 @@ function Dashboard() {
         }
     };
 
+    // Add this function to the Dashboard component
+    const deleteRun = async (runId) => {
+        // Show confirmation dialog
+        if (!window.confirm(`Are you sure you want to delete all data for run "${runId}"? This action cannot be undone.`)) {
+            return; // User cancelled
+        }
+        
+        try {
+            setIsLoading(true);
+            const response = await axios.delete(`${config.apiUrl}/api/run/${runId}`);
+            if (response.data.success) {
+                // Show success message
+                alert(`Run ${runId} deleted successfully`);
+                
+                // Refresh directories
+                await fetchDirectories();
+                
+                // If the deleted directory was selected, select another one
+                if (selectedDirectory === runId) {
+                    setSelectedDirectory(directories.length > 1 ? directories[0] : 'dynamic_path');
+                    setData([]);
+                }
+                
+                // Refresh test statuses
+                await fetchTestStatuses();
+            } else {
+                alert(`Failed to delete run: ${response.data.error}`);
+            }
+        } catch (error) {
+            console.error('Error deleting run:', error);
+            alert(`Error deleting run: ${error.message}`);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
     return (
         <>
             <Navbar />
@@ -1309,6 +1345,19 @@ function Dashboard() {
                     </div>
                 )}
                 
+                <div className="d-flex justify-content-between align-items-center mb-2">
+                    <h3 className="mb-3">Select Directory (Newest First)</h3>
+                    {selectedDirectory !== 'dynamic_path' && (
+                        <button
+                            className="btn btn-danger btn-sm"
+                            onClick={() => deleteRun(selectedDirectory)}
+                            disabled={isLoading || monkeyStatus.isRunning}
+                        >
+                            <i className="bi bi-trash"></i> Delete Selected Run
+                        </button>
+                    )}
+                </div>
+                
                 <select
                     className="form-select mb-4"
                     value={selectedDirectory}
@@ -1333,12 +1382,24 @@ function Dashboard() {
                     <div className="card mb-4">
                         <div className="card-header d-flex justify-content-between align-items-center">
                             <h4>Monkey Test Status {getStatusBadge(selectedRunStatus.status)}</h4>
-                            {liveUpdating && (
-                                <span className="badge bg-info">
-                                    <span className="spinner-grow spinner-grow-sm me-1" role="status" aria-hidden="true"></span>
-                                    Live Updates
-                                </span>
-                            )}
+                            <div>
+                                {liveUpdating && (
+                                    <span className="badge bg-info me-2">
+                                        <span className="spinner-grow spinner-grow-sm me-1" role="status" aria-hidden="true"></span>
+                                        Live Updates
+                                    </span>
+                                )}
+                                {!monkeyStatus.isRunning && (
+                                    <button
+                                        className="btn btn-sm btn-danger"
+                                        onClick={() => deleteRun(selectedDirectory)}
+                                        disabled={isLoading}
+                                        title="Delete all data for this run"
+                                    >
+                                        <i className="bi bi-trash"></i> Delete
+                                    </button>
+                                )}
+                            </div>
                         </div>
                         <div className="card-body">
                             <div className="d-flex justify-content-between">

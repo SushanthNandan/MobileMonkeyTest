@@ -362,4 +362,49 @@ router.get('/logs/download/:runId/:filename', (req, res) => {
     }
 });
 
+// Add endpoint to delete a specific run and its data
+router.delete('/run/:runId', async (req, res) => {
+    try {
+        const { runId } = req.params;
+        
+        if (!runId) {
+            return res.status(400).json({ success: false, error: 'Run ID is required.' });
+        }
+        
+        console.log(`Deleting run data for: ${runId}`);
+        
+        // Delete MongoDB records
+        const deleteRunsResult = await Run.deleteMany({ runId });
+        const deleteScreenshotsResult = await Screenshot.deleteMany({ runId });
+        
+        // Delete screenshot directory
+        const screenshotDir = path.resolve(process.cwd(), '../frontend/public/images', runId);
+        if (fs.existsSync(screenshotDir)) {
+            fs.rmdirSync(screenshotDir, { recursive: true });
+            console.log(`Deleted screenshot directory: ${screenshotDir}`);
+        }
+        
+        // Delete log directory
+        const logDir = path.resolve(process.cwd(), '../logs', runId);
+        if (fs.existsSync(logDir)) {
+            fs.rmdirSync(logDir, { recursive: true });
+            console.log(`Deleted log directory: ${logDir}`);
+        }
+        
+        res.json({ 
+            success: true, 
+            message: `Run ${runId} deleted successfully`,
+            deletedData: {
+                runs: deleteRunsResult.deletedCount,
+                screenshots: deleteScreenshotsResult.deletedCount,
+                screenshotDir: fs.existsSync(screenshotDir) ? 'Failed to delete' : 'Deleted',
+                logDir: fs.existsSync(logDir) ? 'Failed to delete' : 'Deleted'
+            }
+        });
+    } catch (error) {
+        console.error(`Error deleting run ${req.params.runId}:`, error);
+        res.status(500).json({ success: false, error: 'Failed to delete run data.' });
+    }
+});
+
 module.exports = router;
