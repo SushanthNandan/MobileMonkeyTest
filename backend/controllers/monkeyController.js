@@ -307,7 +307,7 @@ const runWdioTest = async (testData) => {
 /**
  * Configure and start the monkey process
  */
-const configureAndStartMonkey = async (app, timeout, deviceId) => {
+const configureAndStartMonkey = async (app, timeout, deviceId,testData) => {
     let homeDir = path.resolve(process.cwd(), '..');
     let resolvedLogDir = path.join(homeDir, 'src/monkey_runner.js');
     console.log(`Resolved Log Directory: ${resolvedLogDir}`);
@@ -317,7 +317,8 @@ const configureAndStartMonkey = async (app, timeout, deviceId) => {
         `${resolvedLogDir}`,
         `--app=${app}`,
         `--timeout=${timeout}`,
-        `--device-id=${deviceId}`
+        `--device-id=${deviceId}`,
+        `--APK_NAME=${testData.apkPath}`
     ]);
 
      // Initialize monkey status
@@ -497,7 +498,7 @@ const startMonkey = async (req, res) => {
         }
         
         // Start the monkey process
-        await configureAndStartMonkey(app, monkeyTimeout, deviceId);
+        await configureAndStartMonkey(app, monkeyTimeout, deviceId,testData);
         
         res.json({ 
             success: true, 

@@ -19,6 +19,11 @@ function loadAppConfig() {
     const deviceFlag = args.find(arg => arg.startsWith('--device-id='));
     const deviceId = deviceFlag ? deviceFlag.split('=')[1] : null;
 
+
+    const APK_NAME = args.find(arg => arg.startsWith('--APK_NAME='));
+    const apk = deviceFlag ? APK_NAME.split('=')[1] : null;
+
+
     // Validate the device ID (optional validation logic)
     if (!deviceId) {
         console.warn('No device ID provided. Default device will be used.');
@@ -32,7 +37,7 @@ function loadAppConfig() {
     console.log(`Package Name: ${appConfig.packageName}`);
     console.log(`Activity Name: ${appConfig.activityName}`);
 
-    return { appConfig, deviceId };
+    return { appConfig, deviceId ,apk};
 }
 
 module.exports = {

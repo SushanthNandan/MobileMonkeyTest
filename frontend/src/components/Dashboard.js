@@ -547,12 +547,11 @@ function Dashboard() {
         
         try {
             let testData = {};
-            if (!skipTest && selectedTest) {
-                testData = {
-                    testId: selectedTest,
-                    apkId: selectedApk // Pass the selected APK ID
-                };
-            }
+            testData = {
+                testId: selectedTest,
+                apkId: selectedApk, // Pass the selected APK ID
+                apkPath:  apkFiles.find(apk => apk.id === selectedApk).name
+            };
             
             const response = await axios.post(`${config.apiUrl}/api/monkey/start`, {
                 app: selectedApp,
