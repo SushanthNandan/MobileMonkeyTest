@@ -69,6 +69,7 @@ function Dashboard() {
     const [selectedLogContent, setSelectedLogContent] = useState('');
     const [selectedLogName, setSelectedLogName] = useState('');
     const [loadingLogContent, setLoadingLogContent] = useState(false);
+    const [activeTab, setActiveTab] = useState('test'); // Add this to track active tab
 
     // Function to fetch directories and sort by newest first
     const fetchDirectories = async () => {
@@ -504,6 +505,7 @@ function Dashboard() {
     const openTestModal = () => {
         setShowTestModal(true);
         fetchTestMethods();
+        fetchApkFiles(); // Also fetch APK files when opening the modal
     };
 
     // Function to close test selection modal
@@ -1017,31 +1019,17 @@ function Dashboard() {
                                     <div className="col-12 d-flex justify-content-center">
                                         <div className="d-flex gap-2">
                                             <button 
-                                                className="btn btn-primary"
-                                                onClick={handleStartButtonClick}
-                                                disabled={monkeyStatus.isRunning || !selectedDevice}
+                                                className={`btn ${monkeyStatus.isRunning ? 'btn-danger' : 'btn-primary'}`}
+                                                onClick={monkeyStatus.isRunning ? stopMonkey : handleStartButtonClick}
+                                                disabled={!selectedDevice}
                                             >
-                                                Start Monkey
-                                            </button>
-                                            <button 
-                                                className="btn btn-danger"
-                                                onClick={stopMonkey}
-                                                disabled={!monkeyStatus.isRunning}
-                                            >
-                                                Stop Monkey
+                                                {monkeyStatus.isRunning ? 'Stop Monkey' : 'Start Monkey'}
                                             </button>
                                             <button 
                                                 className="btn btn-secondary"
                                                 onClick={toggleConfigPanel}
                                             >
                                                 Configurations
-                                            </button>
-                                            <button 
-                                                className="btn btn-info"
-                                                onClick={toggleApkModal}
-                                                disabled={monkeyStatus.isRunning}
-                                            >
-                                                Upload/Select APK
                                             </button>
                                         </div>
                                     </div>
@@ -1286,60 +1274,173 @@ function Dashboard() {
                 {/* Test Method Selection Modal */}
                 {showTestModal && (
                     <div className="modal-overlay">
-                        <div className="modal-content" style={{ maxWidth: '500px' }}>
+                        <div className="modal-content" style={{ maxWidth: '700px' }}>
                             <div className="modal-header">
-                                <h4>Select Test Method</h4>
+                                <h4>Test Setup</h4>
                                 <button className="close-button" onClick={closeTestModal}>×</button>
                             </div>
                             <div className="modal-body">
-                                {isLoadingTests ? (
-                                    <div className="text-center py-3">
-                                        <div className="spinner-border" role="status">
-                                            <span className="visually-hidden">Loading...</span>
-                                        </div>
-                                        <p className="mt-2">Loading available tests...</p>
-                                    </div>
-                                ) : (
-                                    <>
-                                        {availableTests.length === 0 ? (
-                                            <div className="alert alert-info">
-                                                No test methods available. You can proceed with Monkey test only.
+                                <ul className="nav nav-tabs mb-3" id="testSetupTabs" role="tablist">
+                                    <li className="nav-item" role="presentation">
+                                        <button 
+                                            className={`nav-link ${activeTab === 'test' ? 'active' : ''}`}
+                                            id="test-tab" 
+                                            type="button" 
+                                            onClick={() => setActiveTab('test')}
+                                        >
+                                            Select Test Method
+                                        </button>
+                                    </li>
+                                    <li className="nav-item" role="presentation">
+                                        <button 
+                                            className={`nav-link ${activeTab === 'apk' ? 'active' : ''}`}
+                                            id="apk-tab" 
+                                            type="button" 
+                                            onClick={() => setActiveTab('apk')}
+                                        >
+                                            Upload/Select APK
+                                        </button>
+                                    </li>
+                                </ul>
+                                <div className="tab-content" id="testSetupTabsContent">
+                                    <div className={`tab-pane fade ${activeTab === 'test' ? 'show active' : ''}`} id="test-tab-pane" role="tabpanel" aria-labelledby="test-tab" tabIndex="0">
+                                        {isLoadingTests ? (
+                                            <div className="text-center py-3">
+                                                <div className="spinner-border" role="status">
+                                                    <span className="visually-hidden">Loading...</span>
+                                                </div>
+                                                <p className="mt-2">Loading available tests...</p>
                                             </div>
                                         ) : (
                                             <>
-                                                <p>Select a test method to run before Monkey test:</p>
-                                                <div className="list-group mb-3">
-                                                    {availableTests.map(test => (
-                                                        <button
-                                                            key={test.id}
-                                                            type="button"
-                                                            className={`list-group-item list-group-item-action ${selectedTest === test.id ? 'active' : ''}`}
-                                                            onClick={() => setSelectedTest(test.id)}
-                                                        >
-                                                            <div className="d-flex w-100 justify-content-between">
-                                                                <h5 className="mb-1">{test.name}</h5>
-                                                            </div>
-                                                            <p className="mb-1">{test.description}</p>
-                                                            <small>{test.type}</small>
-                                                        </button>
-                                                    ))}
-                                                </div>
+                                                {availableTests.length === 0 ? (
+                                                    <div className="alert alert-info">
+                                                        No test methods available. You can proceed with Monkey test only.
+                                                    </div>
+                                                ) : (
+                                                    <>
+                                                        <p>Select a test method to run before Monkey test:</p>
+                                                        <div className="list-group mb-3">
+                                                            {availableTests.map(test => (
+                                                                <button
+                                                                    key={test.id}
+                                                                    type="button"
+                                                                    className={`list-group-item list-group-item-action ${selectedTest === test.id ? 'active' : ''}`}
+                                                                    onClick={() => setSelectedTest(test.id)}
+                                                                >
+                                                                    <div className="d-flex w-100 justify-content-between">
+                                                                        <h5 className="mb-1">{test.name}</h5>
+                                                                    </div>
+                                                                    <p className="mb-1">{test.description}</p>
+                                                                    <small>{test.type}</small>
+                                                                </button>
+                                                            ))}
+                                                        </div>
+                                                    </>
+                                                )}
+                                                
+                                                {selectedApk ? (
+                                                    <div className="alert alert-info">
+                                                        <i className="bi bi-info-circle me-2"></i>
+                                                        Selected APK will be used: <strong>{apkFiles.find(apk => apk.id === selectedApk)?.name || 'Unknown APK'}</strong>
+                                                    </div>
+                                                ) : (
+                                                    <div className="alert alert-warning">
+                                                        <i className="bi bi-exclamation-triangle me-2"></i>
+                                                        No APK selected. Tests requiring app installation may fail.
+                                                    </div>
+                                                )}
                                             </>
                                         )}
+                                    </div>
+                                    <div className={`tab-pane fade ${activeTab === 'apk' ? 'show active' : ''}`} id="apk-tab-pane" role="tabpanel" aria-labelledby="apk-tab" tabIndex="0">
+                                        {/* APK Upload Section */}
+                                        <div className="mb-4">
+                                            <h5>Upload New APK</h5>
+                                            <div className="mb-3">
+                                                <input 
+                                                    type="file" 
+                                                    className="form-control" 
+                                                    accept=".apk"
+                                                    onChange={handleApkUpload}
+                                                    disabled={isUploading}
+                                                />
+                                            </div>
+                                            
+                                            {isUploading && (
+                                                <div className="progress mb-3">
+                                                    <div 
+                                                        className="progress-bar" 
+                                                        role="progressbar" 
+                                                        style={{ width: `${uploadProgress}%` }}
+                                                        aria-valuenow={uploadProgress} 
+                                                        aria-valuemin="0" 
+                                                        aria-valuemax="100"
+                                                    >
+                                                        {uploadProgress}%
+                                                    </div>
+                                                </div>
+                                            )}
+                                            
+                                            {uploadError && (
+                                                <div className="alert alert-danger">{uploadError}</div>
+                                            )}
+                                            
+                                            {uploadSuccess && (
+                                                <div className="alert alert-success">{uploadSuccess}</div>
+                                            )}
+                                        </div>
                                         
-                                        {selectedApk ? (
-                                            <div className="alert alert-info">
-                                                <i className="bi bi-info-circle me-2"></i>
-                                                Selected APK will be used: <strong>{apkFiles.find(apk => apk.id === selectedApk)?.name || 'Unknown APK'}</strong>
-                                            </div>
-                                        ) : (
-                                            <div className="alert alert-warning">
-                                                <i className="bi bi-exclamation-triangle me-2"></i>
-                                                No APK selected. Tests requiring app installation may fail.
-                                            </div>
-                                        )}
-                                    </>
-                                )}
+                                        {/* APK Selection Section */}
+                                        <div>
+                                            <h5>Select Existing APK</h5>
+                                            {apkFiles.length === 0 ? (
+                                                <p>No APK files available. Upload one above.</p>
+                                            ) : (
+                                                <div className="list-group">
+                                                    {apkFiles.map(apk => (
+                                                        <div
+                                                            key={apk.id}
+                                                            className={`list-group-item list-group-item-action ${selectedApk === apk.id ? 'active' : ''}`}
+                                                            onClick={() => setSelectedApk(apk.id)}
+                                                        >
+                                                            <div className="d-flex justify-content-between align-items-center">
+                                                                <div>
+                                                                    <strong>{apk.name}</strong>
+                                                                    <div className="small text-muted">
+                                                                        Size: {(apk.size / (1024 * 1024)).toFixed(2)} MB
+                                                                    </div>
+                                                                </div>
+                                                                <div className="d-flex align-items-center">
+                                                                    <div className="text-muted me-3">
+                                                                        {new Date(apk.uploadDate).toLocaleString()}
+                                                                    </div>
+                                                                    <button 
+                                                                        className={`btn btn-sm ${selectedApk === apk.id ? 'btn-danger' : 'btn-outline-danger'}`}
+                                                                        onClick={(e) => handleDeleteApk(apk.id, apk.name, e)}
+                                                                        title="Delete APK"
+                                                                        disabled={deletingApkId === apk.id}
+                                                                    >
+                                                                        {deletingApkId === apk.id ? (
+                                                                            <>
+                                                                                <span className="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                                                                Deleting...
+                                                                            </>
+                                                                        ) : (
+                                                                            <>
+                                                                                <i className="bi bi-trash"></i> Delete
+                                                                            </>
+                                                                        )}
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                             <div className="modal-footer">
                                 <button 
