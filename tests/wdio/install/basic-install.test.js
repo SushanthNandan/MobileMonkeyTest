@@ -29,7 +29,7 @@ describe('Basic Install Test', () => {
         const apkPath = process.env.APK_PATH;
         packageName = process.env.PACKAGE_NAME || 'com.my11circle.android.stage';
         
-        console.log(`Running login test for package: ${packageName}`);
+        console.log(`Running login test for package: ${packageName} , apkPath: ${apkPath}`);
         
         // Install the app if an APK was provided
         if (apkPath) {

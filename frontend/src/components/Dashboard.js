@@ -967,7 +967,7 @@ function Dashboard() {
                             </div>
                             <div className="card-body">
                                 <div className="row">
-                                    <div className="col-md-3 mb-3">
+                                    <div className="col-md-4 mb-3">
                                         <label htmlFor="deviceSelect" className="form-label">Select Device</label>
                                         <select 
                                             id="deviceSelect" 
@@ -981,7 +981,7 @@ function Dashboard() {
                                             ))}
                                         </select>
                                     </div>
-                                    <div className="col-md-3 mb-3">
+                                    <div className="col-md-4 mb-3">
                                         <label htmlFor="appSelect" className="form-label">Select App</label>
                                         <select
                                             id="appSelect"
@@ -996,7 +996,7 @@ function Dashboard() {
                                             ))}
                                         </select>
                                     </div>
-                                    <div className="col-md-2 mb-3">
+                                    <div className="col-md-4 mb-3">
                                         <label htmlFor="durationSelect" className="form-label">Test Duration</label>
                                         <select 
                                             id="durationSelect" 
@@ -1010,30 +1010,34 @@ function Dashboard() {
                                             ))}
                                         </select>
                                     </div>
-                                    <div className="col-md-4 mb-3 d-flex align-items-end">
+                                </div>
+                                
+                                {/* Moved action buttons below dropdowns */}
+                                <div className="row mt-3">
+                                    <div className="col-12 d-flex justify-content-center">
                                         <div className="d-flex gap-2">
                                             <button 
-                                                className="btn btn-sm btn-primary"
+                                                className="btn btn-primary"
                                                 onClick={handleStartButtonClick}
                                                 disabled={monkeyStatus.isRunning || !selectedDevice}
                                             >
                                                 Start Monkey
                                             </button>
                                             <button 
-                                                className="btn btn-sm btn-danger"
+                                                className="btn btn-danger"
                                                 onClick={stopMonkey}
                                                 disabled={!monkeyStatus.isRunning}
                                             >
                                                 Stop Monkey
                                             </button>
                                             <button 
-                                                className="btn btn-sm btn-secondary"
+                                                className="btn btn-secondary"
                                                 onClick={toggleConfigPanel}
                                             >
                                                 Configurations
                                             </button>
                                             <button 
-                                                className="btn btn-sm btn-info"
+                                                className="btn btn-info"
                                                 onClick={toggleApkModal}
                                                 disabled={monkeyStatus.isRunning}
                                             >
@@ -1041,67 +1045,68 @@ function Dashboard() {
                                             </button>
                                         </div>
                                     </div>
-                                    <div className="mt-2">
-                                        {/* Monkey Status */}
-                                        <div>
-                                            <strong>Current Monkey Status:</strong>{" "}
-                                            {monkeyStatus.isRunning || (monkeyStatus.monkeyStatus && monkeyStatus.monkeyStatus.isRunning)
-                                                ? <span className="text-success">
-                                                    {monkeyStatus.monkeyStatus && monkeyStatus.monkeyStatus.status 
-                                                        ? monkeyStatus.monkeyStatus.status.replace('MONKEY_', '') 
-                                                        : 'Running'}
-                                                  </span>
-                                                : <span className="text-muted">Not running</span>
-                                            }
-                                            {typeof monkeyStatus.pid === "number" && (
-                                                <span className="ms-3">
-                                                    <strong>PID:</strong> {monkeyStatus.pid}
-                                                </span>
-                                            )}
-                                            {monkeyStatus.isRunning && (
-                                                <span className="ms-3">
-                                                    <strong>Duration:</strong> {monkeyStatus.timeout || testDuration} minutes
-                                                </span>
-                                            )}
-                                        </div>
-                                        
-                                        {/* WebdriverIO Test Status */}
-                                        <div className="mt-1">
-                                            <strong>Mobile Test Status:</strong>{" "}
-                                            {(testStatus.isRunning || monkeyStatus.isRunning) && testStatus.type === 'wdio'
-                                                ? <span>
-                                                    <span className="text-info">
-                                                        <b>{testStatus.testName}</b>
-                                                    </span>
-                                                    {testStatus.status && (
-                                                        <span className="ms-2">- Status: <span className={
-                                                            testStatus.status === 'PASSED' || 
-                                                            testStatus.status === 'MONKEY_COMPLETED' 
-                                                                ? 'text-success' 
-                                                                : 'text-danger'
-                                                        }>
-                                                            {testStatus.status}
-                                                        </span></span>
-                                                    )}
-                                                    {testStatus.error && (
-                                                        <div className="mt-1 text-danger">
-                                                            <small>Error: {testStatus.error}</small>
-                                                        </div>
-                                                    )}
-                                                </span>
-                                                : <span className="text-muted">No test running</span>
-                                            }
-                                        </div>
-                                        
-                                        {/* Monkey Status Errors */}
-                                        {monkeyStatus.monkeyStatus && monkeyStatus.monkeyStatus.error && (
-                                            <div className="mt-1">
-                                                <span className="text-danger">
-                                                    <small>Monkey Error: {monkeyStatus.monkeyStatus.error}</small>
-                                                </span>
-                                            </div>
+                                </div>
+                                
+                                <div className="mt-3">
+                                    {/* Monkey Status */}
+                                    <div>
+                                        <strong>Current Monkey Status:</strong>{" "}
+                                        {monkeyStatus.isRunning || (monkeyStatus.monkeyStatus && monkeyStatus.monkeyStatus.isRunning)
+                                            ? <span className="text-success">
+                                                {monkeyStatus.monkeyStatus && monkeyStatus.monkeyStatus.status 
+                                                    ? monkeyStatus.monkeyStatus.status.replace('MONKEY_', '') 
+                                                    : 'Running'}
+                                              </span>
+                                            : <span className="text-muted">Not running</span>
+                                        }
+                                        {typeof monkeyStatus.pid === "number" && (
+                                            <span className="ms-3">
+                                                <strong>PID:</strong> {monkeyStatus.pid}
+                                            </span>
+                                        )}
+                                        {monkeyStatus.isRunning && (
+                                            <span className="ms-3">
+                                                <strong>Duration:</strong> {monkeyStatus.timeout || testDuration} minutes
+                                            </span>
                                         )}
                                     </div>
+                                    
+                                    {/* WebdriverIO Test Status */}
+                                    <div className="mt-1">
+                                        <strong>Mobile Test Status:</strong>{" "}
+                                        {(testStatus.isRunning || monkeyStatus.isRunning) && testStatus.type === 'wdio'
+                                            ? <span>
+                                                <span className="text-info">
+                                                    <b>{testStatus.testName}</b>
+                                                </span>
+                                                {testStatus.status && (
+                                                    <span className="ms-2">- Status: <span className={
+                                                        testStatus.status === 'PASSED' || 
+                                                        testStatus.status === 'MONKEY_COMPLETED' 
+                                                            ? 'text-success' 
+                                                            : 'text-danger'
+                                                    }>
+                                                        {testStatus.status}
+                                                    </span></span>
+                                                )}
+                                                {testStatus.error && (
+                                                    <div className="mt-1 text-danger">
+                                                        <small>Error: {testStatus.error}</small>
+                                                    </div>
+                                                )}
+                                            </span>
+                                            : <span className="text-muted">No test running</span>
+                                        }
+                                    </div>
+                                    
+                                    {/* Monkey Status Errors */}
+                                    {monkeyStatus.monkeyStatus && monkeyStatus.monkeyStatus.error && (
+                                        <div className="mt-1">
+                                            <span className="text-danger">
+                                                <small>Monkey Error: {monkeyStatus.monkeyStatus.error}</small>
+                                            </span>
+                                        </div>
+                                    )}
                                 </div>
                                 
                                 {/* Display selected APK if any */}

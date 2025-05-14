@@ -116,6 +116,7 @@ export async function installApp(apkPath) {
         console.log('Installing app manually using driver.installApp()');
         await driver.installApp(apkPath);
         
+        
         console.log('App installation completed successfully');
         return true;
     } catch (error) {

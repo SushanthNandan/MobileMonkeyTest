@@ -156,6 +156,7 @@ const timeoutInMinutes = timeoutArg ? parseInt(timeoutArg.split('=')[1], 10) : 1
 
 if (isNaN(timeoutInMinutes) || timeoutInMinutes <= 0) {
     console.error('Invalid timeout value. Please provide a valid number of minutes using --timeout=<minutes>.');
+    monkeyLogs('Invalid timeout value. Please provide a valid number of minutes using --timeout=<minutes>.');
     process.exit(1);
 }
 
@@ -165,18 +166,21 @@ const runner = new MonkeyRunner();
 // Setup error handlers
 process.on('SIGINT', () => {
     console.log('Received SIGINT signal, setting end flag...');
+    monkeyLogs('Received SIGINT signal, setting end flag...');
     runner.testShouldEnd = true;
     runner.cleanup('ABORTED');
 });
 
 process.on('SIGTERM', () => {
     console.log('Received SIGTERM signal, setting end flag...');
+    monkeyLogs('Received SIGTERM signal, setting end flag...');
     runner.testShouldEnd = true;
     runner.cleanup('ABORTED');
 });
 
 process.on('uncaughtException', async (err) => {
     console.error('Uncaught Exception:', err);
+    monkeyLogs('Uncaught Exception:', err);
     runner.testShouldEnd = true;
     await runner.cleanup('FAILED');
 });
