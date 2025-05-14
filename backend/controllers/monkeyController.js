@@ -307,10 +307,67 @@ const runWdioTest = async (testData) => {
 /**
  * Configure and start the monkey process
  */
-const configureAndStartMonkey = async (app, timeout, deviceId,testData) => {
+const configureAndStartMonkey = async (app, timeout, deviceId, testData) => {
     let homeDir = path.resolve(process.cwd(), '..');
     let resolvedLogDir = path.join(homeDir, 'src/monkey_runner.js');
     console.log(`Resolved Log Directory: ${resolvedLogDir}`);
+
+    // If APK path is provided, uninstall existing app and install new APK
+    if (testData && testData.apkPath) {
+        try {
+            // Get package name from the app config or use the app parameter
+            
+            // First try to uninstall the existing app
+            console.log(`Attempting to uninstall existing app: ${packageName}`);
+            
+
+            try {
+                await new Promise((resolve, reject) => {
+                    exec(`adb -s ${deviceId} shell pm uninstall ${packageName}`, (error, stdout, stderr) => {
+                        if (error) {
+                            console.log(`App was not installed or could not be uninstalled: ${error.message}`);
+                        } else {
+                            console.log(`Successfully uninstalled existing app: ${stdout.trim()}`);
+                        }
+                        // Continue regardless of uninstall result
+                        resolve();
+                    });
+                });
+            } catch (uninstallError) {
+                console.log(`Error during uninstall (continuing anyway): ${uninstallError}`);
+            }
+            
+            // Now install the new APK
+       
+            // Resolve the path to the APK - assuming it's in a specific uploads directory
+            const apkDir = path.join(homeDir, 'apk-builds');
+            const apkPath = path.join(apkDir, testData.apkPath);
+            console.log(`Installing APK: ${apkPath}`);
+
+            await new Promise((resolve, reject) => {
+                exec(`adb -s ${deviceId} install ${apkPath}`, (error, stdout, stderr) => {
+                    if (error) {
+                        console.error(`Failed to install APK: ${error.message}`);
+                        reject(error);
+                        return;
+                    }
+                    
+                    if (stdout.includes('Success') || stdout.includes('success')) {
+                        console.log(`Successfully installed APK: ${stdout.trim()}`);
+                        resolve();
+                    } else {
+                        console.error(`Unexpected output from APK install: ${stdout}`);
+                        reject(new Error(`Failed to install APK: ${stdout}`));
+                    }
+                });
+            });
+            
+            console.log('APK installation complete, continuing with monkey test');
+        } catch (error) {
+            console.error(`Error handling APK installation: ${error.message}`);
+            throw error; // Propagate error to caller
+        }
+    }
 
     // Start the monkey process
     monkeyProcess = spawn('node', [
@@ -318,11 +375,11 @@ const configureAndStartMonkey = async (app, timeout, deviceId,testData) => {
         `--app=${app}`,
         `--timeout=${timeout}`,
         `--device-id=${deviceId}`,
-        `--APK_NAME=${testData.apkPath}`
+        `--APK_NAME=${testData?.apkPath || ''}`
     ]);
 
-     // Initialize monkey status
-     await updateCurrentMonkeyStatus(
+    // Initialize monkey status
+    await updateCurrentMonkeyStatus(
         {
             isRunning: true,
             appName: app,
@@ -498,7 +555,7 @@ const startMonkey = async (req, res) => {
         }
         
         // Start the monkey process
-        await configureAndStartMonkey(app, monkeyTimeout, deviceId,testData);
+        await configureAndStartMonkey(app, monkeyTimeout, deviceId, testData);
         
         res.json({ 
             success: true, 
