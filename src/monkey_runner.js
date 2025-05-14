@@ -43,7 +43,7 @@ class MonkeyRunner {
         this.intervalIds.push(wifiIntervalId);
 
         // Start logcat monitoring
-        startLogcat(this.packageName);
+        startLogcat(this.packageName, 100, 2000, this.deviceId);
     }
 
     // Screen monitoring and recovery
