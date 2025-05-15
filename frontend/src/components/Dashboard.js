@@ -1042,6 +1042,14 @@ function Dashboard() {
         }
     };
 
+    // Function to download a complete report as ZIP
+    const downloadCompleteReport = () => {
+        if (selectedDirectory === 'dynamic_path') return;
+        
+        // Open the download URL in a new tab
+        window.open(`${config.apiUrl}/api/download-report/${selectedDirectory}`, '_blank');
+    };
+
     return (
         <>
             <Navbar />
@@ -1752,11 +1760,19 @@ function Dashboard() {
                     </button>
                     
                     <button 
-                        className="btn btn-info"
+                        className="btn btn-info me-2"
                         onClick={fetchLogFiles}
                         disabled={loadingLogs || selectedDirectory === 'dynamic_path'}
                     >
                         {loadingLogs ? 'Loading Logs...' : 'Download or View Logs'}
+                    </button>
+                    
+                    <button 
+                        className="btn btn-success"
+                        onClick={downloadCompleteReport}
+                        disabled={selectedDirectory === 'dynamic_path'}
+                    >
+                        Download Logs & Recording
                     </button>
                 </div>
                 
@@ -1845,9 +1861,17 @@ function Dashboard() {
                                 </div>
                             )}
                             <p className="text-muted small mb-3">All timestamps are displayed in Indian Standard Time (UTC+5:30)</p>
-                            <button className="btn btn-secondary mt-3" onClick={handleCloseLogsOverlay}>
-                                Close
-                            </button>
+                            <div className="d-flex justify-content-between">
+                                <button 
+                                    className="btn btn-success"
+                                    onClick={downloadCompleteReport}
+                                >
+                                    Download Logs & Recording
+                                </button>
+                                <button className="btn btn-secondary" onClick={handleCloseLogsOverlay}>
+                                    Close
+                                </button>
+                            </div>
                         </div>
                     </div>
                 )}

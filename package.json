@@ -27,6 +27,7 @@
     "@wdio/mocha-framework": "^9.12.6",
     "@wdio/spec-reporter": "^9.12.6",
     "appium": "^2.18.0",
+    "archiver": "^7.0.1",
     "axios": "^1.9.0",
     "body-parser": "^2.2.0",
     "bootstrap": "^5.3.5",
