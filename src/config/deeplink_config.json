@@ -1,5 +1,5 @@
 {
-    "my11circle": {
+    "my11circle-stage": {
         "deeplinks": [
             "https://www.my11circle.com/lobby/",
             "https://www.my11circle.com/lobby/addcash/",
@@ -13,7 +13,7 @@
             "https://www.my11circle.com/lobby/bonuscash/"
         ]
     },
-    "rummycircle": {
+    "rummycircle-stage": {
         "deeplinks": [
             "rummycircle://home",
             "rummycircle://profile",

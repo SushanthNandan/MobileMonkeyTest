@@ -1,5 +1,5 @@
 {
-    "my11circle": {
+    "my11circle-stage": {
         "PLAY_WITH_FRIENDS": {
             "keywords": [
                 "Go Ahead"
@@ -143,6 +143,14 @@
         "NETWORK_EFFECT_PAGE": {
             "keywords": [
                 "Skill Score"
+            ],
+            "timeout": 10
+        }
+    },
+    "rummycircle-stage": {
+        "Points Rummy": {
+            "keywords": [
+                "Points Rummy"
             ],
             "timeout": 10
         }
