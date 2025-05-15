@@ -1594,7 +1594,14 @@ function Dashboard() {
                                         <p><strong>Ended (IST):</strong> {formatDateToIST(selectedRunStatus.endTime)}</p>
                                     )}
                                     {selectedRunStatus.duration && (
-                                        <p><strong>Duration:</strong> {Math.round(selectedRunStatus.duration / 1000)} seconds</p>
+                                        <p><strong>Duration:</strong> {
+                                            (() => {
+                                                const seconds = Math.round(selectedRunStatus.duration / 1000);
+                                                const minutes = Math.floor(seconds / 60);
+                                                const remainingSeconds = seconds % 60;
+                                                return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} ${remainingSeconds} ${remainingSeconds === 1 ? 'second' : 'seconds'}`;
+                                            })()
+                                        }</p>
                                     )}
                                 </div>
                                 {selectedRunStatus.status === 'FAILED' && selectedRunStatus.crashInfo && (
