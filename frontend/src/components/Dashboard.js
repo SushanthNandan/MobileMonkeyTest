@@ -72,7 +72,6 @@ function Dashboard() {
     const [activeTab, setActiveTab] = useState('test'); // Add this to track active tab
     const [showDeviceInfo, setShowDeviceInfo] = useState(false);
     const [showAppInfo, setShowAppInfo] = useState(false);
-    const [recordingUrl, setRecordingUrl] = useState(null);
 
     // Function to fetch directories and sort by newest first
     const fetchDirectories = async () => {
@@ -322,26 +321,48 @@ function Dashboard() {
         
         setLoadingLogs(true);
         try {
+            // Fetch regular log files
             const response = await axios.get(`${config.apiUrl}/api/logs/${selectedDirectory}`);
+            let logFilesList = [];
+            
             if (response.data.success) {
                 console.log('Fetched log files:', response.data.logFiles);
+                logFilesList = response.data.logFiles;
                 
                 // Test timestamp parsing for each file
-                if (response.data.logFiles.length > 0) {
+                if (logFilesList.length > 0) {
                     console.log('Sample timestamp parsing:');
-                    response.data.logFiles.forEach(file => {
+                    logFilesList.forEach(file => {
                         console.log(`File: ${file.name}`);
                         console.log(`Parsed as: ${formatLogFilenameToIST(file.name)}`);
                         console.log(`Display as: ${formatLogFileDisplay(file)}`);
                         console.log('---');
                     });
                 }
-                
-                setLogFiles(response.data.logFiles);
-                setShowLogsOverlay(true);
             } else {
                 console.error('Failed to fetch log files:', response.data.error);
             }
+            
+            // Check if there's a recording for this run
+            if (testStatuses[selectedDirectory]) {
+                const recordingPath = testStatuses[selectedDirectory].recordingPath || 
+                                     (testStatuses[selectedDirectory].crashInfo && 
+                                      testStatuses[selectedDirectory].crashInfo.recordingPath);
+                
+                if (recordingPath) {
+                    // Add recording to the list of files
+                    logFilesList.push({
+                        name: 'Screen Recording (MP4)',
+                        path: `${selectedDirectory}/screen_recording.mp4`,
+                        size: 0, // Size unknown
+                        isRecording: true
+                    });
+                    console.log('Added recording to log files list');
+                }
+            }
+            
+            setLogFiles(logFilesList);
+            setShowLogsOverlay(true);
         } catch (error) {
             console.error('Error fetching log files:', error);
         } finally {
@@ -350,8 +371,12 @@ function Dashboard() {
     };
 
     // Function to download a log file
-    const downloadLogFile = (logPath) => {
-        window.open(`${config.apiUrl}/api/logs/download/${logPath}`, '_blank');
+    const downloadLogFile = (logPath, isRecording = false) => {
+        if (isRecording) {
+            window.open(`${config.apiUrl}/api/recordings/${logPath}`, '_blank');
+        } else {
+            window.open(`${config.apiUrl}/api/logs/download/${logPath}`, '_blank');
+        }
     };
 
     // Function to view log file content
@@ -568,7 +593,7 @@ function Dashboard() {
             testData = {
                 testId: selectedTest,
                 apkId: selectedApk, // Pass the selected APK ID
-                apkPath:  apkFiles.find(apk => apk.id === selectedApk).name
+                apkPath:  apkFiles.find(apk => apk.id === selectedApk)?.name
             };
             
             const response = await axios.post(`${config.apiUrl}/api/monkey/start`, {
@@ -620,25 +645,15 @@ function Dashboard() {
         if (selectedDirectory !== 'dynamic_path' && testStatuses[selectedDirectory]) {
             setSelectedRunStatus(testStatuses[selectedDirectory]);
             
-            // Check if there's a recording path in the test status
-            // Try both direct recordingPath and nested in crashInfo
-            const recordingPath = testStatuses[selectedDirectory].recordingPath || 
-                                  (testStatuses[selectedDirectory].crashInfo && 
-                                   testStatuses[selectedDirectory].crashInfo.recordingPath);
+            // No longer needed, but kept for reference
+            // const recordingPath = testStatuses[selectedDirectory].recordingPath || 
+            //                      (testStatuses[selectedDirectory].crashInfo && 
+            //                       testStatuses[selectedDirectory].crashInfo.recordingPath);
             
-            if (recordingPath) {
-                // Extract just the filename from the full path if needed
-                const recordingFilename = recordingPath.includes('/') ? 
-                    'screen_recording.mp4' : recordingPath;
-                    
-                setRecordingUrl(`${config.apiUrl}/api/recordings/${selectedDirectory}/${recordingFilename}`);
-                console.log(`Setting recording URL: ${config.apiUrl}/api/recordings/${selectedDirectory}/${recordingFilename}`);
-            } else {
-                setRecordingUrl(null);
-            }
+            // Remove all recordingUrl-related code
         } else {
             setSelectedRunStatus(null);
-            setRecordingUrl(null);
+            // Remove the line setting recordingUrl to null
         }
     }, [selectedDirectory, testStatuses]);
 
@@ -787,6 +802,11 @@ function Dashboard() {
     // Function to format log file display in the UI
     const formatLogFileDisplay = (file) => {
         try {
+            // Special handling for recordings
+            if (file.isRecording) {
+                return 'Screen Recording';
+            }
+            
             // Format timestamp for display
             const istTimestamp = formatLogFilenameToIST(file.name);
             
@@ -1287,33 +1307,6 @@ function Dashboard() {
                                         <span>Live updating...</span>
                                     </div>
                                 )}
-
-                                {recordingUrl && (
-                                    <div className="mt-4">
-                                        <h5 className="mb-2">Screen Recording</h5>
-                                        <div className="video-container">
-                                            <video 
-                                                controls 
-                                                className="img-fluid rounded shadow-sm" 
-                                                style={{ maxWidth: '100%', maxHeight: '300px' }}
-                                            >
-                                                <source src={recordingUrl} type="video/mp4" />
-                                                Your browser does not support the video tag.
-                                            </video>
-                                        </div>
-                                        <div className="mt-2 text-end">
-                                            <a 
-                                                href={recordingUrl} 
-                                                className="btn btn-sm btn-outline-primary" 
-                                                target="_blank" 
-                                                rel="noopener noreferrer"
-                                                download={`${selectedDirectory}_recording.mp4`}
-                                            >
-                                                <i className="bi bi-download"></i> Download Recording
-                                            </a>
-                                        </div>
-                                    </div>
-                                )}
                             </div>
                         </div>
                     </div>
@@ -1748,6 +1741,25 @@ function Dashboard() {
                     </div>
                 )}
                 
+                {/* Action Buttons - Moved above performance chart */}
+                <div className="text-center mt-3 mb-4">
+                    <button
+                        className="btn btn-primary me-2"
+                        onClick={handleAISummary}
+                        disabled={isLoading || selectedDirectory === 'dynamic_path'}
+                    >
+                        {isLoading ? 'Generating AI Summary...' : 'View AI Summary'}
+                    </button>
+                    
+                    <button 
+                        className="btn btn-info"
+                        onClick={fetchLogFiles}
+                        disabled={loadingLogs || selectedDirectory === 'dynamic_path'}
+                    >
+                        {loadingLogs ? 'Loading Logs...' : 'Download or View Logs'}
+                    </button>
+                </div>
+                
                 <div className="d-flex justify-content-between align-items-center mb-3">
                     <h3>Performance Chart</h3>
                     {liveUpdating && (
@@ -1772,25 +1784,6 @@ function Dashboard() {
                         />
                     </div> 
                 )}
-
-                {/* Action Buttons */}
-                <div className="text-center mt-4">
-                    <button
-                        className="btn btn-primary me-2"
-                        onClick={handleAISummary}
-                        disabled={isLoading || selectedDirectory === 'dynamic_path'}
-                    >
-                        {isLoading ? 'Generating AI Summary...' : 'View AI Summary'}
-                    </button>
-                    
-                    <button 
-                        className="btn btn-info"
-                        onClick={fetchLogFiles}
-                        disabled={loadingLogs || selectedDirectory === 'dynamic_path'}
-                    >
-                        {loadingLogs ? 'Loading Logs...' : 'Download or View Logs'}
-                    </button>
-                </div>
 
                 {/* AI Summary Overlay */}
                 {showOverlay && (
@@ -1826,21 +1819,23 @@ function Dashboard() {
                                             {logFiles.map((file, index) => (
                                                 <tr key={index}>
                                                     <td title={`Original filename: ${file.name}`}>{formatLogFileDisplay(file)}</td>
-                                                    <td>{Math.round(file.size / 1024)} KB</td>
+                                                    <td>{file.isRecording ? 'Video' : `${Math.round(file.size / 1024)} KB`}</td>
                                                     <td>
                                                         <div className="btn-group">
                                                             <button 
                                                                 className="btn btn-sm btn-primary me-2"
-                                                                onClick={() => downloadLogFile(file.path)}
+                                                                onClick={() => downloadLogFile(file.path, file.isRecording)}
                                                             >
                                                                 Download
                                                             </button>
-                                                            <button 
-                                                                className="btn btn-sm btn-info"
-                                                                onClick={() => viewLogFile(file.path, formatLogFileDisplay(file))}
-                                                            >
-                                                                View
-                                                            </button>
+                                                            {!file.isRecording && (
+                                                                <button 
+                                                                    className="btn btn-sm btn-info"
+                                                                    onClick={() => viewLogFile(file.path, formatLogFileDisplay(file))}
+                                                                >
+                                                                    View
+                                                                </button>
+                                                            )}
                                                         </div>
                                                     </td>
                                                 </tr>
