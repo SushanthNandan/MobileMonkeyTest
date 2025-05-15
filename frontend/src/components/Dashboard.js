@@ -444,16 +444,15 @@ function Dashboard() {
         responsive: true,
         plugins: {
             tooltip: {
+                mode: 'index',
+                intersect: false,
                 callbacks: {
                     label: (tooltipItem) => {
                         const index = tooltipItem.dataIndex;
                         let screenshotPath = data[index]?.screenshotPath;
-
-                        // Replace 'dynamic_path' with the selected directory
                         if (screenshotPath) {
                             screenshotPath = screenshotPath.replace('dynamic_path', selectedDirectory);
                         }
-
                         setHoveredScreenshot(screenshotPath);
                         return `${tooltipItem.dataset.label}: ${tooltipItem.raw}`;
                     },
@@ -474,8 +473,22 @@ function Dashboard() {
                 },
             },
         },
-        onHover: (event, chartElement) => {
-            if (!chartElement.length) {
+        interaction: {
+            mode: 'index',
+            intersect: false,
+        },
+        onHover: (event, chartElements, chart) => {
+            // If hovering over the chart area
+            if (chart && chart.tooltip && chart.tooltip.dataPoints && chart.tooltip.dataPoints.length > 0) {
+                const index = chart.tooltip.dataPoints[0].dataIndex;
+                let screenshotPath = data[index]?.screenshotPath;
+                if (screenshotPath) {
+                    screenshotPath = screenshotPath.replace('dynamic_path', selectedDirectory);
+                    setHoveredScreenshot(screenshotPath);
+                } else {
+                    setHoveredScreenshot(null);
+                }
+            } else {
                 setHoveredScreenshot(null);
             }
         },
