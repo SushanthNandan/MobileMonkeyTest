@@ -6,7 +6,7 @@ function loadAppConfig() {
 
     // Get the app flag from the terminal (e.g., `node monkey_runner.js --app=my11circle`)
     const args = process.argv.slice(2);
-    const appFlag = args.find(arg => arg.startsWith('--app=')) || '--app=my11circle';
+    const appFlag = args.find(arg => arg.startsWith('--app=')) || '--app=my11circle-prod';
     const selectedApp = appFlag.split('=')[1];
 
     // Validate the selected app
