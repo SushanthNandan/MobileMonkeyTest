@@ -11,7 +11,7 @@ function App() {
                     alt="Company Logo" 
                     className="app-logo" 
                 />
-                <h2 className="app-title">🐵 TurboMonkey Dashboard  🐵</h2>
+                <h2 className="app-title">🐵 Dashboard</h2>
             </div>
             <Dashboard />
         </div>
