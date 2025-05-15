@@ -1,7 +1,7 @@
 {
     "seed": "1",
-    "throttle": "1000",
-    "event-count": "5000000",
+    "throttle": "250",
+    "event-count": "10000",
     "pct-syskeys": "2",
     "pct-touch": "25",
     "pct-majornav": "2",

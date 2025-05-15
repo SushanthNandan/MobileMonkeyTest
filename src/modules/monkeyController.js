@@ -15,6 +15,10 @@ function buildMonkeyCommand(configFile, packageName) {
 
     const args = ['-s', deviceId, 'shell', 'monkey'];
 
+    if (config.throttle) {
+        args.push('--throttle', config.throttle);
+    }
+
     if (packageName) {
         args.push('-p', packageName);
     }
@@ -27,10 +31,7 @@ function buildMonkeyCommand(configFile, packageName) {
         args.push('-s', config.seed);
     }
 
-    if (config.throttle) {
-        args.push('--throttle', config.throttle);
-    }
-
+    
     for (const [key, value] of Object.entries(config)) {
         if (key.startsWith('pct-')) {
             args.push(`--${key}`, value);
@@ -50,37 +51,6 @@ async function startMonkey(packageName) {
     monkeyLogs(`Running command: adb ${monkeyArgs.join(' ')}`);
     monkeyProcess = spawnCmd('adb', monkeyArgs);
     monkeyProcess.stdout.on('data', data => monkeyLogs(`[Monkey] ${data}`));
-    
-    // When the monkey process exits, also exit the Node.js process
-    // This ensures the whole application stops when monkey terminates
-    monkeyProcess.on('close', async code => {
-        log(`🐒 Monkey exited with code ${code}`);
-        monkeyLogs(`🐒 Monkey exited with code ${code}`);
-        
-        // Allow time for cleanup if we're already in cleanup
-        try {
-            // Import required modules without creating circular dependencies
-            const { updateTestStatus } = require('./screenManager');
-            
-            // If code is 0, it exited normally, otherwise it's an error
-            if (code === 0) {
-                await updateTestStatus('PASSED');
-            } else {
-                await updateTestStatus('FAILED');
-            }
-            
-            log(`Monkey process has terminated. Exiting application.`);
-            
-            // Give some time for the status update to complete before exiting
-            setTimeout(() => {
-                process.exit(code);
-            }, 1000);
-        } catch (error) {
-            log(`Error during exit: ${error.message}`);
-            process.exit(1);
-        }
-    });
-    
     await delay(10000);
     return true;
 }

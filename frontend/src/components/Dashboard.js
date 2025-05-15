@@ -16,6 +16,7 @@ import { Line } from 'react-chartjs-2';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './Dashboard.css';
 import Navbar from './Navbar';
+import ConfigPanel from './ConfigPanel';
 
 ChartJS.register(
     CategoryScale,
@@ -36,6 +37,8 @@ function Dashboard() {
     const [aiSummary, setAISummary] = useState(''); // AI summary text
     const [showOverlay, setShowOverlay] = useState(false); // Overlay visibility
     const [monkeyStatus, setMonkeyStatus] = useState({ isRunning: false, pid: null });
+    const [testStatus, setTestStatus] = useState({ isRunning: false, type: null, status: null });
+
     const [devices, setDevices] = useState([]);
     const [selectedDevice, setSelectedDevice] = useState('');
     const [appConfigs, setAppConfigs] = useState({});
@@ -49,6 +52,24 @@ function Dashboard() {
     const [showCrashInfo, setShowCrashInfo] = useState(false);
     const [liveUpdating, setLiveUpdating] = useState(false); // Track if live updates are happening
     const [testDuration, setTestDuration] = useState(2); // Default test duration in minutes
+    const [showConfigPanel, setShowConfigPanel] = useState(false); // Add this line for ConfigPanel visibility
+    const [apkFiles, setApkFiles] = useState([]);
+    const [selectedApk, setSelectedApk] = useState('');
+    const [showApkModal, setShowApkModal] = useState(false);
+    const [uploadProgress, setUploadProgress] = useState(0);
+    const [isUploading, setIsUploading] = useState(false);
+    const [uploadError, setUploadError] = useState('');
+    const [uploadSuccess, setUploadSuccess] = useState('');
+    const [deletingApkId, setDeletingApkId] = useState(null);
+    const [showTestModal, setShowTestModal] = useState(false);
+    const [selectedTest, setSelectedTest] = useState('');
+    const [availableTests, setAvailableTests] = useState([]);
+    const [isLoadingTests, setIsLoadingTests] = useState(false);
+    const [showLogContent, setShowLogContent] = useState(false);
+    const [selectedLogContent, setSelectedLogContent] = useState('');
+    const [selectedLogName, setSelectedLogName] = useState('');
+    const [loadingLogContent, setLoadingLogContent] = useState(false);
+    const [activeTab, setActiveTab] = useState('test'); // Add this to track active tab
 
     // Function to fetch directories and sort by newest first
     const fetchDirectories = async () => {
@@ -81,14 +102,58 @@ function Dashboard() {
         }
     };
 
+    const fetchTestStatuses = async () => {
+        try {
+            const response = await axios.get(`${config.apiUrl}/api/test-statuses`);
+            if (response.data.success) {
+                // Convert array to object with runId as key for easy access
+                const statusMap = {};
+                response.data.testStatuses.forEach(status => {
+                    statusMap[status.runId] = status;
+                });
+                setTestStatuses(statusMap);
+                
+                // Update selected run status if we have a selected directory
+                if (selectedDirectory !== 'dynamic_path' && statusMap[selectedDirectory]) {
+                    setSelectedRunStatus(statusMap[selectedDirectory]);
+                }
+            } else {
+                console.error('Failed to fetch test statuses');
+            }
+        } catch (error) {
+            console.error('Error fetching test statuses:', error);
+        }
+    };
+    
+    // Add a useEffect to fetch test statuses when the component mounts
+    useEffect(() => {
+        fetchTestStatuses();
+        
+        // Poll for test statuses every 5 seconds
+        const intervalId = setInterval(fetchTestStatuses, 1000);
+        return () => clearInterval(intervalId);
+    }, []);
+
     // Function to check monkey status
     const checkMonkeyStatus = async () => {
         try {
             const response = await axios.get(`${config.apiUrl}/api/monkey/status`);
-            setMonkeyStatus(response.data);
+            console.log('Monkey status:', response.data);
             
+            // Set both statuses from the response
+            setMonkeyStatus({
+                isRunning: response.data.monkeyStatus?.isRunning || false,
+                pid: response.data.pid,
+                timeout: response.data.timeout,
+                runId: response.data.runId,
+                ...response.data.monkeyStatus
+            });
+            
+            setTestStatus(response.data.testStatus || { isRunning: false, type: null, status: null });
+            
+            console.log('Test status:', testStatus);
             // If monkey is running, always select the most recent directory
-            if (response.data.isRunning) {
+            if (response.data.monkeyStatus?.isRunning) {
                 // Make sure we have directories
                 if (directories.length > 0) {
                     // The first directory is the most recent since we're sorting by newest first
@@ -286,6 +351,34 @@ function Dashboard() {
         window.open(`${config.apiUrl}/api/logs/download/${logPath}`, '_blank');
     };
 
+    // Function to view log file content
+    const viewLogFile = async (logPath, logName) => {
+        setLoadingLogContent(true);
+        setSelectedLogName(logName);
+        try {
+            // Parse the path to extract runId and filename - logPath is in format "runId/filename.txt"
+            const response = await axios.get(`${config.apiUrl}/api/logs/view/${logPath}`);
+            if (response.data.success) {
+                setSelectedLogContent(response.data.content);
+                setShowLogContent(true);
+            } else {
+                alert('Failed to load log content: ' + (response.data.error || 'Unknown error'));
+                setSelectedLogContent('Error loading log content');
+            }
+        } catch (error) {
+            console.error('Error viewing log file:', error);
+            setSelectedLogContent(`Error loading log: ${error.message}`);
+        } finally {
+            setLoadingLogContent(false);
+        }
+    };
+
+    // Function to close log content overlay
+    const handleCloseLogContent = () => {
+        setShowLogContent(false);
+        setSelectedLogContent('');
+    };
+
     // Function to format dates in IST 
     const formatDateToIST = (date) => {
         if (!date) return '';
@@ -388,20 +481,90 @@ function Dashboard() {
         },
     };
 
-    // Function to start the monkey
-    const startMonkey = async () => {
+    // Function to fetch available test methods
+    const fetchTestMethods = async () => {
+        setIsLoadingTests(true);
         try {
+            const response = await axios.get(`${config.apiUrl}/api/tests/list`);
+            if (response.data.success) {
+                setAvailableTests(response.data.tests);
+                if (response.data.tests.length > 0) {
+                    setSelectedTest(response.data.tests[0].id);
+                }
+            } else {
+                console.error('Failed to fetch test methods:', response.data.error);
+            }
+        } catch (error) {
+            console.error('Error fetching test methods:', error);
+        } finally {
+            setIsLoadingTests(false);
+        }
+    };
+
+    // Function to open test selection modal
+    const openTestModal = () => {
+        setShowTestModal(true);
+        fetchTestMethods();
+        fetchApkFiles(); // Also fetch APK files when opening the modal
+    };
+
+    // Function to close test selection modal
+    const closeTestModal = () => {
+        setShowTestModal(false);
+    };
+
+    // Modified version of startMonkey to show test method selection first
+    const handleStartButtonClick = () => {
+        if (!selectedDevice) {
+            alert('Please select a device first');
+            return;
+        }
+        
+        // Check if we have a selected APK
+        if (!selectedApk) {
+            // Ask if they want to continue without an APK
+            if (!window.confirm('No APK selected. Continue with Monkey test only?')) {
+                return;
+            }
+        }
+        
+        // Open test method selection modal
+        openTestModal();
+    };
+
+    // Function to start monkey with or without test
+    const startMonkeyWithTest = async (skipTest = false) => {
+        // Close the test modal
+        closeTestModal();
+        
+        // Reset the selected run status when starting a new test
+        setSelectedRunStatus(null);
+        
+        // Reset monkey and test status states
+        setMonkeyStatus({ isRunning: false, pid: null });
+        setTestStatus({ isRunning: false, type: null, status: null });
+        
+        // Clear test statuses to prevent old status from showing
+        setTestStatuses({});
+        
+        try {
+            let testData = {};
+            testData = {
+                testId: selectedTest,
+                apkId: selectedApk, // Pass the selected APK ID
+                apkPath:  apkFiles.find(apk => apk.id === selectedApk).name
+            };
+            
             const response = await axios.post(`${config.apiUrl}/api/monkey/start`, {
                 app: selectedApp,
                 timeout: testDuration,
-                deviceId: selectedDevice
+                deviceId: selectedDevice,
+                runTest: !skipTest && selectedTest ? true : false,
+                testData
             });
+            
             if (response.data.success) {
-                // After successfully starting, immediately check status 
-                // to get the new runId and update selected directory
                 await checkMonkeyStatus();
-                
-                // If the directory list doesn't contain the runId yet, refresh directories after a delay
                 if (monkeyStatus.runId && !directories.includes(monkeyStatus.runId)) {
                     setTimeout(fetchDirectories, 3000);
                 }
@@ -416,7 +579,7 @@ function Dashboard() {
         try {
             const response = await axios.post(`${config.apiUrl}/api/monkey/stop`);
             if (response.data.success) {
-                checkMonkeyStatus(); // Update status after stopping
+                await checkMonkeyStatus(); // Update status after stopping
             }
         } catch (error) {
             console.error('Failed to stop monkey:', error);
@@ -434,37 +597,7 @@ function Dashboard() {
         dir.toLowerCase().includes(directorySearchTerm.toLowerCase())
     );
 
-    const fetchTestStatuses = async () => {
-        try {
-            const response = await axios.get(`${config.apiUrl}/api/test-statuses`);
-            if (response.data.success) {
-                // Convert array to object with runId as key for easy access
-                const statusMap = {};
-                response.data.testStatuses.forEach(status => {
-                    statusMap[status.runId] = status;
-                });
-                setTestStatuses(statusMap);
-                
-                // Update selected run status if we have a selected directory
-                if (selectedDirectory !== 'dynamic_path' && statusMap[selectedDirectory]) {
-                    setSelectedRunStatus(statusMap[selectedDirectory]);
-                }
-            } else {
-                console.error('Failed to fetch test statuses');
-            }
-        } catch (error) {
-            console.error('Error fetching test statuses:', error);
-        }
-    };
-    
-    // Add a useEffect to fetch test statuses when the component mounts
-    useEffect(() => {
-        fetchTestStatuses();
-        
-        // Poll for test statuses every 5 seconds
-        const intervalId = setInterval(fetchTestStatuses, 5000);
-        return () => clearInterval(intervalId);
-    }, []);
+   
     
     // Update selected run status when directory changes
     useEffect(() => {
@@ -475,6 +608,22 @@ function Dashboard() {
         }
     }, [selectedDirectory, testStatuses]);
 
+    // Helper function to get a status icon
+    const getStatusIcon = (status) => {
+        switch (status) {
+            case 'RUNNING':
+                return '⏳';
+            case 'PASSED':
+                return '✅';
+            case 'FAILED':
+                return '❌';
+            case 'ABORTED':
+                return '⚠️';
+            default:
+                return '🫤';
+        }
+    };
+
     // Helper function to get a status badge
     const getStatusBadge = (status) => {
         if (!status) return null;
@@ -484,24 +633,31 @@ function Dashboard() {
         
         switch (status) {
             case 'RUNNING':
-                badgeClass = 'bg-info';
+            case 'MONKEY_RUNNING':
+            case 'MONKEY_STARTING':
+                badgeClass = 'bg-info text-white';
                 icon = '⏳';
                 break;
             case 'PASSED':
-                badgeClass = 'bg-success';
+            case 'MONKEY_COMPLETED':
+                badgeClass = 'bg-success text-white';
                 icon = '✅';
                 break;
             case 'FAILED':
-                badgeClass = 'bg-danger';
+            case 'MONKEY_FAILED':
+            case 'MONKEY_CRASHED':
+                badgeClass = 'bg-danger text-white';
                 icon = '❌';
                 break;
             case 'ABORTED':
-                badgeClass = 'bg-warning';
+            case 'MONKEY_STOPPED':
+            case 'MONKEY_STOPPING':
+                badgeClass = 'bg-warning text-dark';
                 icon = '⚠️';
                 break;
             default:
-                badgeClass = 'bg-secondary';
-                icon = '❓';
+                badgeClass = 'bg-secondary text-white';
+                icon = '🫤';
         }
         
         return <span className={`badge ${badgeClass}`}>{icon} {status}</span>;
@@ -624,90 +780,729 @@ function Dashboard() {
         }
     };
 
+    // Add this function to toggle the config panel visibility
+    const toggleConfigPanel = () => {
+        setShowConfigPanel(!showConfigPanel);
+    };
+
+    // Function to fetch available APK files
+    const fetchApkFiles = async () => {
+        try {
+            const response = await axios.get(`${config.apiUrl}/api/apk/list`);
+            if (response.data.success) {
+                setApkFiles(response.data.apkFiles);
+                // Select the first APK if none is selected
+                if (response.data.apkFiles.length > 0 && !selectedApk) {
+                    setSelectedApk(response.data.apkFiles[0].id);
+                }
+            } else {
+                console.error('Failed to fetch APK files:', response.data.error);
+            }
+        } catch (error) {
+            console.error('Error fetching APK files:', error);
+        }
+    };
+
+    // Function to handle APK file upload
+    const handleApkUpload = async (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        // Validate file type
+        if (!file.name.endsWith('.apk')) {
+            setUploadError('Only APK files are allowed');
+            setUploadSuccess('');
+            return;
+        }
+
+        setIsUploading(true);
+        setUploadError('');
+        setUploadSuccess('');
+        setUploadProgress(0);
+
+        const formData = new FormData();
+        formData.append('apk', file);
+
+        try {
+            const response = await axios.post(
+                `${config.apiUrl}/api/apk/upload`,
+                formData,
+                {
+                    headers: {
+                        'Content-Type': 'multipart/form-data'
+                    },
+                    onUploadProgress: (progressEvent) => {
+                        const percentCompleted = Math.round(
+                            (progressEvent.loaded * 100) / progressEvent.total
+                        );
+                        setUploadProgress(percentCompleted);
+                    }
+                }
+            );
+
+            if (response.data.success) {
+                // Refresh APK list after successful upload
+                fetchApkFiles();
+                setSelectedApk(response.data.apkId);
+                setUploadError('');
+                setUploadSuccess('APK uploaded successfully!');
+            } else {
+                setUploadError(response.data.error || 'Upload failed');
+                setUploadSuccess('');
+            }
+        } catch (error) {
+            console.error('Error uploading APK:', error);
+            setUploadError('Failed to upload APK. Please try again.');
+            setUploadSuccess('');
+        } finally {
+            setIsUploading(false);
+        }
+    };
+
+    // Function to toggle APK modal
+    const toggleApkModal = () => {
+        setShowApkModal(!showApkModal);
+        if (!showApkModal) {
+            fetchApkFiles(); // Fetch APK files when opening the modal
+        }
+    };
+
+    // Add APK files fetch when component mounts
+    useEffect(() => {
+        fetchApkFiles();
+    }, []);
+
+    // Function to handle APK deletion with confirmation
+    const handleDeleteApk = async (apkId, apkName, e) => {
+        // Stop event propagation to prevent selecting the APK when clicking delete
+        e.stopPropagation();
+        
+        // Show confirmation dialog
+        if (!window.confirm(`Are you sure you want to delete "${apkName}"?`)) {
+            return; // User cancelled the deletion
+        }
+        
+        // Set the deleting state to show loading indicator
+        setDeletingApkId(apkId);
+        
+        try {
+            const response = await axios.delete(`${config.apiUrl}/api/apk/${apkId}`);
+            
+            if (response.data.success) {
+                // Remove the deleted APK from the list
+                setApkFiles(prevApkFiles => prevApkFiles.filter(apk => apk.id !== apkId));
+                
+                // If the deleted APK was selected, clear the selection
+                if (selectedApk === apkId) {
+                    setSelectedApk('');
+                }
+                
+                // Show success message
+                setUploadError('');
+                setUploadSuccess(`"${apkName}" was deleted successfully`);
+            } else {
+                setUploadError(response.data.error || 'Failed to delete APK');
+                setUploadSuccess('');
+            }
+        } catch (error) {
+            console.error('Error deleting APK:', error);
+            setUploadError('Failed to delete APK. Please try again.');
+            setUploadSuccess('');
+        } finally {
+            // Clear the deleting state
+            setDeletingApkId(null);
+        }
+    };
+
+    // Add this function to the Dashboard component
+    const deleteRun = async (runId) => {
+        // Show confirmation dialog
+        if (!window.confirm(`Are you sure you want to delete all data for run "${runId}"? This action cannot be undone.`)) {
+            return; // User cancelled
+        }
+        
+        try {
+            setIsLoading(true);
+            const response = await axios.delete(`${config.apiUrl}/api/run/${runId}`);
+            if (response.data.success) {
+                // Show success message
+                alert(`Run ${runId} deleted successfully`);
+                
+                // Refresh directories
+                await fetchDirectories();
+                
+                // If the deleted directory was selected, select another one
+                if (selectedDirectory === runId) {
+                    setSelectedDirectory(directories.length > 1 ? directories[0] : 'dynamic_path');
+                    setData([]);
+                }
+                
+                // Refresh test statuses
+                await fetchTestStatuses();
+            } else {
+                alert(`Failed to delete run: ${response.data.error}`);
+            }
+        } catch (error) {
+            console.error('Error deleting run:', error);
+            alert(`Error deleting run: ${error.message}`);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    // Add function to delete all runs
+    const deleteAllRuns = async () => {
+        // Show confirmation dialog with strong warning
+        if (!window.confirm('⚠️ WARNING: This will delete ALL test runs, screenshots, and logs. This action CANNOT be undone. Are you absolutely sure?')) {
+            return; // User cancelled
+        }
+        
+        // Second confirmation for safety
+        if (!window.confirm('Please confirm once more that you want to delete ALL data from ALL test runs.')) {
+            return; // User cancelled the second confirmation
+        }
+        
+        try {
+            setIsLoading(true);
+            const response = await axios.delete(`${config.apiUrl}/api/runs/all`);
+            if (response.data.success) {
+                // Show success message with details
+                alert(`All runs deleted successfully!\n\nDeleted: ${response.data.deletedData.runs} runs, ${response.data.deletedData.screenshots} screenshots`);
+                
+                // Reset state
+                setDirectories([]);
+                setSelectedDirectory('dynamic_path');
+                setData([]);
+                
+                // Refresh directories and test statuses
+                await fetchDirectories();
+                await fetchTestStatuses();
+            } else {
+                alert(`Failed to delete all runs: ${response.data.error}`);
+            }
+        } catch (error) {
+            console.error('Error deleting all runs:', error);
+            alert(`Error deleting all runs: ${error.message}`);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
     return (
         <>
             <Navbar />
-            <div className="text-center mt-4">
-                <div className="mb-3">
-                    <label htmlFor="deviceSelect" className="form-label"><strong>Select Device:</strong></label>
-                    <select
-                        id="deviceSelect"
-                        className="form-select w-auto d-inline-block ms-2"
-                        value={selectedDevice}
-                        onChange={e => setSelectedDevice(e.target.value)}
-                    >
-                        {devices.map(device => (
-                            <option key={device} value={device}>{device}</option>
-                        ))}
-                    </select>
+          
+            <div className="container mt-4">
+                {/* Control Panel */}
+                <div className="row mb-4">
+                    <div className="col-md-12">
+                        <div className="card">
+                            <div className="card-header d-flex justify-content-between align-items-center">
+                                <h5 className="mb-0">Control Panel</h5>
+                                <img 
+                                    src="logo.svg" 
+                                    alt="Company Logo" 
+                                    className="company-logo" 
+                                />
+                            </div>
+                            <div className="card-body">
+                                <div className="row">
+                                    <div className="col-md-4 mb-3">
+                                        <label htmlFor="deviceSelect" className="form-label">Select Device</label>
+                                        <select 
+                                            id="deviceSelect" 
+                                            className="form-select"
+                                            value={selectedDevice}
+                                            onChange={(e) => setSelectedDevice(e.target.value)}
+                                            disabled={monkeyStatus.isRunning}
+                                        >
+                                            {devices.map((device, index) => (
+                                                <option key={index} value={device}>{device}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="col-md-4 mb-3">
+                                        <label htmlFor="appSelect" className="form-label">Select App</label>
+                                        <select
+                                            id="appSelect"
+                                            className="form-select"
+                                            value={selectedApp}
+                                            onChange={e => setSelectedApp(e.target.value)}
+                                        >
+                                            {Object.keys(appConfigs).map(appKey => (
+                                                <option key={appKey} value={appKey}>
+                                                    {appKey}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="col-md-4 mb-3">
+                                        <label htmlFor="durationSelect" className="form-label">Test Duration</label>
+                                        <select 
+                                            id="durationSelect" 
+                                            className="form-select"
+                                            value={testDuration}
+                                            onChange={(e) => setTestDuration(parseInt(e.target.value))}
+                                            disabled={monkeyStatus.isRunning}
+                                        >
+                                            {[1, 2, 5, 10, 15, 20, 30, 45, 60].map(duration => (
+                                                <option key={duration} value={duration}>{duration} {duration === 1 ? 'minute' : 'minutes'}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                </div>
+                                
+                                {/* Moved action buttons below dropdowns */}
+                                <div className="row mt-3">
+                                    <div className="col-12 d-flex justify-content-center">
+                                        <div className="d-flex gap-2">
+                                            <button 
+                                                className={`btn ${monkeyStatus.isRunning ? 'btn-danger' : 'btn-primary'}`}
+                                                onClick={monkeyStatus.isRunning ? stopMonkey : handleStartButtonClick}
+                                                disabled={!selectedDevice}
+                                            >
+                                                {monkeyStatus.isRunning ? 'Stop Monkey' : 'Start Monkey'}
+                                            </button>
+                                            <button 
+                                                className="btn btn-secondary"
+                                                onClick={toggleConfigPanel}
+                                            >
+                                                Configurations
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div className="mt-3">
+                                    {/* Monkey Status */}
+                                    <div>
+                                        <strong>Current Monkey Status:</strong>{" "}
+                                        {monkeyStatus.isRunning || (monkeyStatus.monkeyStatus && monkeyStatus.monkeyStatus.isRunning)
+                                            ? <span className="text-success">
+                                                {monkeyStatus.monkeyStatus && monkeyStatus.monkeyStatus.status 
+                                                    ? monkeyStatus.monkeyStatus.status.replace('MONKEY_', '') 
+                                                    : 'Running'}
+                                              </span>
+                                            : <span className="text-muted">Not running</span>
+                                        }
+                                        {typeof monkeyStatus.pid === "number" && (
+                                            <span className="ms-3">
+                                                <strong>PID:</strong> {monkeyStatus.pid}
+                                            </span>
+                                        )}
+                                        {monkeyStatus.isRunning && (
+                                            <span className="ms-3">
+                                                <strong>Duration:</strong> {monkeyStatus.timeout || testDuration} minutes
+                                            </span>
+                                        )}
+                                    </div>
+                                    
+                                    {/* WebdriverIO Test Status */}
+                                    <div className="mt-1">
+                                        <strong>Mobile Test Status:</strong>{" "}
+                                        {(testStatus.isRunning || monkeyStatus.isRunning) && testStatus.type === 'wdio'
+                                            ? <span>
+                                                <span className="text-info">
+                                                    <b>{testStatus.testName}</b>
+                                                </span>
+                                                {testStatus.status && (
+                                                    <span className="ms-2">- Status: <span className={
+                                                        testStatus.status === 'PASSED' || 
+                                                        testStatus.status === 'MONKEY_COMPLETED' 
+                                                            ? 'text-success' 
+                                                            : 'text-danger'
+                                                    }>
+                                                        {testStatus.status}
+                                                    </span></span>
+                                                )}
+                                                {testStatus.error && (
+                                                    <div className="mt-1 text-danger">
+                                                        <small>Error: {testStatus.error}</small>
+                                                    </div>
+                                                )}
+                                            </span>
+                                            : <span className="text-muted">No test running</span>
+                                        }
+                                    </div>
+                                    
+                                    {/* Monkey Status Errors */}
+                                    {monkeyStatus.monkeyStatus && monkeyStatus.monkeyStatus.error && (
+                                        <div className="mt-1">
+                                            <span className="text-danger">
+                                                <small>Monkey Error: {monkeyStatus.monkeyStatus.error}</small>
+                                            </span>
+                                        </div>
+                                    )}
+                                </div>
+                                
+                                {/* Display selected APK if any */}
+                                {selectedApk && (
+                                    <div className="mt-2">
+                                        <span className="badge bg-success me-2">APK Selected</span>
+                                        <span>{apkFiles.find(apk => apk.id === selectedApk)?.name || 'Unknown APK'}</span>
+                                    </div>
+                                )}
+                                
+                                {/* Display test status if available */}
+                                {selectedRunStatus && 
+                 // Only show when BOTH are running OR BOTH are not running
+                 ((monkeyStatus.isRunning && selectedRunStatus.status === 'RUNNING') || 
+                  (!monkeyStatus.isRunning && selectedRunStatus.status !== 'RUNNING')) &&(
+                                    <div className="mt-3">
+                                        <div className="d-flex align-items-center">
+                                            <span className="me-2">Monkey Test Status:</span>
+                                            <span className="me-2">
+                                                {selectedRunStatus.status} {getStatusIcon(selectedRunStatus.status)}
+                                            </span>
+                                            
+                                            {/* Show "View Details" button for failed tests */}
+                                            {selectedRunStatus.status === 'FAILED' && selectedRunStatus.crashInfo && (
+                                                <button 
+                                                    className="btn btn-sm btn-outline-danger ms-3"
+                                                    onClick={viewCrashDetails}
+                                                    disabled={!selectedRunStatus.crashInfo}
+                                                >
+                                                    View Crash Details
+                                                </button>
+                                            )}
+                                        </div>
+                                        
+                                        {/* Show test timestamp */}
+                                        <div className="text-muted small mt-1">
+                                            Updated: {formatDateToIST(selectedRunStatus.timestamp)}
+                                        </div>
+                                    </div>
+                                )}
+                                
+                                {/* Live updating indicator */}
+                                {liveUpdating && (
+                                    <div className="mt-2 d-flex align-items-center text-info">
+                                        <div className="spinner-grow spinner-grow-sm me-2" role="status">
+                                            <span className="visually-hidden">Updating...</span>
+                                        </div>
+                                        <span>Live updating...</span>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
                 </div>
+
+                {/* APK Upload/Select Modal */}
+                {showApkModal && (
+                    <div className="modal-overlay">
+                        <div className="modal-content">
+                            <div className="modal-header">
+                                <h4>Upload or Select APK</h4>
+                                <button className="close-button" onClick={toggleApkModal}>×</button>
+                            </div>
+                            <div className="modal-body">
+                                {/* APK Upload Section */}
+                                <div className="mb-4">
+                                    <h5>Upload New APK</h5>
+                                    <div className="mb-3">
+                                        <input 
+                                            type="file" 
+                                            className="form-control" 
+                                            accept=".apk"
+                                            onChange={handleApkUpload}
+                                            disabled={isUploading}
+                                        />
+                                    </div>
+                                    
+                                    {isUploading && (
+                                        <div className="progress mb-3">
+                                            <div 
+                                                className="progress-bar" 
+                                                role="progressbar" 
+                                                style={{ width: `${uploadProgress}%` }}
+                                                aria-valuenow={uploadProgress} 
+                                                aria-valuemin="0" 
+                                                aria-valuemax="100"
+                                            >
+                                                {uploadProgress}%
+                                            </div>
+                                        </div>
+                                    )}
+                                    
+                                    {uploadError && (
+                                        <div className="alert alert-danger">{uploadError}</div>
+                                    )}
+                                    
+                                    {uploadSuccess && (
+                                        <div className="alert alert-success">{uploadSuccess}</div>
+                                    )}
+                                </div>
+                                
+                                {/* APK Selection Section */}
+                                <div>
+                                    <h5>Select Existing APK</h5>
+                                    {apkFiles.length === 0 ? (
+                                        <p>No APK files available. Upload one above.</p>
+                                    ) : (
+                                        <div className="list-group">
+                                            {apkFiles.map(apk => (
+                                                <div
+                                                    key={apk.id}
+                                                    className={`list-group-item list-group-item-action ${selectedApk === apk.id ? 'active' : ''}`}
+                                                    onClick={() => setSelectedApk(apk.id)}
+                                                >
+                                                    <div className="d-flex justify-content-between align-items-center">
+                                                        <div>
+                                                            <strong>{apk.name}</strong>
+                                                            <div className="small text-muted">
+                                                                Size: {(apk.size / (1024 * 1024)).toFixed(2)} MB
+                                                            </div>
+                                                        </div>
+                                                        <div className="d-flex align-items-center">
+                                                            <div className="text-muted me-3">
+                                                                {new Date(apk.uploadDate).toLocaleString()}
+                                                            </div>
+                                                            <button 
+                                                                className={`btn btn-sm ${selectedApk === apk.id ? 'btn-danger' : 'btn-outline-danger'}`}
+                                                                onClick={(e) => handleDeleteApk(apk.id, apk.name, e)}
+                                                                title="Delete APK"
+                                                                disabled={deletingApkId === apk.id}
+                                                            >
+                                                                {deletingApkId === apk.id ? (
+                                                                    <>
+                                                                        <span className="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                                                        Deleting...
+                                                                    </>
+                                                                ) : (
+                                                                    <>
+                                                                        <i className="bi bi-trash"></i> Delete
+                                                                    </>
+                                                                )}
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                            <div className="modal-footer">
+                                <button 
+                                    className="btn btn-secondary" 
+                                    onClick={toggleApkModal}
+                                >
+                                    Cancel
+                                </button>
+                                <button 
+                                    className="btn btn-primary" 
+                                    onClick={toggleApkModal}
+                                    disabled={!selectedApk}
+                                >
+                                    Confirm Selection
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Configuration Panel Overlay */}
+                <ConfigPanel 
+                    isOpen={showConfigPanel} 
+                    onClose={toggleConfigPanel} 
+                    selectedApp={selectedApp}
+                />
                 
-                <div className="mb-3">
-                    <label htmlFor="appSelect" className="form-label"><strong>Select App:</strong></label>
-                    <select
-                        id="appSelect"
-                        className="form-select w-auto d-inline-block ms-2"
-                        value={selectedApp}
-                        onChange={e => setSelectedApp(e.target.value)}
-                    >
-                        {Object.keys(appConfigs).map(appKey => (
-                            <option key={appKey} value={appKey}>
-                                {appConfigs[appKey].appName} ({appKey})
-                            </option>
-                        ))}
-                    </select>
-                </div>
-                
-                <div className="mb-3">
-                    <label htmlFor="durationSelect" className="form-label"><strong>Test Duration:</strong></label>
-                    <select
-                        id="durationSelect"
-                        className="form-select w-auto d-inline-block ms-2"
-                        value={testDuration}
-                        onChange={e => setTestDuration(parseInt(e.target.value, 10))}
-                    >
-                        {[1, 2, 3, 4, 5, 10, 15, 20, 30, 45, 60].map(minutes => (
-                            <option key={minutes} value={minutes}>
-                                {minutes} {minutes === 1 ? 'minute' : 'minutes'}
-                            </option>
-                        ))}
-                    </select>
-                </div>
-                
-                <button
-                    className="btn btn-success me-2"
-                    onClick={startMonkey}
-                    disabled={monkeyStatus.isRunning}
-                >
-                    Start Monkey
-                </button>
-                <button
-                    className="btn btn-danger"
-                    onClick={stopMonkey}
-                    disabled={!monkeyStatus.isRunning}
-                >
-                    Stop Monkey
-                </button>
-                <div className="mt-2">
-                    <span>
-                        Status:{" "}
-                        {monkeyStatus.isRunning
-                            ? <span className="text-success">Running</span>
-                            : <span className="text-muted">Not running</span>
-                        }
-                    </span>
-                    {typeof monkeyStatus.pid === "number" && (
-                        <span className="ms-3">
-                            <strong>PID:</strong> {monkeyStatus.pid}
-                        </span>
-                    )}
-                    {monkeyStatus.isRunning && (
-                        <span className="ms-3">
-                            <strong>Duration:</strong> {monkeyStatus.timeout || testDuration} minutes
-                        </span>
-                    )}
-                </div>
+                {/* Test Method Selection Modal */}
+                {showTestModal && (
+                    <div className="modal-overlay">
+                        <div className="modal-content" style={{ maxWidth: '700px' }}>
+                            <div className="modal-header">
+                                <h4>Test Setup</h4>
+                                <button className="close-button" onClick={closeTestModal}>×</button>
+                            </div>
+                            <div className="modal-body">
+                                <ul className="nav nav-tabs mb-3" id="testSetupTabs" role="tablist">
+                                    <li className="nav-item" role="presentation">
+                                        <button 
+                                            className={`nav-link ${activeTab === 'test' ? 'active' : ''}`}
+                                            id="test-tab" 
+                                            type="button" 
+                                            onClick={() => setActiveTab('test')}
+                                        >
+                                            Select Test Method
+                                        </button>
+                                    </li>
+                                    <li className="nav-item" role="presentation">
+                                        <button 
+                                            className={`nav-link ${activeTab === 'apk' ? 'active' : ''}`}
+                                            id="apk-tab" 
+                                            type="button" 
+                                            onClick={() => setActiveTab('apk')}
+                                        >
+                                            Upload/Select APK
+                                        </button>
+                                    </li>
+                                </ul>
+                                <div className="tab-content" id="testSetupTabsContent">
+                                    <div className={`tab-pane fade ${activeTab === 'test' ? 'show active' : ''}`} id="test-tab-pane" role="tabpanel" aria-labelledby="test-tab" tabIndex="0">
+                                        {isLoadingTests ? (
+                                            <div className="text-center py-3">
+                                                <div className="spinner-border" role="status">
+                                                    <span className="visually-hidden">Loading...</span>
+                                                </div>
+                                                <p className="mt-2">Loading available tests...</p>
+                                            </div>
+                                        ) : (
+                                            <>
+                                                {availableTests.length === 0 ? (
+                                                    <div className="alert alert-info">
+                                                        No test methods available. You can proceed with Monkey test only.
+                                                    </div>
+                                                ) : (
+                                                    <>
+                                                        <p>Select a test method to run before Monkey test:</p>
+                                                        <div className="list-group mb-3">
+                                                            {availableTests.map(test => (
+                                                                <button
+                                                                    key={test.id}
+                                                                    type="button"
+                                                                    className={`list-group-item list-group-item-action ${selectedTest === test.id ? 'active' : ''}`}
+                                                                    onClick={() => setSelectedTest(test.id)}
+                                                                >
+                                                                    <div className="d-flex w-100 justify-content-between">
+                                                                        <h5 className="mb-1">{test.name}</h5>
+                                                                    </div>
+                                                                    <p className="mb-1">{test.description}</p>
+                                                                    <small>{test.type}</small>
+                                                                </button>
+                                                            ))}
+                                                        </div>
+                                                    </>
+                                                )}
+                                                
+                                                {selectedApk ? (
+                                                    <div className="alert alert-info">
+                                                        <i className="bi bi-info-circle me-2"></i>
+                                                        Selected APK will be used: <strong>{apkFiles.find(apk => apk.id === selectedApk)?.name || 'Unknown APK'}</strong>
+                                                    </div>
+                                                ) : (
+                                                    <div className="alert alert-warning">
+                                                        <i className="bi bi-exclamation-triangle me-2"></i>
+                                                        No APK selected. Tests requiring app installation may fail.
+                                                    </div>
+                                                )}
+                                            </>
+                                        )}
+                                    </div>
+                                    <div className={`tab-pane fade ${activeTab === 'apk' ? 'show active' : ''}`} id="apk-tab-pane" role="tabpanel" aria-labelledby="apk-tab" tabIndex="0">
+                                        {/* APK Upload Section */}
+                                        <div className="mb-4">
+                                            <h5>Upload New APK</h5>
+                                            <div className="mb-3">
+                                                <input 
+                                                    type="file" 
+                                                    className="form-control" 
+                                                    accept=".apk"
+                                                    onChange={handleApkUpload}
+                                                    disabled={isUploading}
+                                                />
+                                            </div>
+                                            
+                                            {isUploading && (
+                                                <div className="progress mb-3">
+                                                    <div 
+                                                        className="progress-bar" 
+                                                        role="progressbar" 
+                                                        style={{ width: `${uploadProgress}%` }}
+                                                        aria-valuenow={uploadProgress} 
+                                                        aria-valuemin="0" 
+                                                        aria-valuemax="100"
+                                                    >
+                                                        {uploadProgress}%
+                                                    </div>
+                                                </div>
+                                            )}
+                                            
+                                            {uploadError && (
+                                                <div className="alert alert-danger">{uploadError}</div>
+                                            )}
+                                            
+                                            {uploadSuccess && (
+                                                <div className="alert alert-success">{uploadSuccess}</div>
+                                            )}
+                                        </div>
+                                        
+                                        {/* APK Selection Section */}
+                                        <div>
+                                            <h5>Select Existing APK</h5>
+                                            {apkFiles.length === 0 ? (
+                                                <p>No APK files available. Upload one above.</p>
+                                            ) : (
+                                                <div className="list-group">
+                                                    {apkFiles.map(apk => (
+                                                        <div
+                                                            key={apk.id}
+                                                            className={`list-group-item list-group-item-action ${selectedApk === apk.id ? 'active' : ''}`}
+                                                            onClick={() => setSelectedApk(apk.id)}
+                                                        >
+                                                            <div className="d-flex justify-content-between align-items-center">
+                                                                <div>
+                                                                    <strong>{apk.name}</strong>
+                                                                    <div className="small text-muted">
+                                                                        Size: {(apk.size / (1024 * 1024)).toFixed(2)} MB
+                                                                    </div>
+                                                                </div>
+                                                                <div className="d-flex align-items-center">
+                                                                    <div className="text-muted me-3">
+                                                                        {new Date(apk.uploadDate).toLocaleString()}
+                                                                    </div>
+                                                                    <button 
+                                                                        className={`btn btn-sm ${selectedApk === apk.id ? 'btn-danger' : 'btn-outline-danger'}`}
+                                                                        onClick={(e) => handleDeleteApk(apk.id, apk.name, e)}
+                                                                        title="Delete APK"
+                                                                        disabled={deletingApkId === apk.id}
+                                                                    >
+                                                                        {deletingApkId === apk.id ? (
+                                                                            <>
+                                                                                <span className="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                                                                Deleting...
+                                                                            </>
+                                                                        ) : (
+                                                                            <>
+                                                                                <i className="bi bi-trash"></i> Delete
+                                                                            </>
+                                                                        )}
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="modal-footer">
+                                <button 
+                                    className="btn btn-secondary" 
+                                    onClick={() => startMonkeyWithTest(true)}
+                                    disabled={isLoadingTests || monkeyStatus.isRunning}
+                                >
+                                    Skip Test & Start Monkey
+                                </button>
+                                <button 
+                                    className="btn btn-primary" 
+                                    onClick={() => startMonkeyWithTest(false)}
+                                    disabled={isLoadingTests || monkeyStatus.isRunning || (availableTests.length > 0 && !selectedTest)}
+                                >
+                                    Run Test & Start Monkey
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* ... existing overlays and other UI elements */}
             </div>
+        
             <div className="container mt-5">
                 <h1 className="text-center mb-4">Smart Monkey Dashboard</h1>
                 <h3 className="mb-3">Select Directory (Newest First)</h3>
@@ -724,6 +1519,29 @@ function Dashboard() {
                         No directories match your search
                     </div>
                 )}
+                
+                <div className="d-flex justify-content-between align-items-center mb-2">
+                    <h3 className="mb-3">Select Directory (Newest First)</h3>
+                    {directories.length > 0 && (
+                        <button 
+                            className="btn btn-danger" 
+                            onClick={deleteAllRuns}
+                            disabled={isLoading || monkeyStatus.isRunning}
+                            title="Delete ALL test runs and data"
+                        >
+                            {isLoading ? (
+                                <>
+                                    <span className="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                    Working...
+                                </>
+                            ) : (
+                                <>
+                                    <i className="bi bi-trash"></i> Delete All Runs
+                                </>
+                            )}
+                        </button>
+                    )}
+                </div>
                 
                 <select
                     className="form-select mb-4"
@@ -742,16 +1560,31 @@ function Dashboard() {
                 </select>
                 
                 {/* Test Status Display */}
-                {selectedRunStatus && (
+                {selectedRunStatus && 
+                 // Only show when BOTH are running OR BOTH are not running
+                 ((monkeyStatus.isRunning && selectedRunStatus.status === 'RUNNING') || 
+                  (!monkeyStatus.isRunning && selectedRunStatus.status !== 'RUNNING')) && (
                     <div className="card mb-4">
                         <div className="card-header d-flex justify-content-between align-items-center">
-                            <h4>Test Status {getStatusBadge(selectedRunStatus.status)}</h4>
-                            {liveUpdating && (
-                                <span className="badge bg-info">
-                                    <span className="spinner-grow spinner-grow-sm me-1" role="status" aria-hidden="true"></span>
-                                    Live Updates
-                                </span>
-                            )}
+                            <h4>Monkey Test Status {getStatusBadge(selectedRunStatus.status)}</h4>
+                            <div>
+                                {liveUpdating && (
+                                    <span className="badge bg-info me-2">
+                                        <span className="spinner-grow spinner-grow-sm me-1" role="status" aria-hidden="true"></span>
+                                        Live Updates
+                                    </span>
+                                )}
+                                {!monkeyStatus.isRunning && (
+                                    <button
+                                        className="btn btn-sm btn-danger"
+                                        onClick={() => deleteRun(selectedDirectory)}
+                                        disabled={isLoading}
+                                        title="Delete all data for this run"
+                                    >
+                                        <i className="bi bi-trash"></i> Delete
+                                    </button>
+                                )}
+                            </div>
                         </div>
                         <div className="card-body">
                             <div className="d-flex justify-content-between">
@@ -761,7 +1594,14 @@ function Dashboard() {
                                         <p><strong>Ended (IST):</strong> {formatDateToIST(selectedRunStatus.endTime)}</p>
                                     )}
                                     {selectedRunStatus.duration && (
-                                        <p><strong>Duration:</strong> {Math.round(selectedRunStatus.duration / 1000)} seconds</p>
+                                        <p><strong>Duration:</strong> {
+                                            (() => {
+                                                const seconds = Math.round(selectedRunStatus.duration / 1000);
+                                                const minutes = Math.floor(seconds / 60);
+                                                const remainingSeconds = seconds % 60;
+                                                return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} ${remainingSeconds} ${remainingSeconds === 1 ? 'second' : 'seconds'}`;
+                                            })()
+                                        }</p>
                                     )}
                                 </div>
                                 {selectedRunStatus.status === 'FAILED' && selectedRunStatus.crashInfo && (
@@ -817,7 +1657,7 @@ function Dashboard() {
                         onClick={fetchLogFiles}
                         disabled={loadingLogs || selectedDirectory === 'dynamic_path'}
                     >
-                        {loadingLogs ? 'Loading Logs...' : 'Download Logs'}
+                        {loadingLogs ? 'Loading Logs...' : 'Download or View Logs'}
                     </button>
                 </div>
 
@@ -857,12 +1697,20 @@ function Dashboard() {
                                                     <td title={`Original filename: ${file.name}`}>{formatLogFileDisplay(file)}</td>
                                                     <td>{Math.round(file.size / 1024)} KB</td>
                                                     <td>
-                                                        <button 
-                                                            className="btn btn-sm btn-primary"
-                                                            onClick={() => downloadLogFile(file.path)}
-                                                        >
-                                                            Download
-                                                        </button>
+                                                        <div className="btn-group">
+                                                            <button 
+                                                                className="btn btn-sm btn-primary me-2"
+                                                                onClick={() => downloadLogFile(file.path)}
+                                                            >
+                                                                Download
+                                                            </button>
+                                                            <button 
+                                                                className="btn btn-sm btn-info"
+                                                                onClick={() => viewLogFile(file.path, formatLogFileDisplay(file))}
+                                                            >
+                                                                View
+                                                            </button>
+                                                        </div>
                                                     </td>
                                                 </tr>
                                             ))}
@@ -878,6 +1726,37 @@ function Dashboard() {
                     </div>
                 )}
                 
+                {/* Log Content Viewer Overlay */}
+                {showLogContent && (
+                    <div className="overlay">
+                        <div className="overlay-content" style={{ maxWidth: '90%', maxHeight: '90vh' }}>
+                            <div className="d-flex justify-content-between align-items-center mb-3">
+                                <h5>Log Content: {selectedLogName}</h5>
+                                <button className="btn-close" onClick={handleCloseLogContent}></button>
+                            </div>
+                            {loadingLogContent ? (
+                                <div className="text-center p-5">
+                                    <div className="spinner-border" role="status">
+                                        <span className="visually-hidden">Loading...</span>
+                                    </div>
+                                    <p className="mt-2">Loading log content...</p>
+                                </div>
+                            ) : (
+                                <div className="log-content-container">
+                                    <pre className="p-3 bg-light" style={{ maxHeight: '70vh', overflow: 'auto' }}>
+                                        {selectedLogContent}
+                                    </pre>
+                                </div>
+                            )}
+                            <div className="text-end mt-3">
+                                <button className="btn btn-secondary" onClick={handleCloseLogContent}>
+                                    Close
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+                
                 {/* Crash Info Overlay */}
                 {showCrashInfo && selectedRunStatus && selectedRunStatus.crashInfo && (
                     <div className="overlay">
@@ -885,7 +1764,7 @@ function Dashboard() {
                             <h4 className="text-danger mb-4">Crash Details</h4>
                             <div className="text-left">
                                 <p><strong>Screen:</strong> {selectedRunStatus.crashInfo.screen}</p>
-                                <p><strong>Detected Keywords:</strong> {selectedRunStatus.crashInfo.detectedKeywords.join(', ')}</p>
+                                <p><strong>Detected Keywords:</strong> {selectedRunStatus.crashInfo.detectedKeywords}</p>
                                 <div className="mt-3 mb-3">
                                     <h5>Crash Text:</h5>
                                     <pre className="text-danger bg-light p-3">{selectedRunStatus.crashInfo.crashText}</pre>
@@ -894,7 +1773,7 @@ function Dashboard() {
                                     <div>
                                         <h5>Crash Screenshot:</h5>
                                         <img 
-                                            src={selectedRunStatus.crashInfo.screenshotPath.replace('crash_', `${selectedDirectory}/crash_`)} 
+                                            src={`/images/${selectedDirectory}/crash_${selectedRunStatus.crashInfo.screenshotPath.split('crash_')[1] || '0.png'}`}
                                             alt="Crash Screenshot" 
                                             className="img-fluid rounded mb-3" 
                                             style={{ maxWidth: '100%', maxHeight: '400px' }}

@@ -57,7 +57,6 @@ async function summarizeAppFromFile(filePath) {
   const prompt = `
 Analyze the following Android app log data and provide a clear summary:
 
-- 📱 App Purpose (if possible)
 - 🧠 CPU/Memory/GPU usage
 - 🎮 Frame rate or jank issues
 - 🛠 Performance problems

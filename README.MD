@@ -1,5 +1,11 @@
 Command to run :
+
+npm run install:all
+
+npm install pm2 -g     
+
 node src/monkey_runner.js --app=my11circle-prod --timeout=2
+
 
 
 Start frontend : 
@@ -12,6 +18,18 @@ cd to backend % node server.js
 
 Start backend and front end:
 pm2 start ecosystem.config.js --env development
+pm2 start ecosystem.config.js --env production
+
+pm2 restart smart-monkey-backend
+pm2 restart smart-monkey-frontend 
+pm2 logs
+pm2 list
+
+pm2 stop smart-monkey-backend
+pm2 stop smart-monkey-frontend
+
+pm2 start smart-monkey-frontend
+pm2 start smart-monkey-backend
 
 curl --location 'http://localhost:5001/api/update-config'   
 --header 'Content-Type: application/json'   

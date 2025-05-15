@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const { summarizeAppFromFile, getLatestLogFile } = require('../ai-summary');
 const { updateTestStatus, getTestStatus, getAllTestStatuses } = require('../controllers/testStatusController');
+const { cleanupOldData } = require('../cron/cleanupJob');
 
 const router = express.Router();
 
@@ -12,6 +13,22 @@ const router = express.Router();
 router.post('/test-status', updateTestStatus);
 router.get('/test-status/:runId', getTestStatus);
 router.get('/test-statuses', getAllTestStatuses);
+
+// Add test endpoint for cleanup job
+router.post('/test-cleanup', async (req, res) => {
+    try {
+        const { daysToKeep = 1 } = req.body;
+        console.log(`Manually triggering cleanup for data older than ${daysToKeep} days`);
+        
+        // Run the cleanup with specified days (default 1 for testing)
+        await cleanupOldData(daysToKeep);
+        
+        res.json({ success: true, message: 'Cleanup job completed successfully' });
+    } catch (error) {
+        console.error('Error running manual cleanup:', error);
+        res.status(500).json({ success: false, error: 'Cleanup job failed' });
+    }
+});
 
 router.get('/runs', async (req, res) => {
     const { runId } = req.query; // Get runId from query parameters
@@ -213,6 +230,84 @@ router.get('/app-config', (req, res) => {
     }
 });
 
+// Endpoint to get specific configuration (screen_config, deeplink_config, app_config)
+router.get('/get-config', (req, res) => {
+    try {
+        const { product, configType } = req.query;
+        
+        if (!product || !configType) {
+            return res.status(400).json({ success: false, error: 'Product and configType are required.' });
+        }
+        
+        // Path to the requested config file
+        const configFilePath = path.resolve(process.cwd(), `../src/config/${configType}.json`);
+        
+        if (!fs.existsSync(configFilePath)) {
+            return res.status(404).json({ success: false, error: `Config file ${configType}.json not found.` });
+        }
+        
+        // Read the config file
+        const configData = JSON.parse(fs.readFileSync(configFilePath, 'utf8'));
+        
+        // Return the product-specific configuration or an empty object if not found
+        const productConfig = configData[product] || {};
+        
+        res.json({ success: true, config: productConfig });
+    } catch (error) {
+        console.error(`Error fetching ${req.query.configType} configuration:`, error);
+        res.status(500).json({ success: false, error: `Failed to fetch ${req.query.configType} configuration.` });
+    }
+});
+
+// Endpoint to get crash configuration
+router.get('/get-crash-config', (req, res) => {
+    try {
+        const { product } = req.query;
+        
+        if (!product) {
+            return res.status(400).json({ success: false, error: 'Product is required.' });
+        }
+        
+        // Path to crash.json
+        const configFilePath = path.resolve(process.cwd(), '../src/config/crash.json');
+        
+        if (!fs.existsSync(configFilePath)) {
+            return res.status(404).json({ success: false, error: 'Crash config file not found.' });
+        }
+        
+        // Read the crash config file
+        const configData = JSON.parse(fs.readFileSync(configFilePath, 'utf8'));
+        
+        // Return the product-specific crash configuration or an empty array if not found
+        const productConfig = configData[product] || [];
+        
+        res.json({ success: true, config: productConfig });
+    } catch (error) {
+        console.error('Error fetching crash configuration:', error);
+        res.status(500).json({ success: false, error: 'Failed to fetch crash configuration.' });
+    }
+});
+
+// Endpoint to get monkey configuration
+router.get('/get-monkey-config', (req, res) => {
+    try {
+        // Path to monkey_config.json
+        const configFilePath = path.resolve(process.cwd(), '../src/config/monkey_config.json');
+        
+        if (!fs.existsSync(configFilePath)) {
+            return res.status(404).json({ success: false, error: 'Monkey config file not found.' });
+        }
+        
+        // Read the monkey config file
+        const configData = JSON.parse(fs.readFileSync(configFilePath, 'utf8'));
+        
+        res.json({ success: true, config: configData });
+    } catch (error) {
+        console.error('Error fetching monkey configuration:', error);
+        res.status(500).json({ success: false, error: 'Failed to fetch monkey configuration.' });
+    }
+});
+
 // Endpoint to get log files for a specific run
 router.get('/logs/:runId', (req, res) => {
     try {
@@ -264,6 +359,156 @@ router.get('/logs/download/:runId/:filename', (req, res) => {
     } catch (error) {
         console.error('Error downloading log file:', error);
         res.status(500).json({ success: false, error: 'Failed to download log file.' });
+    }
+});
+
+// Endpoint to view the content of a log file
+router.get('/logs/view/:runId/:filename', (req, res) => {
+    try {
+        const { runId, filename } = req.params;
+        
+        if (!runId || !filename) {
+            return res.status(400).json({ success: false, error: 'Run ID and filename are required.' });
+        }
+        
+        const logFilePath = path.resolve(process.cwd(), `../logs/${runId}/${filename}`);
+        
+        if (!fs.existsSync(logFilePath)) {
+            return res.status(404).json({ success: false, error: 'Log file not found.' });
+        }
+        
+        // Read file content
+        const content = fs.readFileSync(logFilePath, 'utf8');
+        
+        // Return the content as JSON
+        res.json({ 
+            success: true, 
+            content 
+        });
+    } catch (error) {
+        console.error('Error viewing log file:', error);
+        res.status(500).json({ success: false, error: 'Failed to view log file.' });
+    }
+});
+
+// Add endpoint to delete a specific run and its data
+router.delete('/run/:runId', async (req, res) => {
+    try {
+        const { runId } = req.params;
+        
+        if (!runId) {
+            return res.status(400).json({ success: false, error: 'Run ID is required.' });
+        }
+        
+        console.log(`Deleting run data for: ${runId}`);
+        
+        // Delete MongoDB records
+        const deleteRunsResult = await Run.deleteMany({ runId });
+        const deleteScreenshotsResult = await Screenshot.deleteMany({ runId });
+        
+        // Delete screenshot directory
+        const screenshotDir = path.resolve(process.cwd(), '../frontend/public/images', runId);
+        if (fs.existsSync(screenshotDir)) {
+            fs.rmdirSync(screenshotDir, { recursive: true });
+            console.log(`Deleted screenshot directory: ${screenshotDir}`);
+        }
+        
+        // Delete log directory
+        const logDir = path.resolve(process.cwd(), '../logs', runId);
+        if (fs.existsSync(logDir)) {
+            fs.rmdirSync(logDir, { recursive: true });
+            console.log(`Deleted log directory: ${logDir}`);
+        }
+        
+        res.json({ 
+            success: true, 
+            message: `Run ${runId} deleted successfully`,
+            deletedData: {
+                runs: deleteRunsResult.deletedCount,
+                screenshots: deleteScreenshotsResult.deletedCount,
+                screenshotDir: fs.existsSync(screenshotDir) ? 'Failed to delete' : 'Deleted',
+                logDir: fs.existsSync(logDir) ? 'Failed to delete' : 'Deleted'
+            }
+        });
+    } catch (error) {
+        console.error(`Error deleting run ${req.params.runId}:`, error);
+        res.status(500).json({ success: false, error: 'Failed to delete run data.' });
+    }
+});
+
+// Add endpoint to delete ALL runs and their data
+router.delete('/runs/all', async (req, res) => {
+    try {
+        console.log('Deleting ALL run data');
+        
+        // Get all directories to be deleted
+        const parentDirectory = path.resolve(process.cwd(), '..');
+        const imagesPath = path.join(parentDirectory, 'frontend/public/images');
+        const allDirectories = [];
+        
+        try {
+            const directories = fs.readdirSync(imagesPath, { withFileTypes: true })
+                .filter((dirent) => dirent.isDirectory())
+                .map((dirent) => dirent.name);
+            
+            allDirectories.push(...directories);
+        } catch (err) {
+            console.error('Error reading directories:', err);
+            // Continue with deletion even if directory listing fails
+        }
+        
+        // Delete ALL MongoDB records
+        const deleteRunsResult = await Run.deleteMany({});
+        const deleteScreenshotsResult = await Screenshot.deleteMany({});
+        
+        // Delete ALL screenshot directories
+        let deletedScreenshotDirs = 0;
+        for (const dir of allDirectories) {
+            const screenshotDir = path.resolve(process.cwd(), '../frontend/public/images', dir);
+            if (fs.existsSync(screenshotDir)) {
+                try {
+                    fs.rmdirSync(screenshotDir, { recursive: true });
+                    console.log(`Deleted screenshot directory: ${screenshotDir}`);
+                    deletedScreenshotDirs++;
+                } catch (err) {
+                    console.error(`Failed to delete screenshot directory: ${screenshotDir}`, err);
+                }
+            }
+        }
+        
+        // Delete ALL log directories
+        let deletedLogDirs = 0;
+        const logsPath = path.join(parentDirectory, 'logs');
+        if (fs.existsSync(logsPath)) {
+            try {
+                const logDirs = fs.readdirSync(logsPath, { withFileTypes: true })
+                    .filter(dirent => dirent.isDirectory())
+                    .map(dirent => dirent.name);
+                
+                for (const dir of logDirs) {
+                    const logDir = path.join(logsPath, dir);
+                    fs.rmdirSync(logDir, { recursive: true });
+                    console.log(`Deleted log directory: ${logDir}`);
+                    deletedLogDirs++;
+                }
+            } catch (err) {
+                console.error('Error deleting log directories:', err);
+            }
+        }
+        
+        res.json({ 
+            success: true, 
+            message: 'All runs deleted successfully',
+            deletedData: {
+                runs: deleteRunsResult.deletedCount,
+                screenshots: deleteScreenshotsResult.deletedCount,
+                screenshotDirs: deletedScreenshotDirs,
+                logDirs: deletedLogDirs
+            }
+        });
+    } catch (error) {
+        console.error('Error deleting all runs:', error);
+        res.status(500).json({ success: false, error: 'Failed to delete all run data.' });
     }
 });
 

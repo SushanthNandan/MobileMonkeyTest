@@ -4,6 +4,7 @@ const { monkeyLogs } = require('./logger'); // Assuming logger.js exists
 function execCmd(cmd, ignoreNonZeroExit = false) {
     return new Promise((resolve, reject) => {
         exec(cmd, (err, stdout, stderr) => {
+            monkeyLogs(`Executing command: ${cmd}`);
             if (err) {
                 if (ignoreNonZeroExit && err.code === 1) {
                     monkeyLogs(`No matches found for command: ${cmd}`);

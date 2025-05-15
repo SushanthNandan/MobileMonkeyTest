@@ -1,9 +1,14 @@
 const { spawn, exec } = require('child_process');
+const path = require('path');
+const fs = require('fs');
+const { runId } = require('../../src/modules/config');
+const { loadAppConfig } = require('../../src/modules/appConfigLoader');
+const { updateTestStatus } = require('../../src/modules/screenManager');
+
+// Global state variables
 let monkeyProcess = null;
 let monkeyTimeout = 5; // Default timeout in minutes
-const path = require('path');
-const { runId } = require('../../src/modules/config'); // Adjust path as needed
-const { loadAppConfig } = require('../../src/modules/appConfigLoader');
+let currentDeviceId = null; // Track the current device ID
 
 // Load the app configuration for cleanup purposes
 let packageName;
@@ -15,79 +20,508 @@ try {
     packageName = null;
 }
 
-const startMonkey = (req, res) => {
-    try {
-        if (monkeyProcess) {
-            return res.status(400).json({ 
-                success: false, 
-                message: 'Monkey is already running' 
-            });
+// Track WebdriverIO test status
+let currentTestStatus = {
+    isRunning: false,
+    type: 'wdio',
+    testId: null,
+    testName: null,
+    startTime: null,
+    status: null,
+    error: null
+};
+
+// Track monkey status separately
+let currentMonkeyStatus = {
+    isRunning: false,
+    type: 'monkey',
+    appName: null,
+    deviceId: null,
+    startTime: null,
+    status: null,
+};
+
+/**
+ * Update the current test status and optionally send a dashboard update
+ */
+const updateCurrentTestStatus = async (statusUpdate, dashboardStatus, dashboardData) => {
+    currentTestStatus = { ...currentTestStatus, ...statusUpdate };
+    
+    if (dashboardStatus) {
+        try {
+            await updateTestStatus(dashboardStatus, dashboardData);
+        } catch (error) {
+            console.error(`Failed to update test status to ${dashboardStatus}:`, error);
         }
+    }
+};
 
-        const { app, timeout, deviceId } = req.body;
-        
-        if (!app) {
-            return res.status(400).json({ 
-                success: false, 
-                message: 'App name is required' 
-            });
+/**
+ * Update the current monkey status and optionally send a dashboard update
+ */
+const updateCurrentMonkeyStatus = async (statusUpdate, dashboardStatus, dashboardData) => {
+    currentMonkeyStatus = { ...currentMonkeyStatus, ...statusUpdate };
+    
+    if (dashboardStatus) {
+        try {
+            await updateTestStatus(dashboardStatus, dashboardData);
+        } catch (error) {
+            console.error(`Failed to update monkey status to ${dashboardStatus}:`, error);
         }
-        if (!deviceId) {
-            return res.status(400).json({ success: false, message: 'Device ID is required' });
-        }
-        
-        // Store the timeout for status reporting
-        monkeyTimeout = parseInt(timeout) || 5;
-        
-        let homeDir = path.resolve(process.cwd(), '..'); // Navigate to the home directory
-        let resolvedLogDir = path.join(homeDir, 'src/monkey_runner.js'); // Append 'src' to the home directory path
-        console.log(`Resolved Log Directory: ${resolvedLogDir}`);
+    }
+};
 
-        // Start the monkey process
-        monkeyProcess = spawn('node', [
-            `${resolvedLogDir}`,
-            `--app=${app}`,
-            `--timeout=${monkeyTimeout}`,
-            `--device-id=${deviceId}`
-        ]);
+/**
+ * Reset status objects to default state
+ */
+const resetStatusObjects = () => {
+    currentTestStatus = {
+        isRunning: false,
+        type: 'wdio',
+        testId: null,
+        testName: null,
+        startTime: null,
+        status: null,
+        error: null
+    };
+    
+    currentMonkeyStatus = {
+        isRunning: false,
+        type: 'monkey',
+        appName: null,
+        deviceId: null,
+        startTime: null,
+        status: null,
+    };
+};
 
-        // Handle process events
-        monkeyProcess.stdout.on('data', (data) => {
-            console.log(`Monkey stdout: ${data}`);
-        });
-
-        monkeyProcess.stderr.on('data', (data) => {
-            console.error(`Monkey stderr: ${data}`);
-        });
-
-        monkeyProcess.on('close', (code) => {
-            console.log(`Monkey process exited with code ${code}`);
-            
-            // If the process exited unexpectedly (non-zero exit code)
-            if (code !== 0) {
-                console.log(`Monkey process exited unexpectedly with code ${code}, performing cleanup...`);
-                // Perform any necessary cleanup here
-                cleanupAfterExit();
+/**
+ * Run WebdriverIO test before starting Monkey
+ */
+const runWdioTest = async (testData) => {
+    return new Promise((resolve, reject) => {
+        try {
+            // Load test metadata
+            const testMetadataPath = path.join(__dirname, '../../tests/wdio/test-metadata.json');
+            if (!fs.existsSync(testMetadataPath)) {
+                return reject(new Error('Test metadata file not found'));
             }
             
-            monkeyProcess = null;
-        });
+            const testMetadata = JSON.parse(fs.readFileSync(testMetadataPath, 'utf8'));
+            
+            // Find the test
+            const test = testMetadata.tests.find(t => t.id === testData.testId);
+            if (!test) {
+                return reject(new Error(`Test with ID ${testData.testId} not found`));
+            }
+            
+            // Check if test file exists
+            const testFilePath = path.join(__dirname, '../../', test.path);
+            if (!fs.existsSync(testFilePath)) {
+                return reject(new Error(`Test file not found at ${test.path}`));
+            }
+            
+            console.log(`Running WebdriverIO test: ${test.name}`);
+            
+            // Set up APK path if needed
+            let env = { ...process.env };
+            let apkPath = null;
+            
+            if (testData.apkId) {
+                // Find APK file path
+                const apkDbPath = path.join(__dirname, '../../apks/apk_database.json');
+                if (fs.existsSync(apkDbPath)) {
+                    const apkDb = JSON.parse(fs.readFileSync(apkDbPath, 'utf8'));
+                    const apk = apkDb.find(a => a.id === testData.apkId);
+                    
+                    if (apk) {
+                        apkPath = apk.path;
+                        env.APK_PATH = apkPath;
+                        console.log(`Using APK for test: ${apk.name} (${apkPath})`);
+                    }
+                }
+            }
+            
+            // Get package name from app config
+            if (packageName) {
+                env.PACKAGE_NAME = packageName;
+            }
+            
+            // Set device ID if provided
+            if (testData.deviceId) {
+                env.DEVICE_ID = testData.deviceId;
+            }
+            
+            // Run the test using WebdriverIO directly
+            const wdioPath = path.join(__dirname, '../../node_modules/.bin/wdio');
+            const configPath = path.join(__dirname, '../../tests/wdio/wdio.conf.js');
+            
+            console.log(`Starting WebdriverIO with spec: ${testFilePath}`);
+            
+            // Add additional command line arguments if needed
+            const wdioArgs = [configPath, '--spec', testFilePath];
+            
+            // Log environment variables for debugging
+            console.log('Test environment variables:');
+            if (env.APK_PATH) console.log(`- APK_PATH: ${env.APK_PATH}`);
+            if (env.PACKAGE_NAME) console.log(`- PACKAGE_NAME: ${env.PACKAGE_NAME}`);
+            if (env.DEVICE_ID) console.log(`- DEVICE_ID: ${env.DEVICE_ID}`);
+            
+            const wdioProcess = spawn(wdioPath, wdioArgs, { 
+                env,
+                stdio: 'pipe'
+            });
+            
+            let output = '';
+            
+            wdioProcess.stdout.on('data', (data) => {
+                const dataStr = data.toString();
+                output += dataStr;
+                console.log(`WebdriverIO: ${dataStr}`);
+            });
+            
+            wdioProcess.stderr.on('data', (data) => {
+                const dataStr = data.toString();
+                output += dataStr;
+                console.error(`WebdriverIO error: ${dataStr}`);
+            });
+            
+            wdioProcess.on('close', (code) => {
+                console.log(`WebdriverIO test exited with code ${code}`);
+                
+                if (code === 0) {
+                    updateCurrentTestStatus({
+                        isRunning: false,
+                        type: 'wdio',
+                        testId: testData.testId,
+                        testName: test.name,
+                        endTime: new Date(),
+                        status: 'PASSED'
+                    });
 
-        monkeyProcess.on('error', (error) => {
-            console.error(`Monkey process error: ${error.message}`);
-            cleanupAfterExit();
-            monkeyProcess = null;
-        });
+                    resolve({
+                        success: true,
+                        message: `Test "${test.name}" completed successfully`,
+                        test
+                    });
+                } else {
+                    updateCurrentTestStatus({
+                        isRunning: false,
+                        type: 'wdio',
+                        testId: testData.testId,
+                        testName: test.name,
+                        status: 'FAILED',
+                        endTime: new Date(),
+                        error: `WebdriverIO test failed with exit code ${code}`
+                    });
 
+                    updateCurrentMonkeyStatus({
+                        isRunning: false,
+                        status: 'FAILED',
+                        endTime: new Date(),
+                        error: `WebdriverIO test failed with exit code ${code}`
+                    });
+                    
+                    const crashInfo = {
+                        screen: 'WebdriverIO Test',
+                        crashText: `WebdriverIO test failed with exit code ${code}`,
+                        detectedKeywords: `WebdriverIO test failed with exit code ${code}`,
+                        screenshotPath: `WebdriverIO test failed with exit code ${code}`
+                    };
+
+                    updateTestStatus( 'FAILED', crashInfo);
+                }
+            });
+            
+            wdioProcess.on('error', (error) => {
+                console.error(`WebdriverIO process error: ${error.message}`);
+                updateCurrentTestStatus({
+                    isRunning: false,
+                    type: 'wdio',
+                    testId: testData.testId,
+                    testName: testData.testName || "Unknown Test",
+                    status: 'FAILED',
+                    error: error.message,
+                    endTime: new Date()
+                }
+            );
+                
+
+            updateCurrentMonkeyStatus({
+                isRunning: false,
+                status: 'FAILED',
+                error: `WebdriverIO test failed with exit code ${code}`,
+                endTime: new Date()
+            });
+
+           
+            const crashInfo = {
+                screen: 'WebdriverIO Test',
+                crashText: `WebdriverIO test failed with exit code ${code}`,
+                detectedKeywords: `WebdriverIO test failed with exit code ${code}`,
+                screenshotPath: `WebdriverIO test failed with exit code ${code}`
+            };
+
+            updateTestStatus( 'FAILED', crashInfo);
+
+            reject(error);
+            });
+        } catch (error) {
+            console.error('Error in test setup:', error);
+            updateCurrentTestStatus({
+                isRunning: false,
+                type: 'wdio',
+                testId: testData.testId,
+                testName: testData.testName || "Unknown Test",
+                status: 'FAILED',
+                error: error.message,
+                endTime: new Date()
+                }
+            );
+
+            updateCurrentMonkeyStatus({
+                isRunning: false,
+                status: 'FAILED',
+                error: `WebdriverIO test failed with exit code ${code}`,
+                endTime: new Date()
+            });
+
+             
+           
+            const crashInfo = {
+                screen: 'WebdriverIO Test',
+                crashText: `WebdriverIO test failed with exit code ${code}`,
+                detectedKeywords: `WebdriverIO test failed with exit code ${code}`,
+                screenshotPath: `WebdriverIO test failed with exit code ${code}`
+            };
+
+            updateTestStatus( 'FAILED', crashInfo);
+
+            
+            reject(error);
+        }
+    });
+};
+
+
+/**
+ * Configure and start the monkey process
+ */
+const configureAndStartMonkey = async (app, timeout, deviceId, testData) => {
+    let homeDir = path.resolve(process.cwd(), '..');
+    let resolvedLogDir = path.join(homeDir, 'src/monkey_runner.js');
+    console.log(`Resolved Log Directory: ${resolvedLogDir}`);
+
+    // Start the monkey process
+    monkeyProcess = spawn('node', [
+        `${resolvedLogDir}`,
+        `--app=${app}`,
+        `--timeout=${timeout}`,
+        `--device-id=${deviceId}`,
+        `--APK_NAME=${testData?.apkPath || ''}`
+    ]);
+
+    // Initialize monkey status
+    await updateCurrentMonkeyStatus(
+        {
+            isRunning: true,
+            appName: app,
+            deviceId: deviceId,
+            startTime: new Date(),
+            status: 'MONKEY_RUNNING'
+        },
+        'MONKEY_RUNNING',
+        {
+            app,
+            deviceId,
+            timeout: monkeyTimeout,
+            startTime: new Date()
+        }
+    );
+
+    // Handle process events
+    monkeyProcess.stdout.on('data', (data) => {
+        console.log(`Monkey stdout: ${data}`);
+        //check if 'No activities found to run'
+        if (data.toString().includes('No activities found to run')
+                || data.toString().includes('Monkey aborted due to error')
+                ) {
+            stopMonkey();
+        }
+    });
+
+    monkeyProcess.stderr.on('data', (data) => {
+        console.error(`Monkey stderr: ${data}`);
+    });
+
+    setupMonkeyProcessListeners(app, deviceId);
+    
+    return monkeyProcess;
+};
+
+/**
+ * Set up event listeners for the monkey process
+ */
+const setupMonkeyProcessListeners = (app, deviceId) => {
+    monkeyProcess.on('close', (code) => {
+        console.log(`Monkey process exited with code ${code}`);
+        
+        // Status update based on exit code
+        const statusUpdate = {
+            isRunning: false,
+            endTime: new Date(),
+            exitCode: code
+        };
+        
+        if (code !== 0) {
+            console.log(`Monkey process exited unexpectedly, performing cleanup...`);
+             
+            statusUpdate.status = 'MONKEY_CRASHED';
+            updateCurrentMonkeyStatus(
+                {
+                    isRunning: false,
+                    status: 'MONKEY_CRASHED',
+                    exitCode: code,
+                    endTime: new Date()
+                },
+                'MONKEY_CRASHED',
+                { exitCode: code, endTime: new Date() }
+            );
+        } else {
+            statusUpdate.status = 'PASSED';
+            updateCurrentMonkeyStatus(
+                {
+                    isRunning: false,
+                    status: 'PASSED',
+                    exitCode: code,
+                    endTime: new Date()
+                },
+                'PASSED',
+                { exitCode: code, endTime: new Date() }
+            );
+        }
+        
+        monkeyProcess = null;
+    });
+};
+
+/**
+ * Start the monkey testing process
+ */
+const startMonkey = async (req, res) => {
+    if (monkeyProcess) {
+        return res.status(400).json({ 
+            success: false, 
+            message: 'Monkey is already running' 
+        });
+    }
+
+    const { app, timeout, deviceId, runTest, testData } = req.body;
+    
+    if (!app) {
+        return res.status(400).json({ success: false, message: 'App name is required' });
+    }
+    if (!deviceId) {
+        return res.status(400).json({ success: false, message: 'Device ID is required' });
+    }
+    
+    // Store the timeout for status reporting
+    monkeyTimeout = parseInt(timeout) || 5;
+    
+    // Store the current device ID for cleanup
+    currentDeviceId = deviceId;
+
+    // Reset status objects
+    resetStatusObjects();
+
+    // Initialize monkey status
+    await updateCurrentMonkeyStatus(
+        {
+            isRunning: true,
+            appName: app,
+            deviceId: deviceId,
+            startTime: new Date(),
+            status: 'MONKEY_YET_TO_START'
+        },
+        'MONKEY_YET_TO_START',
+        {
+            app,
+            deviceId,
+            timeout: monkeyTimeout,
+            startTime: new Date()
+        }
+    );
+
+    try {
+        // Run test if requested
+        if (runTest && testData && testData.testId) {
+            try {
+
+                console.log(`Running test ${testData.testId} before starting Monkey`);
+            
+                // Add device ID to test data
+                testData.deviceId = deviceId;
+                
+                // Update test status to running
+                await updateCurrentTestStatus(
+                    {
+                        isRunning: true,
+                        type: 'wdio',
+                        testId: testData.testId,
+                        testName: `WebDriverIO Test (${app})`,
+                        startTime: new Date(),
+                        status: 'RUNNING'
+                    }
+                );
+                
+                // Run the test
+                const testResult = await runWdioTest(testData);
+                console.log('Test completed successfully:', testResult);
+            } catch (error) {
+                console.error('Test failed:', error);
+                await updateCurrentTestStatus(
+                    {
+                        isRunning: false,
+                        type: 'wdio',
+                        testId: testData.testId,
+                        testName: `WebDriverIO Test (${app})`,
+                        status: 'WebdriverIO_FAILED'
+                    }
+                );
+                
+                return res.status(500).json({
+                    success: false,
+                    message: 'Test failed, Monkey not started',
+                    error: error.message
+                });
+            }
+        }
+        
+        // Start the monkey process
+        await configureAndStartMonkey(app, monkeyTimeout, deviceId, testData);
+        
         res.json({ 
             success: true, 
             message: 'Monkey started successfully',
             pid: monkeyProcess.pid,
             timeout: monkeyTimeout
         });
-
     } catch (error) {
         console.error('Error starting monkey:', error);
+        
+        await updateCurrentMonkeyStatus(
+            {
+                isRunning: false,
+                status: 'MONKEY_STARTUP_FAILED',
+                error: error.message
+            },
+            'MONKEY_STARTUP_FAILED',
+            {
+                error: error.message,
+                endTime: new Date()
+            }
+        );
+        
         res.status(500).json({ 
             success: false, 
             message: 'Failed to start monkey',
@@ -96,39 +530,27 @@ const startMonkey = (req, res) => {
     }
 };
 
-// Function to perform cleanup after monkey process exits
-function cleanupAfterExit() {
-    try {
-        // Kill any zombie adb processes or other resources that might be left
-        console.log('Performing cleanup after monkey process exit');
-        
-        // Clean up any potential zombies or orphaned processes
-        exec('pkill -f "adb shell monkey"', (err, stdout, stderr) => {
-            if (err) {
-                // Don't worry about errors here, as the process might not exist
-                console.log('No orphaned monkey processes found');
-            } else {
-                console.log('Cleaned up orphaned monkey processes');
-            }
-        });
-        
-        // Reset any app state using the correct package name if available
-        if (packageName) {
-            exec(`adb shell am force-stop ${packageName}`, (err) => {
-                if (err) {
-                    console.error(`Error stopping app ${packageName}:`, err);
-                } else {
-                    console.log(`Successfully stopped app ${packageName}`);
-                }
-            });
-        }
-        
-    } catch (error) {
-        console.error('Error in cleanup after exit:', error);
-    }
-}
+/**
+ * Get the current status of monkey testing
+ */
+const getMonkeyStatus = (req, res) => {
+    const isRunning = monkeyProcess !== null || currentMonkeyStatus.isRunning === true;
+    const pid = monkeyProcess !== null ? monkeyProcess.pid : null;
+    
+    res.json({
+        isRunning,
+        pid,
+        timeout: monkeyTimeout,
+        runId: isRunning ? runId : null,
+        testStatus: currentTestStatus,
+        monkeyStatus: currentMonkeyStatus
+    });
+};
 
-const stopMonkey = (req, res) => {
+/**
+ * Stop the currently running monkey process
+ */
+const stopMonkey = async (req, res) => {
     try {
         if (!monkeyProcess) {
             return res.status(400).json({ 
@@ -137,71 +559,119 @@ const stopMonkey = (req, res) => {
             });
         }
 
+        // Update status to stopping
+        await updateCurrentMonkeyStatus(
+            {
+                isRunning: false,
+                status: 'MONKEY_STOPPING',
+                stopTime: new Date()
+            },
+            'MONKEY_STOPPING',
+            { stopTime: new Date() }
+        );
+
+        // Reset test status
+        resetStatusObjects();
+
         // Send SIGTERM signal to trigger the cleanup handler in monkey_runner.js
-        // This is better than just killing the process as it allows cleanup to run
-        console.log(`Sending SIGTERM to monkey process ${monkeyProcess.pid} to trigger cleanup`);
-        monkeyProcess.kill('SIGTERM');
+        console.log(`Sending SIGTERM to monkey process ${monkeyProcess.pid}`);
+        await monkeyProcess.kill('SIGTERM');
         
-        // Set a timeout to forcefully kill the process if it doesn't exit gracefully
+        // Set a timeout for force kill
         const killTimeout = setTimeout(() => {
             if (monkeyProcess) {
                 console.log(`Forcefully killing monkey process ${monkeyProcess.pid}`);
                 monkeyProcess.kill('SIGKILL');
+                 
+                updateCurrentMonkeyStatus(
+                    {
+                        isRunning: false,
+                        status: 'MONKEY_STOPPED',
+                        reason: 'Force killed after timeout'
+                    },
+                    'MONKEY_STOPPED',
+                    {
+                        reason: 'Force killed after timeout',
+                        endTime: new Date()
+                    }
+                );
+                
                 monkeyProcess = null;
+                currentDeviceId = null;
             }
-        }, 5000); // Wait 5 seconds before force killing
+        }, 5000);
         
-        // Listen for the actual exit
+        // Listen for graceful exit
         monkeyProcess.once('exit', () => {
             console.log(`Monkey process exited gracefully`);
             clearTimeout(killTimeout);
+            
+            updateCurrentMonkeyStatus(
+                {
+                    isRunning: false,
+                    status: 'MONKEY_STOPPED',
+                    reason: 'Graceful exit'
+                },
+                'MONKEY_STOPPED',
+                {
+                    reason: 'Graceful exit',
+                    endTime: new Date()
+                }
+            );
+            
             monkeyProcess = null;
-        });
-
-        res.json({ 
-            success: true, 
-            message: 'Monkey stopping, cleanup in progress' 
+            currentDeviceId = null;
         });
 
     } catch (error) {
         console.error('Error stopping monkey:', error);
-        res.status(500).json({ 
-            success: false, 
-            message: 'Failed to stop monkey',
-            error: error.message 
-        });
+        monkeyProcess = null;
     }
 };
 
-const getMonkeyStatus = (req, res) => {
-    try {
-        res.json({
-            success: true,
-            isRunning: monkeyProcess !== null,
-            pid: monkeyProcess ? monkeyProcess.pid : null,
-            runId: monkeyProcess ? runId : null,
-            timeout: monkeyTimeout // Return the test duration
-        });
-    } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: 'Failed to get monkey status',
-            error: error.message
-        });
-    }
-};
-
+/**
+ * List all connected Android devices
+ */
 const listDevices = (req, res) => {
     exec('adb devices', (error, stdout, stderr) => {
         if (error) {
-            return res.status(500).json({ success: false, message: 'Failed to list devices', error: stderr });
+            console.error(`Error listing devices: ${error.message}`);
+            return res.status(500).json({ 
+                success: false, 
+                message: 'Failed to list devices',
+                error: error.message 
+            });
         }
-        // Parse output
-        const lines = stdout.split('\n').slice(1); // skip the first line
-        const devices = lines
-            .map(line => line.split('\t')[0].trim())
-            .filter(id => id && id !== ''); // filter out empty lines
-        res.json({ success: true, devices });
+        
+        if (stderr) {
+            console.error(`ADB error: ${stderr}`);
+        }
+        
+        // Parse the adb devices output
+        const lines = stdout.trim().split('\n');
+        const devices = [];
+        
+        // Skip the first line (header) and process the rest
+        for (let i = 1; i < lines.length; i++) {
+            const line = lines[i].trim();
+            if (line) {
+                const parts = line.split('\t');
+                if (parts.length >= 2) {
+                    const deviceId = parts[0].trim();
+                    const status = parts[1].trim();
+                    
+                    // Only include devices that are "device" (online)
+                    if (status === 'device') {
+                        devices.push(deviceId);
+                    }
+                }
+            }
+        }
+        
+        res.json({ 
+            success: true, 
+            devices 
+        });
     });
 };
 

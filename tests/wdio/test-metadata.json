@@ -1,0 +1,11 @@
+{
+  "tests": [
+    {
+      "id": "app-installation-test",
+      "name": "Basic App Installation Test",
+      "description": "Tests the installation of the app",
+      "type": "automated",
+      "path": "tests/wdio/install/basic-install.test.js"
+    }
+  ]
+} 

@@ -34,8 +34,8 @@ function log(line) {
 }
 
 function monkeyLogs(msg) {
-    monkeyStream.write(`🐒🍌🐒🍓🐒🍋🐒🍏 [${new Date().toLocaleTimeString()}] ${msg}`);
-    console.log(`🐒🍌🐒🍓🐒🍋🐒🍏 [${new Date().toLocaleTimeString()}] ${msg}`);
+    monkeyStream.write(`🐒🍌🐒🍓🐒🍋🐒🍏 [${new Date().toLocaleTimeString()}] ${msg} \n`);
+    console.log(`🐒🍌🐒🍓🐒🍋🐒🍏 [${new Date().toLocaleTimeString()}] ${msg} \n`);
 }
 
 module.exports = {

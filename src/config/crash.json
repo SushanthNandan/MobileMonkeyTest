@@ -1,5 +1,17 @@
 {
-    "my11circle": ["RELAUNCH", "ANR", "FATAL EXCEPTION"],
-    "my11circle-prod": ["RELAUNCH", "ANR", "FATAL EXCEPTION"],
-    "rummycircle": ["APP CRASHED", "RESTART REQUIRED", "FATAL ERROR"]
-  }
+    "my11circle-stage": [
+        "RELAUNCH",
+        "ANR",
+        "FATAL EXCEPTION"
+    ],
+    "my11circle-prod": [
+        "RELAUNCH",
+        "ANR",
+        "FATAL EXCEPTION"
+    ],
+    "rummycircle-stage": [
+        "APP CRASHED",
+        "RESTART REQUIRED",
+        "FATAL ERROR"
+    ]
+}

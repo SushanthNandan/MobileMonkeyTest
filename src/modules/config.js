@@ -1,3 +1,4 @@
+const { loadAppConfig } = require('./appConfigLoader');
 const path = require('path');
 const fs = require('fs');
 const now = new Date();
@@ -12,9 +13,16 @@ const humanReadableTimestamp = now.toLocaleString('en-US', { // Human-readable f
     hour12: false // Use 24-hour format
 }).replace(/[/, ]/g, '-').replace(/:/g, '-'); // Replace separators for file-safe format
 
-// Define the global path for images
-const runId = `monkey_run_${humanReadableTimestamp}`; // Use human-readable timestamp for run ID
+// Fix for midnight showing as 24:XX instead of 00:XX
+const correctedTimestamp = humanReadableTimestamp.replace(/^(\d{2}-\d{2}-\d{4}-)24-/, '$100-');
 
+const {  appConfig, deviceId,apk } = loadAppConfig();
+
+// Define the global path for images
+const runId = `monkey_run_${correctedTimestamp}_${deviceId}_${appConfig.packageName}_${apk}`; // Use human-readable timestamp for run ID
+
+// API URL for backend communication
+const API_URL = process.env.API_URL || 'http://localhost:5001';
 
 const SS_PATH = path.resolve(process.cwd(), `../frontend/public/images/${runId}`);
 
@@ -25,5 +33,6 @@ if (!fs.existsSync(SS_PATH)) {
 
 module.exports = {
     SS_PATH,
-    runId
+    runId,
+    API_URL
 };

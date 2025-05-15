@@ -9,11 +9,9 @@ const { loadAppConfig } = require('./appConfigLoader');
 // Load the app configuration
 const {  deviceId } = loadAppConfig();
 
-let ssFlag = true;
-
+ 
 function takeScreenshot() {
     return new Promise((resolve, reject) => {
-        if (ssFlag) {
             const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
             const filename = `${SS_PATH}/screen_${timestamp}.png`;
             const adb = spawn('adb', ['-s', deviceId,'exec-out', 'screencap', '-p']);
@@ -35,19 +33,11 @@ function takeScreenshot() {
                 console.error(`Screenshot error: ${data}`);
                 reject(new Error(`Screenshot error: ${data}`)); // Reject the promise on error
             });
-        } else {
-            resolve(null); // Resolve with null if screenshots are disabled
-        }
     });
 }
 
-// Function to set the screenshot flag dynamically
-function setScreenshotFlag(flag) {
-    ssFlag = flag;
-    log(`Screenshot flag set to: ${flag}`);
-}
+ 
 
 module.exports = {
-    takeScreenshot,
-    setScreenshotFlag
+    takeScreenshot
 };

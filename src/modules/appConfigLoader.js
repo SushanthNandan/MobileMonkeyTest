@@ -6,7 +6,7 @@ function loadAppConfig() {
 
     // Get the app flag from the terminal (e.g., `node monkey_runner.js --app=my11circle`)
     const args = process.argv.slice(2);
-    const appFlag = args.find(arg => arg.startsWith('--app=')) || '--app=my11circle';
+    const appFlag = args.find(arg => arg.startsWith('--app=')) || '--app=my11circle-prod';
     const selectedApp = appFlag.split('=')[1];
 
     // Validate the selected app
@@ -18,6 +18,11 @@ function loadAppConfig() {
     // Get the device ID flag from the terminal (e.g., `--device-id=192.168.100.39:7417`)
     const deviceFlag = args.find(arg => arg.startsWith('--device-id='));
     const deviceId = deviceFlag ? deviceFlag.split('=')[1] : null;
+
+
+    const APK_NAME = args.find(arg => arg.startsWith('--APK_NAME='));
+    const apk = deviceFlag ? APK_NAME.split('=')[1] : null;
+
 
     // Validate the device ID (optional validation logic)
     if (!deviceId) {
@@ -32,7 +37,7 @@ function loadAppConfig() {
     console.log(`Package Name: ${appConfig.packageName}`);
     console.log(`Activity Name: ${appConfig.activityName}`);
 
-    return { appConfig, deviceId };
+    return { appConfig, deviceId ,apk};
 }
 
 module.exports = {

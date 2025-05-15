@@ -1,18 +1,18 @@
 {
-    "my11circle": {
-        "appName": "My11Circle",
+    "my11circle-stage": {
+        "appName": "My11Circle-stage",
         "packageName": "com.my11circle.android.stage",
         "activityName": "com.my11circle.android.stage/com.games24x7.coregame.common.deeplink.DeepLinkActivity",
         "processName": "com.my11circle."
     },
     "my11circle-prod": {
-        "appName": "My11Circle",
+        "appName": "My11Circle-prod",
         "packageName": "com.my11circle.android",
         "activityName": "com.my11circle.android/com.games24x7.coregame.common.deeplink.DeepLinkActivity",
         "processName": "com.my11circle."
     },
-    "rummycircle": {
-        "appName": "RummyCircle",
+    "rummycircle-stage": {
+        "appName": "RummyCircle-stage",
         "packageName": "apps.rummycircle.com.mobilerummy.stage",
         "activityName": "apps.rummycircle.com.mobilerummy.stage/com.games24x7.coregame.common.deeplink.DeepLinkActivity",
         "processName": "apps.rummycircle."
