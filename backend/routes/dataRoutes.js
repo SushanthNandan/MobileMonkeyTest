@@ -512,4 +512,58 @@ router.delete('/runs/all', async (req, res) => {
     }
 });
 
+// Add this endpoint to serve screen recordings
+router.get('/recordings/:runId/:filename', (req, res) => {
+    try {
+        const { runId, filename } = req.params;
+        
+        if (!runId || !filename) {
+            return res.status(400).json({ success: false, error: 'Run ID and filename are required.' });
+        }
+        
+        // Try several possible recording path locations
+        const possiblePaths = [
+            // Path directly in logs directory (relative path)
+            path.resolve(process.cwd(), '../logs', runId, filename),
+            // For cases where full absolute path was saved
+            `/Users/anil-patidar/Desktop/Tools/smart-monkey/logs/${runId}/${filename}`
+        ];
+        
+        // Try each possible path
+        let recordingPath = null;
+        for (const possiblePath of possiblePaths) {
+            console.log(`Checking for recording at: ${possiblePath}`);
+            if (fs.existsSync(possiblePath)) {
+                recordingPath = possiblePath;
+                console.log(`Found recording at: ${recordingPath}`);
+                break;
+            }
+        }
+        
+        if (!recordingPath) {
+            console.error(`Recording not found in any expected location for runId: ${runId}, filename: ${filename}`);
+            return res.status(404).json({ success: false, error: 'Recording file not found in any expected location.' });
+        }
+        
+        // Set appropriate content type for MP4 videos
+        res.setHeader('Content-Type', 'video/mp4');
+        
+        // Stream the file instead of loading it all into memory
+        const fileStream = fs.createReadStream(recordingPath);
+        fileStream.pipe(res);
+        
+        fileStream.on('error', (error) => {
+            console.error(`Error streaming file: ${error.message}`);
+            if (!res.headersSent) {
+                res.status(500).json({ success: false, error: 'Error streaming file.' });
+            }
+        });
+    } catch (error) {
+        console.error('Error serving recording file:', error);
+        if (!res.headersSent) {
+            res.status(500).json({ success: false, error: 'Failed to serve recording file.' });
+        }
+    }
+});
+
 module.exports = router;

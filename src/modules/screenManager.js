@@ -79,6 +79,18 @@ async function attemptRecovery(currentScreen) {
 async function updateTestStatus(status, crashInfo = null) {
     try {
         console.log(`Updating test status to: ${status}`);
+        
+        // Process crashInfo if it contains a recording path
+        if (crashInfo && crashInfo.recordingPath) {
+            // Check if it's an absolute path
+            if (crashInfo.recordingPath.startsWith('/')) {
+                // Get just the filename (screen_recording.mp4)
+                const filename = path.basename(crashInfo.recordingPath);
+                console.log(`Converted absolute recording path to filename: ${filename}`);
+                crashInfo.recordingPath = filename;
+            }
+        }
+        
         const data = {
             runId,
             status,

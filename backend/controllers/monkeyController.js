@@ -623,9 +623,22 @@ const stopMonkey = async (req, res) => {
             currentDeviceId = null;
         });
 
+        if (res) {
+            res.json({
+                success: true,
+                message: 'Monkey stopping...'
+            });
+        }
     } catch (error) {
         console.error('Error stopping monkey:', error);
         monkeyProcess = null;
+        
+        if (res) {
+            res.status(500).json({
+                success: false,
+                error: 'Error stopping monkey'
+            });
+        }
     }
 };
 

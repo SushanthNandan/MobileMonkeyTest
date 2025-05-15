@@ -70,6 +70,9 @@ function Dashboard() {
     const [selectedLogName, setSelectedLogName] = useState('');
     const [loadingLogContent, setLoadingLogContent] = useState(false);
     const [activeTab, setActiveTab] = useState('test'); // Add this to track active tab
+    const [showDeviceInfo, setShowDeviceInfo] = useState(false);
+    const [showAppInfo, setShowAppInfo] = useState(false);
+    const [recordingUrl, setRecordingUrl] = useState(null);
 
     // Function to fetch directories and sort by newest first
     const fetchDirectories = async () => {
@@ -616,8 +619,26 @@ function Dashboard() {
     useEffect(() => {
         if (selectedDirectory !== 'dynamic_path' && testStatuses[selectedDirectory]) {
             setSelectedRunStatus(testStatuses[selectedDirectory]);
+            
+            // Check if there's a recording path in the test status
+            // Try both direct recordingPath and nested in crashInfo
+            const recordingPath = testStatuses[selectedDirectory].recordingPath || 
+                                  (testStatuses[selectedDirectory].crashInfo && 
+                                   testStatuses[selectedDirectory].crashInfo.recordingPath);
+            
+            if (recordingPath) {
+                // Extract just the filename from the full path if needed
+                const recordingFilename = recordingPath.includes('/') ? 
+                    'screen_recording.mp4' : recordingPath;
+                    
+                setRecordingUrl(`${config.apiUrl}/api/recordings/${selectedDirectory}/${recordingFilename}`);
+                console.log(`Setting recording URL: ${config.apiUrl}/api/recordings/${selectedDirectory}/${recordingFilename}`);
+            } else {
+                setRecordingUrl(null);
+            }
         } else {
             setSelectedRunStatus(null);
+            setRecordingUrl(null);
         }
     }, [selectedDirectory, testStatuses]);
 
@@ -1021,7 +1042,42 @@ function Dashboard() {
                             <div className="card-body">
                                 <div className="row">
                                     <div className="col-md-4 mb-3">
-                                        <label htmlFor="deviceSelect" className="form-label">Select Device</label>
+                                        <label htmlFor="deviceSelect" className="form-label d-flex align-items-center">
+                                            Select Device
+                                            <div className="position-relative">
+                                                <button 
+                                                    type="button" 
+                                                    className="btn btn-sm btn-info ms-2 text-white" 
+                                                    style={{ padding: '0 5px', fontSize: '10px', borderRadius: '50%', width: '18px', height: '18px', lineHeight: '10px' }}
+                                                    onClick={() => setShowDeviceInfo(!showDeviceInfo)}
+                                                >
+                                                    i
+                                                </button>
+                                                
+                                                {showDeviceInfo && (
+                                                    <div 
+                                                        className="position-absolute bg-light border rounded p-2 shadow-sm" 
+                                                        style={{ 
+                                                            width: '250px', 
+                                                            top: '100%', 
+                                                            left: '0', 
+                                                            zIndex: 1000,
+                                                            fontSize: '14px',
+                                                            marginTop: '5px'
+                                                        }}
+                                                    >
+                                                        <p className="mb-1">Devices are configured via ADB.</p>
+                                                        <p className="mb-0">Connect your device using USB or WiFi to see it in this list.</p>
+                                                        <button 
+                                                            className="btn btn-sm btn-link p-0 mt-1 float-end" 
+                                                            onClick={() => setShowDeviceInfo(false)}
+                                                        >
+                                                            Close
+                                                        </button>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </label>
                                         <select 
                                             id="deviceSelect" 
                                             className="form-select"
@@ -1035,7 +1091,42 @@ function Dashboard() {
                                         </select>
                                     </div>
                                     <div className="col-md-4 mb-3">
-                                        <label htmlFor="appSelect" className="form-label">Select App</label>
+                                        <label htmlFor="appSelect" className="form-label d-flex align-items-center">
+                                            Select App
+                                            <div className="position-relative">
+                                                <button 
+                                                    type="button" 
+                                                    className="btn btn-sm btn-info ms-2 text-white" 
+                                                    style={{ padding: '0 5px', fontSize: '10px', borderRadius: '50%', width: '18px', height: '18px', lineHeight: '10px' }}
+                                                    onClick={() => setShowAppInfo(!showAppInfo)}
+                                                >
+                                                    i
+                                                </button>
+                                                
+                                                {showAppInfo && (
+                                                    <div 
+                                                        className="position-absolute bg-light border rounded p-2 shadow-sm" 
+                                                        style={{ 
+                                                            width: '250px', 
+                                                            top: '100%', 
+                                                            left: '0', 
+                                                            zIndex: 1000,
+                                                            fontSize: '14px',
+                                                            marginTop: '5px'
+                                                        }}
+                                                    >
+                                                        <p className="mb-1">These apps are configured in app_config.json.</p>
+                                                        <p className="mb-0">Each app has specific package name and activity settings for testing.</p>
+                                                        <button 
+                                                            className="btn btn-sm btn-link p-0 mt-1 float-end" 
+                                                            onClick={() => setShowAppInfo(false)}
+                                                        >
+                                                            Close
+                                                        </button>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </label>
                                         <select
                                             id="appSelect"
                                             className="form-select"
@@ -1194,6 +1285,33 @@ function Dashboard() {
                                             <span className="visually-hidden">Updating...</span>
                                         </div>
                                         <span>Live updating...</span>
+                                    </div>
+                                )}
+
+                                {recordingUrl && (
+                                    <div className="mt-4">
+                                        <h5 className="mb-2">Screen Recording</h5>
+                                        <div className="video-container">
+                                            <video 
+                                                controls 
+                                                className="img-fluid rounded shadow-sm" 
+                                                style={{ maxWidth: '100%', maxHeight: '300px' }}
+                                            >
+                                                <source src={recordingUrl} type="video/mp4" />
+                                                Your browser does not support the video tag.
+                                            </video>
+                                        </div>
+                                        <div className="mt-2 text-end">
+                                            <a 
+                                                href={recordingUrl} 
+                                                className="btn btn-sm btn-outline-primary" 
+                                                target="_blank" 
+                                                rel="noopener noreferrer"
+                                                download={`${selectedDirectory}_recording.mp4`}
+                                            >
+                                                <i className="bi bi-download"></i> Download Recording
+                                            </a>
+                                        </div>
                                     </div>
                                 )}
                             </div>

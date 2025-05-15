@@ -9,6 +9,7 @@ const { loadAppConfig } = require('./modules/appConfigLoader');
 const { getScreenTimers, updateScreenTimer } = require('./modules/stateManager');
 const { runId } = require('./modules/config');
 const ApiService = require('./modules/apiService');
+const screenRecorder = require('./modules/screenRecorder');
 
 class MonkeyRunner {
     constructor() {
@@ -20,11 +21,33 @@ class MonkeyRunner {
         this.intervalIds = [];
         this.isCleaningUp = false;
         this.testShouldEnd = false;
+        this.recordingPath = null;
     }
 
     async initialize() {
         await updateTestStatus('RUNNING');
         monkeyLogs(`Test started with runId: ${runId}`);
+        
+        // Start screen recording
+        try {
+            const isRecordingSupported = await screenRecorder.isScreenRecordSupported(this.deviceId);
+            if (isRecordingSupported) {
+                monkeyLogs(`Starting screen recording for test run ${runId}`);
+                this.recordingPath = await screenRecorder.startRecording(this.deviceId, runId);
+                monkeyLogs(`Recording to: ${this.recordingPath}`);
+                
+                // Update status with recording info
+                await updateTestStatus('MONKEY_RUNNING', { 
+                    recordingPath: this.recordingPath
+                });
+            } else {
+                monkeyLogs(`Screen recording not supported for device ${this.deviceId}`);
+            }
+        } catch (error) {
+            monkeyLogs(`Error starting screen recording: ${error.message}`);
+            // Continue with test even if recording fails
+        }
+        
         return await startMonkey(this.packageName);
     }
 
@@ -96,7 +119,25 @@ class MonkeyRunner {
         monkeyLogs('Starting cleanup process...');
 
         try {
-            await updateTestStatus(exitStatus);
+            // Stop screen recording if it was started
+            if (this.recordingPath) {
+                try {
+                    monkeyLogs(`Stopping screen recording for device ${this.deviceId}`);
+                    const finalRecordingPath = await screenRecorder.stopRecording(this.deviceId);
+                    if (finalRecordingPath) {
+                        monkeyLogs(`Screen recording saved to: ${finalRecordingPath}`);
+                        // Update status with final recording path
+                        await updateTestStatus(exitStatus, { 
+                            recordingPath: finalRecordingPath 
+                        });
+                    }
+                } catch (error) {
+                    monkeyLogs(`Error stopping screen recording: ${error.message}`);
+                }
+            } else {
+                await updateTestStatus(exitStatus);
+            }
+
             // Clear intervals
             this.intervalIds.forEach(id => clearInterval(id));
         
