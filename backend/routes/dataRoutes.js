@@ -436,4 +436,80 @@ router.delete('/run/:runId', async (req, res) => {
     }
 });
 
+// Add endpoint to delete ALL runs and their data
+router.delete('/runs/all', async (req, res) => {
+    try {
+        console.log('Deleting ALL run data');
+        
+        // Get all directories to be deleted
+        const parentDirectory = path.resolve(process.cwd(), '..');
+        const imagesPath = path.join(parentDirectory, 'frontend/public/images');
+        const allDirectories = [];
+        
+        try {
+            const directories = fs.readdirSync(imagesPath, { withFileTypes: true })
+                .filter((dirent) => dirent.isDirectory())
+                .map((dirent) => dirent.name);
+            
+            allDirectories.push(...directories);
+        } catch (err) {
+            console.error('Error reading directories:', err);
+            // Continue with deletion even if directory listing fails
+        }
+        
+        // Delete ALL MongoDB records
+        const deleteRunsResult = await Run.deleteMany({});
+        const deleteScreenshotsResult = await Screenshot.deleteMany({});
+        
+        // Delete ALL screenshot directories
+        let deletedScreenshotDirs = 0;
+        for (const dir of allDirectories) {
+            const screenshotDir = path.resolve(process.cwd(), '../frontend/public/images', dir);
+            if (fs.existsSync(screenshotDir)) {
+                try {
+                    fs.rmdirSync(screenshotDir, { recursive: true });
+                    console.log(`Deleted screenshot directory: ${screenshotDir}`);
+                    deletedScreenshotDirs++;
+                } catch (err) {
+                    console.error(`Failed to delete screenshot directory: ${screenshotDir}`, err);
+                }
+            }
+        }
+        
+        // Delete ALL log directories
+        let deletedLogDirs = 0;
+        const logsPath = path.join(parentDirectory, 'logs');
+        if (fs.existsSync(logsPath)) {
+            try {
+                const logDirs = fs.readdirSync(logsPath, { withFileTypes: true })
+                    .filter(dirent => dirent.isDirectory())
+                    .map(dirent => dirent.name);
+                
+                for (const dir of logDirs) {
+                    const logDir = path.join(logsPath, dir);
+                    fs.rmdirSync(logDir, { recursive: true });
+                    console.log(`Deleted log directory: ${logDir}`);
+                    deletedLogDirs++;
+                }
+            } catch (err) {
+                console.error('Error deleting log directories:', err);
+            }
+        }
+        
+        res.json({ 
+            success: true, 
+            message: 'All runs deleted successfully',
+            deletedData: {
+                runs: deleteRunsResult.deletedCount,
+                screenshots: deleteScreenshotsResult.deletedCount,
+                screenshotDirs: deletedScreenshotDirs,
+                logDirs: deletedLogDirs
+            }
+        });
+    } catch (error) {
+        console.error('Error deleting all runs:', error);
+        res.status(500).json({ success: false, error: 'Failed to delete all run data.' });
+    }
+});
+
 module.exports = router;

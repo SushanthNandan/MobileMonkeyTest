@@ -13,10 +13,13 @@ const humanReadableTimestamp = now.toLocaleString('en-US', { // Human-readable f
     hour12: false // Use 24-hour format
 }).replace(/[/, ]/g, '-').replace(/:/g, '-'); // Replace separators for file-safe format
 
+// Fix for midnight showing as 24:XX instead of 00:XX
+const correctedTimestamp = humanReadableTimestamp.replace(/^(\d{2}-\d{2}-\d{4}-)24-/, '$100-');
+
 const {  appConfig, deviceId,apk } = loadAppConfig();
 
 // Define the global path for images
-const runId = `monkey_run_${humanReadableTimestamp}_${deviceId}_${appConfig.packageName}_${apk}`; // Use human-readable timestamp for run ID
+const runId = `monkey_run_${correctedTimestamp}_${deviceId}_${appConfig.packageName}_${apk}`; // Use human-readable timestamp for run ID
 
 // API URL for backend communication
 const API_URL = process.env.API_URL || 'http://localhost:5001';

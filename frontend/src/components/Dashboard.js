@@ -950,6 +950,44 @@ function Dashboard() {
         }
     };
 
+    // Add function to delete all runs
+    const deleteAllRuns = async () => {
+        // Show confirmation dialog with strong warning
+        if (!window.confirm('⚠️ WARNING: This will delete ALL test runs, screenshots, and logs. This action CANNOT be undone. Are you absolutely sure?')) {
+            return; // User cancelled
+        }
+        
+        // Second confirmation for safety
+        if (!window.confirm('Please confirm once more that you want to delete ALL data from ALL test runs.')) {
+            return; // User cancelled the second confirmation
+        }
+        
+        try {
+            setIsLoading(true);
+            const response = await axios.delete(`${config.apiUrl}/api/runs/all`);
+            if (response.data.success) {
+                // Show success message with details
+                alert(`All runs deleted successfully!\n\nDeleted: ${response.data.deletedData.runs} runs, ${response.data.deletedData.screenshots} screenshots`);
+                
+                // Reset state
+                setDirectories([]);
+                setSelectedDirectory('dynamic_path');
+                setData([]);
+                
+                // Refresh directories and test statuses
+                await fetchDirectories();
+                await fetchTestStatuses();
+            } else {
+                alert(`Failed to delete all runs: ${response.data.error}`);
+            }
+        } catch (error) {
+            console.error('Error deleting all runs:', error);
+            alert(`Error deleting all runs: ${error.message}`);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
     return (
         <>
             <Navbar />
@@ -1484,13 +1522,23 @@ function Dashboard() {
                 
                 <div className="d-flex justify-content-between align-items-center mb-2">
                     <h3 className="mb-3">Select Directory (Newest First)</h3>
-                    {selectedDirectory !== 'dynamic_path' && (
-                        <button
-                            className="btn btn-danger btn-sm"
-                            onClick={() => deleteRun(selectedDirectory)}
+                    {directories.length > 0 && (
+                        <button 
+                            className="btn btn-danger" 
+                            onClick={deleteAllRuns}
                             disabled={isLoading || monkeyStatus.isRunning}
+                            title="Delete ALL test runs and data"
                         >
-                            <i className="bi bi-trash"></i> Delete Selected Run
+                            {isLoading ? (
+                                <>
+                                    <span className="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                    Working...
+                                </>
+                            ) : (
+                                <>
+                                    <i className="bi bi-trash"></i> Delete All Runs
+                                </>
+                            )}
                         </button>
                     )}
                 </div>
