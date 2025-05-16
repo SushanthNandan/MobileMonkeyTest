@@ -195,6 +195,22 @@ const args = process.argv.slice(2);
 const timeoutArg = args.find(arg => arg.startsWith('--timeout='));
 const timeoutInMinutes = timeoutArg ? parseInt(timeoutArg.split('=')[1], 10) : 1;
 
+// Display usage information if needed
+if (args.includes('--help')) {
+    console.log(`
+Usage: node monkey_runner.js [options]
+
+Options:
+  --app=<app-name>            Specify which app configuration to use
+  --device-id=<device-id>     Specify the Android device ID to test on
+  --APK_NAME=<path-to-apk>    Specify the APK file to install
+  --timeout=<minutes>         Specify test duration in minutes (default: 1)
+  --api-url=<url>             Specify backend API URL (default: http://localhost:5001)
+  --help                      Display this help message
+`);
+    process.exit(0);
+}
+
 if (isNaN(timeoutInMinutes) || timeoutInMinutes <= 0) {
     console.error('Invalid timeout value. Please provide a valid number of minutes using --timeout=<minutes>.');
     monkeyLogs('Invalid timeout value. Please provide a valid number of minutes using --timeout=<minutes>.');

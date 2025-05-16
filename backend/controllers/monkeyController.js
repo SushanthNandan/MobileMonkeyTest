@@ -312,13 +312,21 @@ const configureAndStartMonkey = async (app, timeout, deviceId, testData) => {
     let resolvedLogDir = path.join(homeDir, 'src/monkey_runner.js');
     console.log(`Resolved Log Directory: ${resolvedLogDir}`);
 
+
+    
+    // Construct API URL to pass to the monkey runner
+    const apiUrl = process.env.REACT_APP_API_URL || 'WRONG_URL';
+    
+    console.log(`Using API URL for monkey process: ${apiUrl}`);
+
     // Start the monkey process
     monkeyProcess = spawn('node', [
         `${resolvedLogDir}`,
         `--app=${app}`,
         `--timeout=${timeout}`,
         `--device-id=${deviceId}`,
-        `--APK_NAME=${testData?.apkPath || ''}`
+        `--APK_NAME=${testData?.apkPath || ''}`,
+        `--api-url=${apiUrl}`
     ]);
 
     // Initialize monkey status

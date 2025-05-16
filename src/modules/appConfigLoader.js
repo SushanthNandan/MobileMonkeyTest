@@ -23,6 +23,9 @@ function loadAppConfig() {
     const APK_NAME = args.find(arg => arg.startsWith('--APK_NAME='));
     const apk = deviceFlag ? APK_NAME.split('=')[1] : null;
 
+    const apiUrlArg = args.find(arg => arg.startsWith('--api-url='));
+    const API_URL = deviceFlag ? apiUrlArg.split('=')[1] : null;
+     
 
     // Validate the device ID (optional validation logic)
     if (!deviceId) {
@@ -37,7 +40,7 @@ function loadAppConfig() {
     console.log(`Package Name: ${appConfig.packageName}`);
     console.log(`Activity Name: ${appConfig.activityName}`);
 
-    return { appConfig, deviceId ,apk};
+    return { appConfig, deviceId ,apk, API_URL};
 }
 
 module.exports = {

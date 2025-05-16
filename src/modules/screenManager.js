@@ -11,6 +11,7 @@ const path = require('path');
 const axios = require('axios'); // Make sure axios is available
 const  ApiService  = require('./apiService');
 const { runCommand } = require('./adbUtils');
+const { SS_PATH, runId, API_URL } = require('./config'); // Import the global path and API_URL
 
 const crashConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '../config/crash.json'), 'utf8')); // Load crash.json
 
@@ -19,9 +20,6 @@ const Tesseract = require('tesseract.js');
 const visitedDeeplinks = new Set(); // Track visited deep links in the current session
 
 const deeplinkConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '../config/deeplink_config.json'), 'utf8'));
-
-const { SS_PATH, runId } = require('./config'); // Import the global path
-
 
 // Load the app configuration
 const { appConfig, deviceId } = loadAppConfig();
@@ -98,10 +96,10 @@ async function updateTestStatus(status, crashInfo = null) {
             crashInfo
         };
         
-        await axios.post('http://localhost:5001/api/test-status', data);
+        await axios.post(`${API_URL}/api/test-status`, data);
         console.log(`Test status updated to ${status} successfully`);
     } catch (error) {
-        console.error('Failed to update test status:', error.message);
+        console.error(`Failed to update test status for ${API_URL}:`, error.message);
     }
 }
 

@@ -566,4 +566,98 @@ router.get('/recordings/:runId/:filename', (req, res) => {
     }
 });
 
+// Add endpoint to download a complete report of a test run
+router.get('/download-report/:runId', async (req, res) => {
+    try {
+        const { runId } = req.params;
+        
+        if (!runId) {
+            return res.status(400).json({ success: false, error: 'Run ID is required.' });
+        }
+        
+        console.log(`Generating report for run: ${runId}`);
+        
+        // Check if the required directories exist
+        const parentDirectory = path.resolve(process.cwd(), '..');
+        const screenshotDir = path.join(parentDirectory, 'frontend/public/images', runId);
+        const logDir = path.join(parentDirectory, 'logs', runId);
+        
+        if (!fs.existsSync(screenshotDir) && !fs.existsSync(logDir)) {
+            return res.status(404).json({ 
+                success: false, 
+                error: 'No data found for this run ID.' 
+            });
+        }
+        
+        // Create a temporary zip file
+        const archiver = require('archiver');
+        const zipFileName = `${runId}_report.zip`;
+        const zipFilePath = path.join(parentDirectory, 'temp', zipFileName);
+        
+        // Ensure temp directory exists
+        const tempDir = path.join(parentDirectory, 'temp');
+        if (!fs.existsSync(tempDir)) {
+            fs.mkdirSync(tempDir, { recursive: true });
+        }
+        
+        // Create a file to stream archive data to
+        const output = fs.createWriteStream(zipFilePath);
+        const archive = archiver('zip', {
+            zlib: { level: 9 } // Sets the compression level
+        });
+        
+        // Listen for all archive data to be written
+        output.on('close', function() {
+            console.log(`Archive created: ${archive.pointer()} total bytes`);
+            
+            // Set headers for file download
+            res.setHeader('Content-Type', 'application/zip');
+            res.setHeader('Content-Disposition', `attachment; filename=${zipFileName}`);
+            
+            // Stream the file
+            const fileStream = fs.createReadStream(zipFilePath);
+            fileStream.pipe(res);
+            
+            // Clean up the temp file after it's been sent
+            fileStream.on('end', () => {
+                fs.unlinkSync(zipFilePath);
+                console.log(`Temporary zip file deleted: ${zipFilePath}`);
+            });
+        });
+        
+        // Handle errors
+        archive.on('error', function(err) {
+            console.error('Error creating archive:', err);
+            fs.unlink(zipFilePath, () => {}); // Clean up partial file
+            res.status(500).json({ success: false, error: 'Failed to create report archive.' });
+        });
+        
+        // Pipe archive data to the file
+        archive.pipe(output);
+        
+        // Add screenshot directory to the archive if it exists
+        if (fs.existsSync(screenshotDir)) {
+            archive.directory(screenshotDir, 'screenshots');
+        }
+        
+        // Add log directory to the archive if it exists
+        if (fs.existsSync(logDir)) {
+            archive.directory(logDir, 'logs');
+        }
+        
+        // Add run data from MongoDB as JSON
+        const runData = await Run.find({ runId }).lean();
+        if (runData.length > 0) {
+            archive.append(JSON.stringify(runData, null, 2), { name: 'run_data.json' });
+        }
+        
+        // Finalize the archive
+        archive.finalize();
+        
+    } catch (error) {
+        console.error(`Error generating report for run ${req.params.runId}:`, error);
+        res.status(500).json({ success: false, error: 'Failed to generate report.' });
+    }
+});
+
 module.exports = router;

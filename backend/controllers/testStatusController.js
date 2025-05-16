@@ -53,7 +53,7 @@ const updateTestStatus = async (req, res) => {
         console.error('Error updating test status:', error);
         res.status(500).json({
             success: false,
-            message: 'Failed to update test status',
+            message: `Failed to update test status: ${error.message}`,
             error: error.message
         });
     }
