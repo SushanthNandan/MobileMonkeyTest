@@ -512,10 +512,87 @@ router.delete('/runs/all', async (req, res) => {
     }
 });
 
+// Add endpoint for viewing recordings in the browser
+router.get('/recordings/view', (req, res) => {
+    try {
+        const { runId, filename } = req.query;
+        
+        if (!runId || !filename) {
+            return res.status(400).json({ success: false, error: 'Run ID and filename are required as query parameters.' });
+        }
+        
+        // Generate the video source URL - encode the runId and filename for the API
+        const videoSrc = `/api/recordings/${encodeURIComponent(runId)}/${encodeURIComponent(filename)}`;
+        
+        // Serve an HTML page with the video player
+        const html = `
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>Recording - ${runId}</title>
+            <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+            <style>
+                body {
+                    background-color: #f8f9fa;
+                    padding: 20px;
+                }
+                .video-container {
+                    max-width: 500px;
+                    margin: 0 auto;
+                    background: white;
+                    border-radius: 8px;
+                    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+                    padding: 20px;
+                }
+                video {
+                    width: 100%;
+                    max-height: 600px;
+                    border-radius: 4px;
+                    object-fit: contain;
+                }
+                h2 {
+                    margin-bottom: 20px;
+                    color: #333;
+                }
+                .back-link {
+                    margin-top: 15px;
+                }
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="video-container">
+                    <h2>Screen Recording</h2>
+                    <video controls autoplay>
+                        <source src="${videoSrc}" type="video/mp4">
+                        Your browser does not support the video tag.
+                    </video>
+                    <div class="d-flex justify-content-between mt-3">
+                        <a href="${videoSrc}" download class="btn btn-primary">Download</a>
+                        <button class="btn btn-secondary" onclick="window.close()">Close</button>
+                    </div>
+                </div>
+            </div>
+        </body>
+        </html>
+        `;
+        
+        res.setHeader('Content-Type', 'text/html');
+        res.send(html);
+    } catch (error) {
+        console.error('Error serving video player page:', error);
+        res.status(500).json({ success: false, error: 'Failed to serve video player page.' });
+    }
+});
+
 // Add this endpoint to serve screen recordings
 router.get('/recordings/:runId/:filename', (req, res) => {
     try {
-        const { runId, filename } = req.params;
+        // Decode the URL parameters
+        const runId = decodeURIComponent(req.params.runId);
+        const filename = decodeURIComponent(req.params.filename);
         
         if (!runId || !filename) {
             return res.status(400).json({ success: false, error: 'Run ID and filename are required.' });

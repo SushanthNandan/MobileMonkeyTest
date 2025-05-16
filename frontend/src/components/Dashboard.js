@@ -373,7 +373,8 @@ function Dashboard() {
     // Function to download a log file
     const downloadLogFile = (logPath, isRecording = false) => {
         if (isRecording) {
-            window.open(`${config.apiUrl}/api/recordings/${logPath}`, '_blank');
+            const [runId, filename] = logPath.split('/');
+            window.open(`${config.apiUrl}/api/recordings/${encodeURIComponent(runId)}/${encodeURIComponent(filename)}`, '_blank');
         } else {
             window.open(`${config.apiUrl}/api/logs/download/${logPath}`, '_blank');
         }
@@ -1240,13 +1241,21 @@ function Dashboard() {
                                                 onClick={monkeyStatus.isRunning ? stopMonkey : handleStartButtonClick}
                                                 disabled={!selectedDevice}
                                             >
-                                                {monkeyStatus.isRunning ? 'Stop Monkey' : 'Start Monkey'}
+                                                {monkeyStatus.isRunning ? (
+                                                    <>
+                                                        <i className="bi bi-stop-fill me-1"></i> Stop Monkey
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <i className="bi bi-play-fill me-1"></i> Start Monkey
+                                                    </>
+                                                )}
                                             </button>
                                             <button 
                                                 className="btn btn-secondary"
                                                 onClick={toggleConfigPanel}
                                             >
-                                                Configurations
+                                                <i className="bi bi-gear me-1"></i> Configurations
                                             </button>
                                         </div>
                                     </div>
@@ -1682,7 +1691,7 @@ function Dashboard() {
                             <div className="modal-body">
                                 <div className="d-grid gap-3">
                                     <button 
-                                        className="btn btn-lg btn-outline-primary"
+                                        className="btn btn-lg btn-outline-primary btn-monkey-option"
                                         onClick={startMonkeyOnInstalledApp}
                                     >
                                         <div className="d-flex flex-column align-items-center">
@@ -1695,7 +1704,7 @@ function Dashboard() {
                                     </button>
                                     
                                     <button 
-                                        className="btn btn-lg btn-outline-primary"
+                                        className="btn btn-lg btn-outline-primary btn-monkey-option"
                                         onClick={openTestSetup}
                                     >
                                         <div className="d-flex flex-column align-items-center">
@@ -1836,23 +1845,33 @@ function Dashboard() {
                         onClick={handleAISummary}
                         disabled={isLoading || selectedDirectory === 'dynamic_path'}
                     >
-                        {isLoading ? 'Generating AI Summary...' : 'View AI Summary'}
+                        {isLoading ? (
+                            <>
+                                <span className="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                Generating AI Summary...
+                            </>
+                        ) : (
+                            <>
+                                <i className="bi bi-robot me-1"></i> View AI Summary
+                            </>
+                        )}
                     </button>
                     
                     <button 
-                        className="btn btn-info me-2"
+                        className="btn btn-info"
                         onClick={fetchLogFiles}
                         disabled={loadingLogs || selectedDirectory === 'dynamic_path'}
                     >
-                        {loadingLogs ? 'Loading Logs...' : 'Download or View Logs'}
-                    </button>
-                    
-                    <button 
-                        className="btn btn-success"
-                        onClick={downloadCompleteReport}
-                        disabled={selectedDirectory === 'dynamic_path'}
-                    >
-                        Download Logs & Recording
+                        {loadingLogs ? (
+                            <>
+                                <span className="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                Loading Logs...
+                            </>
+                        ) : (
+                            <>
+                                <i className="bi bi-file-text me-1"></i> View Logs & Recordings
+                            </>
+                        )}
                     </button>
                 </div>
                 
@@ -1897,57 +1916,98 @@ function Dashboard() {
                 {/* Logs Overlay */}
                 {showLogsOverlay && (
                     <div className="overlay">
-                        <div className="overlay-content">
-                            <h5>Log Files (IST)</h5>
+                        <div className="overlay-content" style={{ maxWidth: '800px', maxHeight: '90vh' }}>
+                            <div className="d-flex justify-content-between align-items-center mb-3">
+                                <h4>Logs & Recordings</h4>
+                                <button className="btn-close" onClick={handleCloseLogsOverlay}></button>
+                            </div>
+                            
                             {logFiles.length === 0 ? (
-                                <p>No log files found.</p>
-                            ) : (
-                                <div className="table-responsive">
-                                    <table className="table table-striped">
-                                        <thead>
-                                            <tr>
-                                                <th>File Name</th>
-                                                <th>Size</th>
-                                                <th>Action</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {logFiles.map((file, index) => (
-                                                <tr key={index}>
-                                                    <td title={`Original filename: ${file.name}`}>{formatLogFileDisplay(file)}</td>
-                                                    <td>{file.isRecording ? 'Video' : `${Math.round(file.size / 1024)} KB`}</td>
-                                                    <td>
-                                                        <div className="btn-group">
-                                                            <button 
-                                                                className="btn btn-sm btn-primary me-2"
-                                                                onClick={() => downloadLogFile(file.path, file.isRecording)}
-                                                            >
-                                                                Download
-                                                            </button>
-                                                            {!file.isRecording && (
-                                                                <button 
-                                                                    className="btn btn-sm btn-info"
-                                                                    onClick={() => viewLogFile(file.path, formatLogFileDisplay(file))}
-                                                                >
-                                                                    View
-                                                                </button>
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
+                                <div className="text-center py-4">
+                                    <i className="bi bi-file-earmark-x fs-1 text-muted mb-3"></i>
+                                    <p className="lead">No log files found for this test run.</p>
                                 </div>
+                            ) : (
+                                <>
+                                    <div className="d-flex justify-content-end mb-3">
+                                        <button 
+                                            className="btn btn-success btn-sm"
+                                            onClick={downloadCompleteReport}
+                                        >
+                                            <i className="bi bi-file-earmark-zip me-1"></i> Download All as ZIP
+                                        </button>
+                                    </div>
+                                    
+                                    <div className="table-responsive">
+                                        <table className="table table-hover">
+                                            <thead className="table-light">
+                                                <tr>
+                                                    <th>File Type</th>
+                                                    <th>Timestamp</th>
+                                                    <th>Size</th>
+                                                    <th>Actions</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {logFiles.map((file, index) => (
+                                                    <tr key={index}>
+                                                        <td>
+                                                            {file.isRecording ? (
+                                                                <i className="bi bi-film text-danger me-2"></i>
+                                                            ) : (
+                                                                <i className="bi bi-file-text text-primary me-2"></i>
+                                                            )}
+                                                            {file.isRecording ? 'Screen Recording' : formatLogFileDisplay(file)}
+                                                        </td>
+                                                        <td>
+                                                            <small className="text-muted">
+                                                                {file.isRecording ? 'Video' : formatLogFilenameToIST(file.name)}
+                                                            </small>
+                                                        </td>
+                                                        <td>
+                                                            <small className="text-muted">
+                                                                {file.isRecording ? 'Video' : `${Math.round(file.size / 1024)} KB`}
+                                                            </small>
+                                                        </td>
+                                                        <td>
+                                                            <div className="btn-group btn-group-sm">
+                                                                <button 
+                                                                    className="btn btn-primary"
+                                                                    onClick={() => downloadLogFile(file.path, file.isRecording)}
+                                                                    title="Download file"
+                                                                >
+                                                                    <i className="bi bi-download"></i>
+                                                                </button>
+                                                                
+                                                                {file.isRecording ? (
+                                                                    <button 
+                                                                        className="btn btn-info"
+                                                                        onClick={() => window.open(`${config.apiUrl}/api/recordings/view?runId=${encodeURIComponent(file.path.split('/')[0])}&filename=${encodeURIComponent(file.path.split('/')[1])}`, '_blank')}
+                                                                        title="View recording"
+                                                                    >
+                                                                        <i className="bi bi-play-fill"></i> View
+                                                                    </button>
+                                                                ) : (
+                                                                    <button 
+                                                                        className="btn btn-info"
+                                                                        onClick={() => viewLogFile(file.path, formatLogFileDisplay(file))}
+                                                                        title="View log content"
+                                                                    >
+                                                                        <i className="bi bi-eye"></i> View
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <p className="text-muted small">All timestamps displayed in Indian Standard Time (UTC+5:30)</p>
+                                </>
                             )}
-                            <p className="text-muted small mb-3">All timestamps are displayed in Indian Standard Time (UTC+5:30)</p>
-                            <div className="d-flex justify-content-between">
-                                <button 
-                                    className="btn btn-success"
-                                    onClick={downloadCompleteReport}
-                                >
-                                    Download Logs & Recording
-                                </button>
+                            
+                            <div className="text-end mt-3">
                                 <button className="btn btn-secondary" onClick={handleCloseLogsOverlay}>
                                     Close
                                 </button>
