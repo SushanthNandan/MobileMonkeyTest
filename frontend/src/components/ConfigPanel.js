@@ -1,16 +1,52 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import config from '../config';
 import './ConfigPanel.css';
+import hljs from 'highlight.js/lib/core';
+import json from 'highlight.js/lib/languages/json';
+import 'highlight.js/styles/github.css';
+import CodeMirror from '@uiw/react-codemirror';
+import { json as jsonLanguage } from '@codemirror/lang-json';
+
+// Register the languages you need
+hljs.registerLanguage('json', json);
 
 const ConfigPanel = ({ isOpen, onClose, selectedApp }) => {
+    // Add refs for the code blocks
+    const jsonDisplayRef = useRef(null);
+    
     // Configuration types
     const configTypes = [
-        { id: 'app_config', name: 'App Configuration', description: 'Configure app settings such as package name and activity' },
-        { id: 'screen_config', name: 'Screen Configuration', description: 'Configure screen detection keywords and timeouts' },
-        { id: 'deeplink_config', name: 'Deeplink Configuration', description: 'Configure deeplinks for app navigation' },
-        { id: 'crash_config', name: 'Crash Configuration', description: 'Configure crash detection keywords' },
-        { id: 'monkey_config', name: 'Monkey Configuration', description: 'Configure Android Monkey settings' }
+        { 
+            id: 'app_config', 
+            name: 'App Configuration', 
+            description: 'Configure app settings such as package name and activity',
+            icon: 'bi-phone'
+        },
+        { 
+            id: 'screen_config', 
+            name: 'Screen Configuration', 
+            description: 'Configure screen detection keywords and timeouts',
+            icon: 'bi-display'
+        },
+        { 
+            id: 'deeplink_config', 
+            name: 'Deeplink Configuration', 
+            description: 'Configure deeplinks for app navigation',
+            icon: 'bi-link-45deg'
+        },
+        { 
+            id: 'crash_config', 
+            name: 'Crash Configuration', 
+            description: 'Configure crash detection keywords',
+            icon: 'bi-exclamation-triangle'
+        },
+        { 
+            id: 'monkey_config', 
+            name: 'Monkey Configuration', 
+            description: 'Configure Android Monkey settings',
+            icon: 'bi-gear'
+        }
     ];
 
     const [activeConfigType, setActiveConfigType] = useState('app_config');
@@ -80,6 +116,19 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp }) => {
             console.error('Error prettifying JSON:', error);
             return json;
         }
+    };
+
+    // Helper function to apply syntax highlighting
+    const applySyntaxHighlighting = () => {
+        if (jsonDisplayRef.current) {
+            hljs.highlightElement(jsonDisplayRef.current);
+        }
+    };
+
+    // Handle CodeMirror value change
+    const handleEditorChange = (value) => {
+        setConfigToUpdate(value);
+        setIsEditing(true);
     };
 
     // Helper function to fetch the current configuration
@@ -200,6 +249,11 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp }) => {
         setIsEditing(true);
     };
 
+    // Apply syntax highlighting when configuration changes
+    useEffect(() => {
+        applySyntaxHighlighting();
+    }, [currentConfig]);
+
     // Effect to fetch the current configuration when the config type or selected app changes
     useEffect(() => {
         if (isOpen && selectedApp) {
@@ -213,13 +267,13 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp }) => {
         <div className="config-panel-overlay">
             <div className="config-panel-container">
                 <div className="config-panel-header">
-                    <h2>Configuration Panel</h2>
+                    <h2><i className="bi bi-gear-fill me-2"></i>Configuration Manager</h2>
                     <button className="close-button" onClick={onClose}>×</button>
                 </div>
                 
                 <div className="config-panel-content">
                     <div className="config-types-sidebar">
-                        <h3>Configuration Types</h3>
+                        <h3><i className="bi bi-list-check me-2"></i>Configuration Types</h3>
                         <ul>
                             {configTypes.map(type => (
                                 <li 
@@ -227,7 +281,10 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp }) => {
                                     className={activeConfigType === type.id ? 'active' : ''}
                                     onClick={() => handleConfigTypeChange(type.id)}
                                 >
-                                    <span>{type.name}</span>
+                                    <div className="d-flex align-items-center">
+                                        <i className={`bi ${type.icon} me-2`}></i>
+                                        <span>{type.name}</span>
+                                    </div>
                                     <p className="config-type-description">{type.description}</p>
                                 </li>
                             ))}
@@ -235,51 +292,74 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp }) => {
                     </div>
                     
                     <div className="config-editor">
-                        <h3>{configTypes.find(t => t.id === activeConfigType)?.name || 'Configuration'}</h3>
-                        <p>Selected App: <strong>{selectedApp}</strong></p>
+                        <div className="d-flex align-items-center mb-3">
+                            <i className={`bi ${configTypes.find(t => t.id === activeConfigType)?.icon} me-2 fs-4`}></i>
+                            <h3 className="mb-0">{configTypes.find(t => t.id === activeConfigType)?.name || 'Configuration'}</h3>
+                        </div>
+                        
+                        <div className="d-flex align-items-center mb-4">
+                            <span className="badge bg-primary me-2">App</span>
+                            <p className="mb-0">{selectedApp}</p>
+                        </div>
                         
                         {updateStatus.message && (
                             <div className={`alert ${updateStatus.type === 'success' ? 'alert-success' : 'alert-danger'}`}>
+                                <i className={`bi ${updateStatus.type === 'success' ? 'bi-check-circle' : 'bi-exclamation-triangle'} me-2`}></i>
                                 {updateStatus.message}
                             </div>
                         )}
                         
                         <div className="config-sections">
                             <div className="current-config">
-                                <h4>Current Configuration</h4>
+                                <div className="d-flex align-items-center mb-3">
+                                    <i className="bi bi-code-square me-2"></i>
+                                    <h4 className="mb-0">Current Configuration</h4>
+                                </div>
+                                
                                 {isLoading ? (
-                                    <div className="text-center">
-                                        <div className="spinner-border" role="status">
+                                    <div className="text-center p-4">
+                                        <div className="spinner-border text-primary" role="status">
                                             <span className="visually-hidden">Loading...</span>
                                         </div>
+                                        <p className="mt-2 text-muted">Loading configuration...</p>
                                     </div>
                                 ) : (
-                                    <pre className="config-json">
-                                        {currentConfig || 'No configuration found'}
-                                    </pre>
+                                    <div className="json-container">
+                                        <pre className="config-json">
+                                            <code ref={jsonDisplayRef} className="language-json">
+                                                {currentConfig || 'No configuration found for this app.'}
+                                            </code>
+                                        </pre>
+                                    </div>
                                 )}
                             </div>
                             
                             <div className="config-update">
-                                <div className="d-flex justify-content-between align-items-center mb-2">
-                                    <h4>Update Configuration</h4>
+                                <div className="d-flex justify-content-between align-items-center mb-3">
+                                    <div className="d-flex align-items-center">
+                                        <i className="bi bi-pencil-square me-2"></i>
+                                        <h4 className="mb-0">Update Configuration</h4>
+                                    </div>
                                     <button 
-                                        className="btn btn-sm btn-outline-secondary" 
+                                        className="btn btn-sm btn-outline-secondary"
                                         onClick={loadSampleConfig}
                                     >
+                                        <i className="bi bi-file-earmark-code me-1"></i>
                                         Load Sample
                                     </button>
                                 </div>
-                                <textarea
-                                    className="form-control config-textarea"
-                                    value={configToUpdate}
-                                    onChange={(e) => {
-                                        setConfigToUpdate(e.target.value);
-                                        setIsEditing(true);
-                                    }}
-                                    rows={12}
-                                    placeholder={`Enter new ${activeConfigType} configuration as JSON...`}
-                                ></textarea>
+                                
+                                <div className="json-editor-container">
+                                    <CodeMirror
+                                        value={configToUpdate}
+                                        height="300px"
+                                        extensions={[jsonLanguage()]}
+                                        onChange={handleEditorChange}
+                                        theme="light"
+                                        placeholder={`Enter new ${activeConfigType} configuration as JSON...`}
+                                        className="json-editor"
+                                    />
+                                </div>
                                 
                                 <div className="d-flex justify-content-end mt-3">
                                     <button 
@@ -292,7 +372,12 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp }) => {
                                                 <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
                                                 Updating...
                                             </>
-                                        ) : 'Update Configuration'}
+                                        ) : (
+                                            <>
+                                                <i className="bi bi-cloud-upload me-2"></i>
+                                                Update Configuration
+                                            </>
+                                        )}
                                     </button>
                                 </div>
                             </div>
