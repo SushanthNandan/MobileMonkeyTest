@@ -1414,37 +1414,6 @@ function Dashboard() {
                                     )}
                                 </div>
                                 
-                                {/* Display test status if available */}
-                                {selectedRunStatus && 
-                 // Only show when BOTH are running OR BOTH are not running
-                 ((monkeyStatus.isRunning && selectedRunStatus.status === 'RUNNING') || 
-                  (!monkeyStatus.isRunning && selectedRunStatus.status !== 'RUNNING')) &&(
-                                    <div className="mt-3">
-                                        <div className="d-flex align-items-center">
-                                            <span className="me-2">Monkey Test Status:</span>
-                                            <span className="me-2">
-                                                {selectedRunStatus.status} {getStatusIcon(selectedRunStatus.status)}
-                                            </span>
-                                            
-                                            {/* Show "View Details" button for failed tests */}
-                                            {selectedRunStatus.status === 'FAILED' && selectedRunStatus.crashInfo && (
-                                                <button 
-                                                    className="btn btn-sm btn-outline-danger ms-3"
-                                                    onClick={viewCrashDetails}
-                                                    disabled={!selectedRunStatus.crashInfo}
-                                                >
-                                                    View Crash Details
-                                                </button>
-                                            )}
-                                        </div>
-                                        
-                                        {/* Show test timestamp */}
-                                        <div className="text-muted small mt-1">
-                                            Updated: {formatDateToIST(selectedRunStatus.timestamp)}
-                                        </div>
-                                    </div>
-                                )}
-                                
                                 {/* Live updating indicator */}
                                 {liveUpdating && (
                                     <div className="mt-2 d-flex align-items-center text-info">
@@ -1847,7 +1816,183 @@ function Dashboard() {
                     </div>
                 )}
 
-                {/* ... existing overlays and other UI elements */}
+                {/* AI Summary Overlay */}
+                {showOverlay && (
+                    <div className="overlay">
+                        <div className="overlay-content">
+                            <h5>AI Summary</h5>
+                            <pre>{aiSummary || 'No summary available.'}</pre>
+                            <button className="btn btn-secondary" onClick={handleCloseOverlay}>
+                                Close
+                            </button>
+                        </div>
+                    </div>
+                )}
+                
+                {/* Logs Overlay */}
+                {showLogsOverlay && (
+                    <div className="overlay">
+                        <div className="overlay-content" style={{ maxWidth: '800px', maxHeight: '90vh' }}>
+                            <div className="d-flex justify-content-between align-items-center mb-3">
+                                <h4>Logs & Recordings</h4>
+                                <button className="btn-close" onClick={handleCloseLogsOverlay}></button>
+                            </div>
+                            
+                            {logFiles.length === 0 ? (
+                                <div className="text-center py-4">
+                                    <i className="bi bi-file-earmark-x fs-1 text-muted mb-3"></i>
+                                    <p className="lead">No log files found for this test run.</p>
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="d-flex justify-content-end mb-3">
+                                        <button 
+                                            className="btn btn-success btn-sm"
+                                            onClick={downloadCompleteReport}
+                                        >
+                                            <i className="bi bi-file-earmark-zip me-1"></i> Download All as ZIP
+                                        </button>
+                                    </div>
+                                    
+                                    <div className="table-responsive">
+                                        <table className="table table-hover">
+                                            <thead className="table-light">
+                                                <tr>
+                                                    <th>File Type</th>
+                                                    <th>Timestamp</th>
+                                                    <th>Size</th>
+                                                    <th>Actions</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {logFiles.map((file, index) => (
+                                                    <tr key={index}>
+                                                        <td>
+                                                            {file.isRecording ? (
+                                                                <i className="bi bi-film text-danger me-2"></i>
+                                                            ) : (
+                                                                <i className="bi bi-file-text text-primary me-2"></i>
+                                                            )}
+                                                            {file.isRecording ? 'Screen Recording' : formatLogFileDisplay(file)}
+                                                        </td>
+                                                        <td>
+                                                            <small className="text-muted">
+                                                                {file.isRecording ? 'Video' : formatLogFilenameToIST(file.name)}
+                                                            </small>
+                                                        </td>
+                                                        <td>
+                                                            <small className="text-muted">
+                                                                {file.isRecording ? 'Video' : `${Math.round(file.size / 1024)} KB`}
+                                                            </small>
+                                                        </td>
+                                                        <td>
+                                                            <div className="btn-group btn-group-sm">
+                                                                <button 
+                                                                    className="btn btn-primary"
+                                                                    onClick={() => downloadLogFile(file.path, file.isRecording)}
+                                                                    title="Download file"
+                                                                >
+                                                                    <i className="bi bi-download"></i>
+                                                                </button>
+                                                                
+                                                                {file.isRecording ? (
+                                                                    <button 
+                                                                        className="btn btn-info"
+                                                                        onClick={() => window.open(`${config.apiUrl}/api/recordings/view?runId=${encodeURIComponent(file.path.split('/')[0])}&filename=${encodeURIComponent(file.path.split('/')[1])}`, '_blank')}
+                                                                        title="View recording"
+                                                                    >
+                                                                        <i className="bi bi-play-fill"></i> View
+                                                                    </button>
+                                                                ) : (
+                                                                    <button 
+                                                                        className="btn btn-info"
+                                                                        onClick={() => viewLogFile(file.path, formatLogFileDisplay(file))}
+                                                                        title="View log content"
+                                                                    >
+                                                                        <i className="bi bi-eye"></i> View
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <p className="text-muted small">All timestamps displayed in Indian Standard Time (UTC+5:30)</p>
+                                </>
+                            )}
+                            
+                            <div className="text-end mt-3">
+                                <button className="btn btn-secondary" onClick={handleCloseLogsOverlay}>
+                                    Close
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+                
+                {/* Log Content Viewer Overlay */}
+                {showLogContent && (
+                    <div className="overlay">
+                        <div className="overlay-content" style={{ maxWidth: '90%', maxHeight: '90vh' }}>
+                            <div className="d-flex justify-content-between align-items-center mb-3">
+                                <h5>Log Content: {selectedLogName}</h5>
+                                <button className="btn-close" onClick={handleCloseLogContent}></button>
+                            </div>
+                            {loadingLogContent ? (
+                                <div className="text-center p-5">
+                                    <div className="spinner-border" role="status">
+                                        <span className="visually-hidden">Loading...</span>
+                                    </div>
+                                    <p className="mt-2">Loading log content...</p>
+                                </div>
+                            ) : (
+                                <div className="log-content-container">
+                                    <pre className="p-3 bg-light" style={{ maxHeight: '70vh', overflow: 'auto' }}>
+                                        {selectedLogContent}
+                                    </pre>
+                                </div>
+                            )}
+                            <div className="text-end mt-3">
+                                <button className="btn btn-secondary" onClick={handleCloseLogContent}>
+                                    Close
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+                
+                {/* Crash Info Overlay */}
+                {showCrashInfo && selectedRunStatus && selectedRunStatus.crashInfo && (
+                    <div className="overlay">
+                        <div className="overlay-content">
+                            <h4 className="text-danger mb-4">Crash Details</h4>
+                            <div className="text-left">
+                                <p><strong>Screen:</strong> {selectedRunStatus.crashInfo.screen}</p>
+                                <p><strong>Detected Keywords:</strong> {selectedRunStatus.crashInfo.detectedKeywords}</p>
+                                <div className="mt-3 mb-3">
+                                    <h5>Crash Text:</h5>
+                                    <pre className="text-danger bg-light p-3">{selectedRunStatus.crashInfo.crashText}</pre>
+                                </div>
+                                {selectedRunStatus.crashInfo.screenshotPath && (
+                                    <div>
+                                        <h5>Crash Screenshot:</h5>
+                                        <img 
+                                            src={`/images/${selectedDirectory}/crash_${selectedRunStatus.crashInfo.screenshotPath.split('crash_')[1] || '0.png'}`}
+                                            alt="Crash Screenshot" 
+                                            className="img-fluid rounded mb-3" 
+                                            style={{ maxWidth: '100%', maxHeight: '400px' }}
+                                        />
+                                    </div>
+                                )}
+                            </div>
+                            <button className="btn btn-secondary mt-3" onClick={handleCloseCrashOverlay}>
+                                Close
+                            </button>
+                        </div>
+                    </div>
+                )}
             </div>
         
             <div className="container mt-5">
