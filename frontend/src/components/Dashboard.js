@@ -2026,205 +2026,99 @@ function Dashboard() {
                     </div> 
                 )}
 
-                {/* AI Summary Overlay */}
-                {showOverlay && (
-                    <div className="overlay">
-                        <div className="overlay-content">
-                            <h5>AI Summary</h5>
-                            <pre>{aiSummary || 'No summary available.'}</pre> {/* Use <pre> for formatted text */}
-                            <button className="btn btn-secondary" onClick={handleCloseOverlay}>
-                                Close
-                            </button>
+                {/* Performance Statistics */}
+                {data.length > 0 && (
+                    <div className="card mb-4">
+                        <div className="card-header">
+                            <h5 className="mb-0">Performance Statistics</h5>
                         </div>
-                    </div>
-                )}
-                
-                {/* Logs Overlay */}
-                {showLogsOverlay && (
-                    <div className="overlay">
-                        <div className="overlay-content" style={{ maxWidth: '800px', maxHeight: '90vh' }}>
-                            <div className="d-flex justify-content-between align-items-center mb-3">
-                                <h4>Logs & Recordings</h4>
-                                <button className="btn-close" onClick={handleCloseLogsOverlay}></button>
-                            </div>
-                            
-                            {logFiles.length === 0 ? (
-                                <div className="text-center py-4">
-                                    <i className="bi bi-file-earmark-x fs-1 text-muted mb-3"></i>
-                                    <p className="lead">No log files found for this test run.</p>
-                                </div>
-                            ) : (
-                                <>
-                                    <div className="d-flex justify-content-end mb-3">
-                                        <button 
-                                            className="btn btn-success btn-sm"
-                                            onClick={downloadCompleteReport}
-                                        >
-                                            <i className="bi bi-file-earmark-zip me-1"></i> Download All as ZIP
-                                        </button>
-                                    </div>
-                                    
-                                    <div className="table-responsive">
-                                        <table className="table table-hover">
-                                            <thead className="table-light">
-                                                <tr>
-                                                    <th>File Type</th>
-                                                    <th>Timestamp</th>
-                                                    <th>Size</th>
-                                                    <th>Actions</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {logFiles.map((file, index) => (
-                                                    <tr key={index}>
-                                                        <td>
-                                                            {file.isRecording ? (
-                                                                <i className="bi bi-film text-danger me-2"></i>
-                                                            ) : (
-                                                                <i className="bi bi-file-text text-primary me-2"></i>
-                                                            )}
-                                                            {file.isRecording ? 'Screen Recording' : formatLogFileDisplay(file)}
-                                                        </td>
-                                                        <td>
-                                                            <small className="text-muted">
-                                                                {file.isRecording ? 'Video' : formatLogFilenameToIST(file.name)}
-                                                            </small>
-                                                        </td>
-                                                        <td>
-                                                            <small className="text-muted">
-                                                                {file.isRecording ? 'Video' : `${Math.round(file.size / 1024)} KB`}
-                                                            </small>
-                                                        </td>
-                                                        <td>
-                                                            <div className="btn-group btn-group-sm">
-                                                                <button 
-                                                                    className="btn btn-primary"
-                                                                    onClick={() => downloadLogFile(file.path, file.isRecording)}
-                                                                    title="Download file"
-                                                                >
-                                                                    <i className="bi bi-download"></i>
-                                                                </button>
-                                                                
-                                                                {file.isRecording ? (
-                                                                    <button 
-                                                                        className="btn btn-info"
-                                                                        onClick={() => window.open(`${config.apiUrl}/api/recordings/view?runId=${encodeURIComponent(file.path.split('/')[0])}&filename=${encodeURIComponent(file.path.split('/')[1])}`, '_blank')}
-                                                                        title="View recording"
-                                                                    >
-                                                                        <i className="bi bi-play-fill"></i> View
-                                                                    </button>
-                                                                ) : (
-                                                                    <button 
-                                                                        className="btn btn-info"
-                                                                        onClick={() => viewLogFile(file.path, formatLogFileDisplay(file))}
-                                                                        title="View log content"
-                                                                    >
-                                                                        <i className="bi bi-eye"></i> View
-                                                                    </button>
-                                                                )}
-                                                            </div>
-                                                        </td>
-                                                    </tr>
-                                                ))}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                    <p className="text-muted small">All timestamps displayed in Indian Standard Time (UTC+5:30)</p>
-                                </>
-                            )}
-                            
-                            <div className="text-end mt-3">
-                                <button className="btn btn-secondary" onClick={handleCloseLogsOverlay}>
-                                    Close
-                                </button>
+                        <div className="card-body">
+                            <div className="table-responsive">
+                                <table className="table table-bordered table-striped">
+                                    <thead className="table-dark">
+                                        <tr>
+                                            <th>Metric</th>
+                                            <th>Average</th>
+                                            <th>Minimum</th>
+                                            <th>Maximum</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td><strong>CPU Usage (%)</strong></td>
+                                            <td>
+                                                {(data.reduce((sum, item) => sum + parseFloat(item.cpu), 0) / data.length).toFixed(2)}
+                                            </td>
+                                            <td>
+                                                {Math.min(...data.map(item => parseFloat(item.cpu))).toFixed(2)}
+                                            </td>
+                                            <td>
+                                                {Math.max(...data.map(item => parseFloat(item.cpu))).toFixed(2)}
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Memory Usage (MB)</strong></td>
+                                            <td>
+                                                {(data.reduce((sum, item) => sum + parseFloat(item.memory), 0) / data.length).toFixed(2)}
+                                            </td>
+                                            <td>
+                                                {Math.min(...data.map(item => parseFloat(item.memory))).toFixed(2)}
+                                            </td>
+                                            <td>
+                                                {Math.max(...data.map(item => parseFloat(item.memory))).toFixed(2)}
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Frame Rate (FPS)</strong></td>
+                                            <td>
+                                                {(data.reduce((sum, item) => sum + parseFloat(item.frameRate), 0) / data.length).toFixed(2)}
+                                            </td>
+                                            <td>
+                                                {Math.min(...data.map(item => parseFloat(item.frameRate))).toFixed(2)}
+                                            </td>
+                                            <td>
+                                                {Math.max(...data.map(item => parseFloat(item.frameRate))).toFixed(2)}
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
                             </div>
                         </div>
                     </div>
                 )}
-                
-                {/* Log Content Viewer Overlay */}
-                {showLogContent && (
-                    <div className="overlay">
-                        <div className="overlay-content" style={{ maxWidth: '90%', maxHeight: '90vh' }}>
-                            <div className="d-flex justify-content-between align-items-center mb-3">
-                                <h5>Log Content: {selectedLogName}</h5>
-                                <button className="btn-close" onClick={handleCloseLogContent}></button>
-                            </div>
-                            {loadingLogContent ? (
-                                <div className="text-center p-5">
-                                    <div className="spinner-border" role="status">
-                                        <span className="visually-hidden">Loading...</span>
-                                    </div>
-                                    <p className="mt-2">Loading log content...</p>
-                                </div>
-                            ) : (
-                                <div className="log-content-container">
-                                    <pre className="p-3 bg-light" style={{ maxHeight: '70vh', overflow: 'auto' }}>
-                                        {selectedLogContent}
-                                    </pre>
-                                </div>
-                            )}
-                            <div className="text-end mt-3">
-                                <button className="btn btn-secondary" onClick={handleCloseLogContent}>
-                                    Close
-                                </button>
+
+                {/* Real-Time Data - Updated to match Performance Statistics styling */}
+                {data.length > 0 && (
+                    <div className="card mb-4">
+                        <div className="card-header">
+                            <h5 className="mb-0">Real-Time Data</h5>
+                        </div>
+                        <div className="card-body">
+                            <div className="table-responsive">
+                                <table className="table table-bordered table-striped">
+                                    <thead className="table-dark">
+                                        <tr>
+                                            <th>Timestamp (IST)</th>
+                                            <th>CPU</th>
+                                            <th>Memory</th>
+                                            <th>Frame Rate</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {data.map((item, index) => (
+                                            <tr key={index}>
+                                                <td>{formatDateToIST(item.timestamp)}</td>
+                                                <td>{item.cpu}</td>
+                                                <td>{item.memory}</td>
+                                                <td>{item.frameRate}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
                             </div>
                         </div>
                     </div>
                 )}
-                
-                {/* Crash Info Overlay */}
-                {showCrashInfo && selectedRunStatus && selectedRunStatus.crashInfo && (
-                    <div className="overlay">
-                        <div className="overlay-content">
-                            <h4 className="text-danger mb-4">Crash Details</h4>
-                            <div className="text-left">
-                                <p><strong>Screen:</strong> {selectedRunStatus.crashInfo.screen}</p>
-                                <p><strong>Detected Keywords:</strong> {selectedRunStatus.crashInfo.detectedKeywords}</p>
-                                <div className="mt-3 mb-3">
-                                    <h5>Crash Text:</h5>
-                                    <pre className="text-danger bg-light p-3">{selectedRunStatus.crashInfo.crashText}</pre>
-                                </div>
-                                {selectedRunStatus.crashInfo.screenshotPath && (
-                                    <div>
-                                        <h5>Crash Screenshot:</h5>
-                                        <img 
-                                            src={`/images/${selectedDirectory}/crash_${selectedRunStatus.crashInfo.screenshotPath.split('crash_')[1] || '0.png'}`}
-                                            alt="Crash Screenshot" 
-                                            className="img-fluid rounded mb-3" 
-                                            style={{ maxWidth: '100%', maxHeight: '400px' }}
-                                        />
-                                    </div>
-                                )}
-                            </div>
-                            <button className="btn btn-secondary mt-3" onClick={handleCloseCrashOverlay}>
-                                Close
-                            </button>
-                        </div>
-                    </div>
-                )}
-                
-                <h3 className="mb-3">Real-Time Data</h3>
-                <table className="table table-striped table-bordered">
-                    <thead className="thead-dark">
-                        <tr>
-                            <th>Timestamp (IST)</th>
-                            <th>CPU</th>
-                            <th>Memory</th>
-                            <th>Frame Rate</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {data.map((item, index) => (
-                            <tr key={index}>
-                                <td>{formatDateToIST(item.timestamp)}</td>
-                                <td>{item.cpu}</td>
-                                <td>{item.memory}</td>
-                                <td>{item.frameRate}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
             </div>
         </>
     );
