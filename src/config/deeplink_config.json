@@ -20,5 +20,19 @@
             "rummycircle://settings",
             "rummycircle://games"
         ]
+    },
+    "my11circle-prod": {
+        "deeplinks": [
+            "https://www.my11circle.com/lobby/",
+            "https://www.my11circle.com/lobby/addcash/",
+            "https://www.my11circle.com/lobby/gotorummy/",
+            "https://www.my11circle.com/lobby/baf/",
+            "https://www.my11circle.com/lobby/create-team/1",
+            "https://www.my11circle.com/lobby/myAccount/",
+            "https://www.my11circle.com/lobby/gotomyc/",
+            "https://www.my11circle.com/lobby/smartWin/",
+            "https://www.my11circle.com/lobby/vipLanding/",
+            "https://www.my11circle.com/lobby/bonuscash/"
+        ]
     }
 }

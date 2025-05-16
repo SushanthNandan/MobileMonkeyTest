@@ -76,7 +76,6 @@ async function attemptRecovery(currentScreen) {
 // Function to update test status in database
 async function updateTestStatus(status, crashInfo = null) {
     try {
-        console.log(`Updating test status to: ${status}`);
         
         // Process crashInfo if it contains a recording path
         if (crashInfo && crashInfo.recordingPath) {
@@ -95,8 +94,10 @@ async function updateTestStatus(status, crashInfo = null) {
             timestamp: new Date(),
             crashInfo
         };
-        
-        await axios.post(`${API_URL}/api/test-status`, data);
+        const apiUrl = process.env.REACT_APP_API_URL || 'WRONG_URL';
+        console.log(`Updating test status to: ${status} ${apiUrl}`);
+
+        await axios.post(`${apiUrl}/api/test-status`, data);
         console.log(`Test status updated to ${status} successfully`);
     } catch (error) {
         console.error(`Failed to update test status for ${API_URL}:`, error.message);

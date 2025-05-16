@@ -1,6 +1,6 @@
 {
     "seed": "1",
-    "throttle": "500",
+    "throttle": "400",
     "event-count": "10000",
     "pct-syskeys": "2",
     "pct-touch": "25",
