@@ -53,6 +53,7 @@ function Dashboard() {
     const [liveUpdating, setLiveUpdating] = useState(false); // Track if live updates are happening
     const [testDuration, setTestDuration] = useState(2); // Default test duration in minutes
     const [showConfigPanel, setShowConfigPanel] = useState(false); // Add this line for ConfigPanel visibility
+    const [timeRemaining, setTimeRemaining] = useState(null); // Add state for countdown timer
     const [apkFiles, setApkFiles] = useState([]);
     const [selectedApk, setSelectedApk] = useState('');
     const [showApkModal, setShowApkModal] = useState(false);
@@ -61,7 +62,9 @@ function Dashboard() {
     const [uploadError, setUploadError] = useState('');
     const [uploadSuccess, setUploadSuccess] = useState('');
     const [deletingApkId, setDeletingApkId] = useState(null);
+    const [manualApkVersion, setManualApkVersion] = useState(''); // Add state for manual APK version
     const [showTestModal, setShowTestModal] = useState(false);
+    const [showVersionModal, setShowVersionModal] = useState(false); // Add state for version input modal
     const [selectedTest, setSelectedTest] = useState('');
     const [availableTests, setAvailableTests] = useState([]);
     const [isLoadingTests, setIsLoadingTests] = useState(false);
@@ -152,6 +155,22 @@ function Dashboard() {
             });
             
             setTestStatus(response.data.testStatus || { isRunning: false, type: null, status: null });
+
+            // Initialize timer if monkey is running and we have a timeout
+            if (response.data.monkeyStatus?.isRunning && response.data.timeout && timeRemaining === null) {
+                // Check if we have a startTime to calculate remaining time
+                if (response.data.monkeyStatus?.startTime) {
+                    const startTime = new Date(response.data.monkeyStatus.startTime);
+                    const currentTime = new Date();
+                    const elapsedSeconds = Math.floor((currentTime - startTime) / 1000);
+                    const totalSeconds = response.data.timeout * 60;
+                    const remainingSeconds = Math.max(0, totalSeconds - elapsedSeconds);
+                    setTimeRemaining(remainingSeconds);
+                } else {
+                    // If no startTime, use the full duration
+                    setTimeRemaining(response.data.timeout * 60);
+                }
+            }
             
             console.log('Test status:', testStatus);
             // If monkey is running, always select the most recent directory
@@ -570,9 +589,15 @@ function Dashboard() {
         setShowMonkeyOptions(true);
     };
 
+    // Modified to open the version modal instead of starting directly
+    const handleInstalledAppButtonClick = () => {
+        setShowMonkeyOptions(false);
+        setShowVersionModal(true);
+    };
+
     // Function to start monkey on already installed app
     const startMonkeyOnInstalledApp = async () => {
-        setShowMonkeyOptions(false);
+        setShowVersionModal(false);
         
         // Check if a package name is available
         const packageName = appConfigs[selectedApp]?.packageName;
@@ -582,7 +607,7 @@ function Dashboard() {
         }
         
         // Confirm with user
-        if (!window.confirm(`Are you sure you want to run Monkey on the already installed app with package '${packageName}'? Make sure the app is already installed on the device.`)) {
+        if (!window.confirm(`Are you sure you want to run Monkey on the already installed app with package '${packageName}' (Version: ${manualApkVersion || 'Not specified'})? Make sure the app is already installed on the device.`)) {
             return;
         }
         
@@ -602,7 +627,9 @@ function Dashboard() {
                 timeout: testDuration,
                 deviceId: selectedDevice,
                 runTest: false,
-                testData: {} // Empty test data for installed app
+                testData: {
+                    apkPath: manualApkVersion || 'No version specified' // Pass the manual APK version
+                }
             });
             
             if (response.data.success) {
@@ -614,6 +641,9 @@ function Dashboard() {
         } catch (error) {
             console.error('Failed to start monkey on installed app:', error);
         }
+        
+        // Reset manual version after starting
+        setManualApkVersion('');
     };
 
     // Function to open test selection and setup
@@ -1098,6 +1128,57 @@ function Dashboard() {
         window.open(`${config.apiUrl}/api/download-report/${selectedDirectory}`, '_blank');
     };
 
+    // Add useEffect for countdown timer
+    useEffect(() => {
+        let timerInterval = null;
+        
+        // Initialize timer when monkey starts running
+        if (monkeyStatus.isRunning && !timeRemaining && monkeyStatus.timeout) {
+            // Set initial time in seconds
+            const initialTimeInSeconds = monkeyStatus.timeout * 60;
+            setTimeRemaining(initialTimeInSeconds);
+            
+            // Set up the countdown timer
+            timerInterval = setInterval(() => {
+                setTimeRemaining(prevTime => {
+                    if (prevTime <= 1) {
+                        clearInterval(timerInterval);
+                        return 0;
+                    }
+                    return prevTime - 1;
+                });
+            }, 1000);
+        }
+        
+        // Reset timer when monkey stops
+        if (!monkeyStatus.isRunning && timeRemaining !== null) {
+            setTimeRemaining(null);
+        }
+        
+        // Cleanup interval on unmount or when dependencies change
+        return () => {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+            }
+        };
+    }, [monkeyStatus.isRunning, monkeyStatus.timeout, timeRemaining]);
+
+    // Function to format seconds into MM:SS
+    const formatTimeRemaining = (seconds) => {
+        if (!seconds && seconds !== 0) return "--:--";
+        const minutes = Math.floor(seconds / 60);
+        const remainingSeconds = seconds % 60;
+        return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
+    };
+
+    // Poll for monkey status updates
+    useEffect(() => {
+        checkMonkeyStatus();
+        
+        const intervalId = setInterval(checkMonkeyStatus, 1000); // Poll every 1 second for smoother countdown
+        return () => clearInterval(intervalId);
+    }, []);
+
     return (
         <>
             <Navbar />
@@ -1281,6 +1362,11 @@ function Dashboard() {
                                         {monkeyStatus.isRunning && (
                                             <span className="ms-3">
                                                 <strong>Duration:</strong> {monkeyStatus.timeout || testDuration} minutes
+                                                {timeRemaining !== null && (
+                                                    <span className="ms-2 badge bg-info">
+                                                        Remaining: {formatTimeRemaining(timeRemaining)}
+                                                    </span>
+                                                )}
                                             </span>
                                         )}
                                     </div>
@@ -1303,6 +1389,11 @@ function Dashboard() {
                                                         {testStatus.status}
                                                     </span></span>
                                                 )}
+                                                {timeRemaining !== null && testStatus.isRunning && (
+                                                    <span className="ms-2 badge bg-info">
+                                                        Time remaining: {formatTimeRemaining(timeRemaining)}
+                                                    </span>
+                                                )}
                                                 {testStatus.error && (
                                                     <div className="mt-1 text-danger">
                                                         <small>Error: {testStatus.error}</small>
@@ -1322,14 +1413,6 @@ function Dashboard() {
                                         </div>
                                     )}
                                 </div>
-                                
-                                {/* Display selected APK if any */}
-                                {selectedApk && (
-                                    <div className="mt-2">
-                                        <span className="badge bg-success me-2">APK Selected</span>
-                                        <span>{apkFiles.find(apk => apk.id === selectedApk)?.name || 'Unknown APK'}</span>
-                                    </div>
-                                )}
                                 
                                 {/* Display test status if available */}
                                 {selectedRunStatus && 
@@ -1692,7 +1775,7 @@ function Dashboard() {
                                 <div className="d-grid gap-3">
                                     <button 
                                         className="btn btn-lg btn-outline-primary btn-monkey-option"
-                                        onClick={startMonkeyOnInstalledApp}
+                                        onClick={handleInstalledAppButtonClick}
                                     >
                                         <div className="d-flex flex-column align-items-center">
                                             <i className="bi bi-phone-fill mb-2 fs-2"></i>
@@ -1721,12 +1804,55 @@ function Dashboard() {
                     </div>
                 )}
 
+                {/* Add Version Modal - new separate modal for version input */}
+                {showVersionModal && (
+                    <div className="modal-overlay">
+                        <div className="modal-content" style={{ maxWidth: '500px' }}>
+                            <div className="modal-header">
+                                <h4>Enter App Version</h4>
+                                <button className="close-button" onClick={() => setShowVersionModal(false)}>×</button>
+                            </div>
+                            <div className="modal-body">
+                                <div className="mb-4">
+                                    <label htmlFor="manualApkVersion" className="form-label">App Version (Optional)</label>
+                                    <input
+                                        id="manualApkVersion"
+                                        type="text"
+                                        className="form-control mb-3"
+                                        placeholder="Enter APK version (e.g. 1.2.3)"
+                                        value={manualApkVersion}
+                                        onChange={(e) => setManualApkVersion(e.target.value)}
+                                    />
+                                    <small className="text-muted">
+                                        Enter the version of the already installed app. This helps with tracking tests.
+                                    </small>
+                                </div>
+                                
+                                <div className="d-flex justify-content-end mt-4">
+                                    <button
+                                        className="btn btn-secondary me-2"
+                                        onClick={() => setShowVersionModal(false)}
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        className="btn btn-primary"
+                                        onClick={startMonkeyOnInstalledApp}
+                                    >
+                                        Continue
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
                 {/* ... existing overlays and other UI elements */}
             </div>
         
             <div className="container mt-5">
                 <h1 className="text-center mb-4">Smart Monkey Dashboard</h1>
-                <h3 className="mb-3">Select Directory (Newest First)</h3>
+                <h5 className="mb-3">Select Directory (Newest First)</h5>
                 <input
                     type="text"
                     className="form-control mb-2"
@@ -1742,7 +1868,7 @@ function Dashboard() {
                 )}
                 
                 <div className="d-flex justify-content-between align-items-center mb-2">
-                    <h3 className="mb-3">Select Directory (Newest First)</h3>
+                    <h5 className="mb-3">Select Directory (Newest First)</h5>
                     {directories.length > 0 && (
                         <button 
                             className="btn btn-danger" 
