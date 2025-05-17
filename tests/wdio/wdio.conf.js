@@ -1,5 +1,5 @@
 const path = require('path');
-const { loadAppConfig } = require('../../src/modules/appConfigLoader');
+const { loadAppConfig } = require('../../backend/src/modules/appConfigLoader');
 
 // Get app config from the environment (set by monkeyController)
 const appName = process.env.APP_NAME;

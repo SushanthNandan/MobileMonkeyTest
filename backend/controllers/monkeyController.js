@@ -1,9 +1,9 @@
 const { spawn, exec } = require('child_process');
 const path = require('path');
 const fs = require('fs');
-const { runId } = require('../../src/modules/config');
-const { loadAppConfig } = require('../../src/modules/appConfigLoader');
-const { updateTestStatus } = require('../../src/modules/screenManager');
+const { runId } = require('../src/modules/config');
+const { loadAppConfig } = require('../src/modules/appConfigLoader');
+const { updateTestStatus } = require('../src/modules/screenManager');
 
 // Global state variables
 let monkeyProcess = null;
@@ -308,8 +308,7 @@ const runWdioTest = async (testData) => {
  * Configure and start the monkey process
  */
 const configureAndStartMonkey = async (app, timeout, deviceId, testData) => {
-    let homeDir = path.resolve(process.cwd(), '..');
-    let resolvedLogDir = path.join(homeDir, 'src/monkey_runner.js');
+    let resolvedLogDir = path.resolve(__dirname, '../src/monkey_runner.js');
     console.log(`Resolved Log Directory: ${resolvedLogDir}`);
 
 
@@ -372,7 +371,7 @@ const configureAndStartMonkey = async (app, timeout, deviceId, testData) => {
  */
 const setupMonkeyProcessListeners = (app, deviceId) => {
     monkeyProcess.on('close', (code) => {
-        console.log(`Monkey process exited with code ${code}`);
+        console.log(`Monkey process exited with code ${code} ${runId}`);
         
         // Status update based on exit code
         const statusUpdate = {

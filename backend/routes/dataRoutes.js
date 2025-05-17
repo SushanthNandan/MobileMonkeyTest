@@ -183,7 +183,7 @@ router.post('/update-monkey-config', async (req, res) => {
         }
 
         // Path to monkey_config.json
-        const configFilePath = path.resolve(process.cwd(), '../src/config/monkey_config.json');
+        const configFilePath = path.resolve(process.cwd(), '../backend/src/config/monkey_config.json');
         console.log(`🗂 Monkey config file path: ${configFilePath}`);
 
         if (!fs.existsSync(configFilePath)) {
@@ -213,8 +213,10 @@ router.post('/update-monkey-config', async (req, res) => {
 router.get('/app-config', (req, res) => {
     try {
         // Path to app_config.json
-        const configFilePath = path.resolve(process.cwd(), '../src/config/app_config.json');
+        const configFilePath = path.resolve(process.cwd(), '../backend/src/config/app_config.json');
         
+        console.log(`🗂 App config file path: ${configFilePath}`);
+
         if (!fs.existsSync(configFilePath)) {
             return res.status(404).json({ success: false, error: 'App config file not found.' });
         }
@@ -240,7 +242,7 @@ router.get('/get-config', (req, res) => {
         }
         
         // Path to the requested config file
-        const configFilePath = path.resolve(process.cwd(), `../src/config/${configType}.json`);
+        const configFilePath = path.resolve(process.cwd(), `../backend/src/config/${configType}.json`);
         
         if (!fs.existsSync(configFilePath)) {
             return res.status(404).json({ success: false, error: `Config file ${configType}.json not found.` });
@@ -269,7 +271,7 @@ router.get('/get-crash-config', (req, res) => {
         }
         
         // Path to crash.json
-        const configFilePath = path.resolve(process.cwd(), '../src/config/crash.json');
+        const configFilePath = path.resolve(process.cwd(), '../backend/src/config/crash.json');
         
         if (!fs.existsSync(configFilePath)) {
             return res.status(404).json({ success: false, error: 'Crash config file not found.' });
@@ -292,7 +294,7 @@ router.get('/get-crash-config', (req, res) => {
 router.get('/get-monkey-config', (req, res) => {
     try {
         // Path to monkey_config.json
-        const configFilePath = path.resolve(process.cwd(), '../src/config/monkey_config.json');
+        const configFilePath = path.resolve(process.cwd(), '../backend/src/config/monkey_config.json');
         
         if (!fs.existsSync(configFilePath)) {
             return res.status(404).json({ success: false, error: 'Monkey config file not found.' });

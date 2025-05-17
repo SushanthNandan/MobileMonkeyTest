@@ -2,8 +2,10 @@ const fs = require('fs');
 const path = require('path');
 
 function loadAppConfig() {
-    const appConfigs = JSON.parse(fs.readFileSync(path.join(__dirname, '../config/app_config.json'), 'utf8'));
 
+    console.log(`Loading app config from: ${path.join(__dirname, '../config/app_config.json')}`);
+    const appConfigs = JSON.parse(fs.readFileSync(path.join(__dirname, '../config/app_config.json'), 'utf8'));
+    console.log(`App configs: ${appConfigs}`);
     // Get the app flag from the terminal (e.g., `node monkey_runner.js --app=my11circle`)
     const args = process.argv.slice(2);
     const appFlag = args.find(arg => arg.startsWith('--app=')) || '--app=my11circle-prod';

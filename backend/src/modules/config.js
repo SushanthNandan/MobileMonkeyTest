@@ -27,6 +27,7 @@ const runId = `monkey_run_${correctedTimestamp}_${deviceId}_${appConfig.packageN
 
 const SS_PATH = path.resolve(process.cwd(), `../frontend/public/images/${runId}`);
 
+console.log(`SS_PATH: ${SS_PATH}`);
 // Ensure the screenshots directory exists
 if (!fs.existsSync(SS_PATH)) {
     fs.mkdirSync(SS_PATH, { recursive: true });
