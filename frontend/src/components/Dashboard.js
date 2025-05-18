@@ -1352,6 +1352,47 @@ function Dashboard() {
         return () => clearInterval(intervalId);
     }, []);
 
+    // Add useEffect for product-specific app selection
+    useEffect(() => {
+        // Get current product from localStorage
+        const currentProduct = localStorage.getItem('productName');
+        
+        if (currentProduct) {
+            console.log('Checking app selection for product:', currentProduct);
+            
+            // Get all apps that match the current product
+            const productSpecificApps = Object.keys(appConfigs).filter(app => 
+                app.toLowerCase().startsWith(currentProduct.toLowerCase())
+            );
+            
+            // If we have product-specific apps and current selection doesn't match
+            if (productSpecificApps.length > 0 && 
+                !selectedApp?.toLowerCase().startsWith(currentProduct.toLowerCase())) {
+                
+                console.log(`Current app ${selectedApp} doesn't match product ${currentProduct}`);
+                
+                // Try to get previously selected app for this product
+                const savedProductApp = localStorage.getItem(`lastSelectedApp_${currentProduct}`);
+                
+                if (savedProductApp && savedProductApp.toLowerCase().startsWith(currentProduct.toLowerCase())) {
+                    console.log(`Using saved product-specific app: ${savedProductApp}`);
+                    setSelectedApp(savedProductApp);
+                } else {
+                    // Use first matching app as fallback
+                    console.log(`Using first product-specific app: ${productSpecificApps[0]}`);
+                    setSelectedApp(productSpecificApps[0]);
+                }
+                
+                // Clear conflicting settings
+                if (currentProduct === 'rummycircle') {
+                    localStorage.removeItem('lastSelectedApp_my11circle');
+                } else if (currentProduct === 'my11circle') {
+                    localStorage.removeItem('lastSelectedApp_rummycircle');
+                }
+            }
+        }
+    }, [localStorage.getItem('productName'), appConfigs]); // Re-run when product or available apps change
+
     return (
         <>
             <Navbar />

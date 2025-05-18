@@ -145,7 +145,7 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp, productName }) => {
             currentProduct,
             selectedApp,
             productSpecificStorage: currentProduct ? 
-              localStorage.getItem(`lastSelectedApp_${currentProduct}`) : 'N/A',
+                localStorage.getItem(`lastSelectedApp_${currentProduct}`) : 'N/A',
             genericStorage: localStorage.getItem('lastSelectedApp')
         });
         
@@ -194,12 +194,12 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp, productName }) => {
             
             // Extract the product name from the app name (e.g., "my11circle-prod" → "my11circle")
             // This assumes that app names follow the pattern "productname-environment"
-            const productName = appToUse.split('-')[0];
-            console.log(`Using product name: ${productName} derived from app: ${appToUse}`);
+            const productFromApp = currentProduct || appToUse.split('-')[0];
+            console.log(`Using product name: ${productFromApp} derived from app: ${appToUse}`);
             
             const response = await axios.get(endpoint, {
                 params: { 
-                    product: productName,
+                    product: productFromApp,
                     configType: activeConfigType === 'crash_config' || activeConfigType === 'monkey_config' ? undefined : activeConfigType,
                     appName: appToUse // Pass the full app name as an additional parameter
                 }
@@ -245,13 +245,25 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp, productName }) => {
         // Get the app selection with product context if available
         let appToUse = selectedApp;
         
-        if (!appToUse && currentProduct) {
-            // Try to get product-specific app selection first
-            appToUse = localStorage.getItem(`lastSelectedApp_${currentProduct}`);
+        if (currentProduct) {
+            // First check if selectedApp matches product
+            const appMatchesProduct = selectedApp?.toLowerCase().startsWith(currentProduct.toLowerCase());
+            
+            if (!appMatchesProduct) {
+                // Try to get product-specific app from localStorage
+                const productSpecificApp = localStorage.getItem(`lastSelectedApp_${currentProduct}`);
+                
+                if (productSpecificApp?.toLowerCase().startsWith(currentProduct.toLowerCase())) {
+                    appToUse = productSpecificApp;
+                } else {
+                    // If no valid app found, use the product name + "-prod" as fallback
+                    appToUse = `${currentProduct.toLowerCase()}-prod`;
+                }
+            }
+        } else if (!appToUse) {
+            // No product context, fall back to generic app selection
+            appToUse = localStorage.getItem('lastSelectedApp') || '';
         }
-        
-        // Fall back to generic app selection if needed
-        appToUse = appToUse || localStorage.getItem('lastSelectedApp') || '';
         
         if (!appToUse || !configToUpdate) return;
         
@@ -272,7 +284,7 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp, productName }) => {
             const endpoint = getApiEndpoint(activeConfigType);
             
             // Extract the product name from the app name
-            const productName = appToUse.split('-')[0];
+            const productName = currentProduct || appToUse.split('-')[0];
             console.log(`Updating config for product: ${productName} derived from app: ${appToUse}`);
             
             // Prepare request data based on config type
@@ -401,19 +413,19 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp, productName }) => {
                                     // Use the productName passed as prop directly, fallback to localStorage
                                     const currentProduct = productName || localStorage.getItem('productName');
                                     
-                                    // Prioritize direct props first, then product-specific storage
-                                    let displayApp = selectedApp;
-                                    
-                                    // If we have a product but no direct selection, use product-specific app
-                                    if (!displayApp && currentProduct) {
+                                    // If we have a product context, only show product-specific app
+                                    if (currentProduct) {
+                                        // Try to get product-specific app first
                                         const productSpecificApp = localStorage.getItem(`lastSelectedApp_${currentProduct}`);
-                                        if (productSpecificApp) {
-                                            displayApp = productSpecificApp;
+                                        if (productSpecificApp?.toLowerCase().startsWith(currentProduct.toLowerCase())) {
+                                            return productSpecificApp;
                                         }
+                                        // Fall back to default product-specific app
+                                        return `${currentProduct.toLowerCase()}-prod`;
                                     }
                                     
-                                    // Final fallback to generic storage
-                                    return displayApp || localStorage.getItem('lastSelectedApp') || 'No app selected';
+                                    // If no product context, show selected app or fallback
+                                    return selectedApp || localStorage.getItem('lastSelectedApp') || 'No app selected';
                                 })()}
                             </p>
                         </div>

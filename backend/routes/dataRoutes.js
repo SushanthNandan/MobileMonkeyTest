@@ -498,54 +498,22 @@ router.get('/get-crash-config', (req, res) => {
 // Endpoint to get monkey configuration
 router.get('/get-monkey-config', (req, res) => {
     try {
-        // For debugging: show current working directory and __dirname
-        console.log(`Current working directory: ${process.cwd()}`);
-        console.log(`__dirname: ${__dirname}`);
+        // Path to monkey_config.json
+        const configFilePath = path.resolve(process.cwd(), 'src/config/monkey_config.json');
+        console.log(`🗂 Monkey config file path: ${configFilePath}`);
         
-        // Try reading monkey_config.json from multiple locations
-        let configContent = null;
-        try {
-            // First try relative to CWD
-            configContent = fs.readFileSync('src/config/monkey_config.json', 'utf8');
-            console.log('Successfully read monkey_config.json from src/config');
-        } catch (err) {
-            console.log(`Could not read from src/config: ${err.message}`);
-            
-            try {
-                // Then try using __dirname
-                configContent = fs.readFileSync(path.join(__dirname, '../src/config/monkey_config.json'), 'utf8');
-                console.log('Successfully read monkey_config.json using __dirname/../src/config');
-            } catch (err) {
-                console.log(`Could not read using __dirname: ${err.message}`);
-                
-                try {
-                    // Finally try absolute path
-                    configContent = fs.readFileSync('/Users/anil-patidar/Desktop/Tools/smart-monkey/backend/src/config/monkey_config.json', 'utf8');
-                    console.log('Successfully read monkey_config.json using absolute path');
-                } catch (err) {
-                    console.log(`Could not read using absolute path: ${err.message}`);
-                    return res.status(404).json({ 
-                        success: false, 
-                        error: 'Monkey config file not found in any location.',
-                        cwd: process.cwd(),
-                        dirname: __dirname
-                    });
-                }
-            }
-        }
-        
-        // If we get here, we have found and read the file
-        try {
-            const configData = JSON.parse(configContent);
-            return res.json({ success: true, config: configData });
-        } catch (err) {
-            console.error(`Error parsing monkey config JSON: ${err.message}`);
-            return res.status(500).json({ 
+        if (!fs.existsSync(configFilePath)) {
+            return res.status(404).json({ 
                 success: false, 
-                error: `Error parsing monkey config: ${err.message}`,
-                content: configContent
+                error: 'Monkey config file not found.',
+                path: configFilePath
             });
         }
+        
+        // Read the monkey config file
+        const configData = JSON.parse(fs.readFileSync(configFilePath, 'utf8'));
+        
+        res.json({ success: true, config: configData });
     } catch (error) {
         console.error('Error fetching monkey configuration:', error);
         res.status(500).json({ success: false, error: 'Failed to fetch monkey configuration.' });
