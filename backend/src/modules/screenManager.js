@@ -11,7 +11,8 @@ const path = require('path');
 const axios = require('axios'); // Make sure axios is available
 const  ApiService  = require('./apiService');
 const { runCommand } = require('./adbUtils');
-const { SS_PATH, runId, API_URL } = require('./config'); // Import the global path and API_URL
+const runIdStore = require('./runIdStore'); // Import runId store
+
 
 const crashConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '../config/crash.json'), 'utf8')); // Load crash.json
 
@@ -22,7 +23,7 @@ const visitedDeeplinks = new Set(); // Track visited deep links in the current s
 const deeplinkConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '../config/deeplink_config.json'), 'utf8'));
 
 // Load the app configuration
-const { appConfig, deviceId } = loadAppConfig();
+const { appConfig, deviceId, API_URL } = loadAppConfig();
 
 const PACKAGE_NAME = appConfig.packageName;
 const ACTIVITY_NAME = appConfig.activityName;
@@ -37,6 +38,25 @@ const screenLimits = Object.fromEntries(
 function getScreenLimits() {
     return screenLimits;
 }
+
+
+// Function to get screenshot path for a specific runId
+const getScreenshotPath = (specifiedRunId = null) => {
+    const currentRunId = specifiedRunId || _runId;
+    if (!currentRunId) {
+        console.warn('Warning: No runId available for screenshot path. This may cause issues.');
+        return null;
+    }
+    
+    const ssPath = path.resolve(process.cwd(), `../frontend/public/images/${currentRunId}`);
+    
+    // Ensure the screenshots directory exists
+    if (!fs.existsSync(ssPath)) {
+        fs.mkdirSync(ssPath, { recursive: true });
+    }
+    
+    return ssPath;
+};
 
 async function attemptRecovery(currentScreen) {
     monkeyLogs('Attempting recovery...');
@@ -76,40 +96,75 @@ async function attemptRecovery(currentScreen) {
 // Function to update test status in database
 async function updateTestStatus(status, crashInfo = null) {
     try {
+        // Get runId from crashInfo first (if provided), then from store
+        const currentRunId = crashInfo?.runId || runIdStore.getCurrentRunId();
+        
+        // If we still don't have a runId, log an error but continue
+        if (!currentRunId) {
+            console.error('WARNING: No runId available for status update. This may cause tracking issues.');
+            return; // Don't proceed without a runId
+        }
+        
+        console.log(`Using runId for status update: ${currentRunId}`);
+        
+        // Make a copy of crashInfo to avoid modifying the original
+        let processedCrashInfo = crashInfo ? {...crashInfo} : null;
         
         // Process crashInfo if it contains a recording path
-        if (crashInfo && crashInfo.recordingPath) {
+        if (processedCrashInfo && processedCrashInfo.recordingPath) {
             // Check if it's an absolute path
-            if (crashInfo.recordingPath.startsWith('/')) {
+            if (processedCrashInfo.recordingPath.startsWith('/')) {
                 // Get just the filename (screen_recording.mp4)
-                const filename = path.basename(crashInfo.recordingPath);
+                const filename = path.basename(processedCrashInfo.recordingPath);
                 console.log(`Converted absolute recording path to filename: ${filename}`);
-                crashInfo.recordingPath = filename;
+                processedCrashInfo.recordingPath = filename;
             }
         }
         
         const data = {
-            runId,
+            runId: currentRunId,
             status,
             timestamp: new Date(),
-            crashInfo
+            crashInfo: processedCrashInfo
         };
-        const apiUrl = process.env.REACT_APP_API_URL || 'WRONG_URL';
-        console.log(`Updating test status to: ${status} ${apiUrl}`);
+        
+        // Use the current API_URL from config, with fallback
+        const apiUrl = API_URL || 'http://localhost:5002';
+        console.log(`Updating test status to: ${status} for runId: ${currentRunId} at ${apiUrl}`);
 
-        await axios.post(`${apiUrl}/api/test-status`, data);
-        console.log(`Test status updated to ${status} successfully`);
+        try {
+            await axios.post(`${apiUrl}/api/test-status`, data);
+            console.log(`Test status updated to ${status} successfully`);
+        } catch (error) {
+            console.error(`Failed to post status update to ${apiUrl}/api/test-status:`, error.message);
+        }
+        
+        // Update runIdStore if we're completing a test
+        if (['PASSED', 'FAILED', 'ABORTED', 'MONKEY_CRASHED'].includes(status)) {
+            runIdStore.completeRun(currentRunId, status, {
+                endTime: new Date().toISOString(),
+                ...(processedCrashInfo ? { crashInfo: processedCrashInfo } : {})
+            });
+            
+            // Note: We don't finalize the run here - that should only happen
+            // at the very end of the process when we're completely done with the runId
+        }
     } catch (error) {
-        console.error(`Failed to update test status for ${API_URL}:`, error.message);
+        console.error(`Failed to update test status for ${currentRunId}:`, error.message);
     }
 }
 
 
 async function sendDataToBackend(metrics) {
     try {
-        await ApiService.sendMetrics(runId, metrics);
+        const currentRunId = runIdStore.getCurrentRunId();
+        if (!currentRunId) {
+            console.error('WARNING: No runId available for metrics. Skipping metrics update.');
+            return;
+        }
+        await ApiService.sendMetrics(currentRunId, metrics);
     } catch (err) {
-        console.error('Failed to send data to backend:', err.message);
+        console.error(`Failed to send data to backend for runId ${runIdStore.getCurrentRunId()}:`, err.message);
     }
 }
 
@@ -148,7 +203,20 @@ function extractFrameRate(output) {
 // Performance metrics collection
 async function collectMetrics(screenshotPath) {
     console.log('Collecting metrics...', deviceId);
+    
+    // Validate screenshot path
+    if (!screenshotPath) {
+        console.warn('No screenshot path provided to collectMetrics. Metrics will still be collected.');
+    }
+    
     try {
+        // Ensure we have a current runId
+        const currentRunId = runIdStore.getCurrentRunId();
+        if (!currentRunId) {
+            console.error('ERROR: No runId available for collectMetrics. Metrics will not be tracked correctly.');
+            return null;
+        }
+        
         const combinedCommand = `
             adb -s ${deviceId} shell top -n 1 | grep ${PROCCESS_NAME} &&
             adb -s ${deviceId} shell dumpsys meminfo ${PACKAGE_NAME} &&
@@ -166,23 +234,42 @@ async function collectMetrics(screenshotPath) {
             cpu: cpu,
             ...memory,
             frameRate: frameRate,
-            screenshotPath: screenshotPath
+            screenshotPath: screenshotPath || 'no-screenshot-path',
+            runId: currentRunId
         };
+        
         await sendDataToBackend(metrics);
         return metrics;
     } catch (err) {
         console.error('Error collecting metrics:', err);
-        return null;
+        return {
+            cpu: '0%',
+            memory: 'N/A',
+            frameRate: 'N/A',
+            error: err.message
+        };
     }
 }
 
 
 async function getCurrentScreen() {
- 
-    monkeyLogs('Getting current screen...');
-    const filename = await takeScreenshot();
-    const metrics = await collectMetrics(filename);
-    const imagePath = path.resolve(process.cwd(), SS_PATH,  path.basename(filename)); // Fix the path
+    try {
+        monkeyLogs('Getting current screen...');
+        
+        // Get the current runId
+        const currentRunId = runIdStore.getCurrentRunId();
+        if (!currentRunId) {
+            console.error('ERROR: No runId available for getCurrentScreen. Cannot analyze screen.');
+            return 'Unknown';
+        }
+        
+        // Take screenshot and collect metrics
+        const filename = await takeScreenshot();
+        const metrics = await collectMetrics(filename);
+        
+        // Get the absolute path to the saved screenshot
+        const screenshotDir = path.resolve(process.cwd(), `../frontend/public/images/${currentRunId}`);
+        const imagePath = path.join(screenshotDir, path.basename(filename)); // Fix the path
 
     const result = await Tesseract.recognize(
       imagePath,
@@ -206,7 +293,7 @@ async function getCurrentScreen() {
         log('⛔ Crash detected. ❌');
         monkeyLogs('⛔ Crash detected. ❌');
         // Save the crash screenshot with a special name
-        const crashScreenshotPath = path.join(SS_PATH, `crash_${Date.now()}.png`);
+        const crashScreenshotPath = path.join(getScreenshotPath(currentRunId), `crash_${Date.now()}.png`);
         fs.copyFileSync(imagePath, crashScreenshotPath);
         
         // Update test status in database - FAILED due to crash
@@ -234,7 +321,12 @@ async function getCurrentScreen() {
 
     console.error('Unknown Screen: If you want to configure this screen, do it using api call /api/screen_config or refer README.md for more details.');
     return 'Unknown';
-
+    
+    } catch (error) {
+        console.error(`Error in getCurrentScreen: ${error.message}`);
+        monkeyLogs(`Error in screen detection: ${error.message}`);
+        return 'Error';
+    }
 }
 
 module.exports = {

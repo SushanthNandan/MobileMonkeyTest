@@ -1,6 +1,7 @@
 const { spawn, exec } = require('child_process');
 const path = require('path');
 const fs = require('fs');
+const runIdStore = require('./runIdStore');
 
 // Store active recording processes by device ID
 const activeRecordings = {};

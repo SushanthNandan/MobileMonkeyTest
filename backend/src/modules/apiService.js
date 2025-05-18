@@ -1,5 +1,13 @@
 const axios = require('axios');
-const { API_URL } = require('./config');
+const runIdStore = require('./runIdStore');
+const { loadAppConfig } = require('./appConfigLoader');
+const { API_URL } = loadAppConfig();
+
+// Default API URL as fallback
+const DEFAULT_API_URL = 'http://localhost:5002';
+
+// Get a valid API URL, with fallback to default
+const getApiUrl = () => API_URL || DEFAULT_API_URL;
 
 /**
  * API service for communicating with the backend
@@ -13,13 +21,20 @@ class ApiService {
      */
     static async sendMetrics(runId, metrics) {
         try {
-            return await axios.post(`${API_URL}/api/runs`, {
+            if (!runId) {
+                console.error('WARNING: No runId provided to sendMetrics. Metrics will not be tracked correctly.');
+                return null;
+            }
+            
+            const apiUrl = getApiUrl();
+            console.log(`Sending metrics for runId: ${runId} to ${apiUrl}`);
+            return await axios.post(`${apiUrl}/api/runs`, {
                 runId,
                 ...metrics,
                 timestamp: new Date()
             });
         } catch (err) {
-            console.error('Failed to send data to backend:', err.message);
+            console.error(`Failed to send data to backend for runId ${runId}:`, err.message);
             throw err;
         }
     }
@@ -30,7 +45,9 @@ class ApiService {
      */
     static async stopMonkey() {
         try {
-            return await axios.post(`${API_URL}/api/monkey/stop`);
+            const apiUrl = getApiUrl();
+            console.log(`Stopping monkey via ${apiUrl}`);
+            return await axios.post(`${apiUrl}/api/monkey/stop`);
         } catch (err) {
             console.error('Failed to stop monkey:', err.message);
             throw err;
@@ -45,8 +62,20 @@ class ApiService {
      */
     static async updateTestStatus(status, data = {}) {
         try {
-            return await axios.post(`${API_URL}/api/test-status`, {
+            // Ensure we have a runId, either from data or from the store
+            const runId = data.runId || runIdStore.getCurrentRunId();
+            
+            if (!runId) {
+                console.error('WARNING: No runId available for status update. Status will not be tracked correctly.');
+                return null;
+            }
+            
+            const apiUrl = getApiUrl();
+            console.log(`Updating test status to ${status} for runId: ${runId} via ${apiUrl}`);
+            return await axios.post(`${apiUrl}/api/test-status`, {
+                runId,
                 status,
+                timestamp: new Date(),
                 ...data
             });
         } catch (err) {

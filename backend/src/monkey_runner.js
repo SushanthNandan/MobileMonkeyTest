@@ -7,8 +7,7 @@ const { log, monkeyLogs } = require('./modules/logger');
 const { runCommand } = require('./modules/adbUtils');
 const { loadAppConfig } = require('./modules/appConfigLoader');
 const { getScreenTimers, updateScreenTimer } = require('./modules/stateManager');
-const { runId } = require('./modules/config');
-const ApiService = require('./modules/apiService');
+const runIdStore = require('./modules/runIdStore');
 const screenRecorder = require('./modules/screenRecorder');
 
 class MonkeyRunner {
@@ -25,15 +24,34 @@ class MonkeyRunner {
     }
 
     async initialize() {
-        await updateTestStatus('RUNNING');
-        monkeyLogs(`Test started with runId: ${runId}`);
+        // Get the current runId from the store
+        const currentRunId = runIdStore.getCurrentRunId();
+        
+        if (!currentRunId) {
+            console.error('WARNING: No runId available. Test status updates may not work correctly.');
+            return false;
+        }
+        
+        // Make sure logger is initialized with the current runId
+        const { initLogger } = require('./modules/logger');
+        initLogger();
+        
+        await updateTestStatus('RUNNING', { runId: currentRunId });
+        monkeyLogs(`Test started with runId: ${currentRunId}`);
+        
+        // Update run info
+        runIdStore.trackRun(currentRunId, {
+            packageName: this.packageName,
+            deviceId: this.deviceId,
+            startTime: new Date().toISOString()
+        });
         
         // Start screen recording
         try {
             const isRecordingSupported = await screenRecorder.isScreenRecordSupported(this.deviceId);
             if (isRecordingSupported) {
-                monkeyLogs(`Starting screen recording for test run ${runId}`);
-                this.recordingPath = await screenRecorder.startRecording(this.deviceId, runId);
+                monkeyLogs(`Starting screen recording for test run ${currentRunId}`);
+                this.recordingPath = await screenRecorder.startRecording(this.deviceId, currentRunId);
                 monkeyLogs(`Recording to: ${this.recordingPath}`);
                 
                 // Update status with recording info
@@ -101,7 +119,6 @@ class MonkeyRunner {
 
     // Cleanup resources
     async cleanup(exitStatus = 'ABORTED') {
-
         console.log('Cleanup called...');
 
         this.testShouldEnd = true;
@@ -119,6 +136,20 @@ class MonkeyRunner {
         monkeyLogs('Starting cleanup process...');
 
         try {
+            // Get current runId from store (in case the imported one is lost)
+            const currentRunId = runIdStore.getCurrentRunId();
+            
+            if (!currentRunId) {
+                console.error('ERROR: No runId available during cleanup. Status updates will fail.');
+                process.exit(1);
+                return;
+            }
+            
+            monkeyLogs(`Cleaning up for runId: ${currentRunId}`);
+            
+            // Capture the runId in local scope to ensure it's available throughout cleanup
+            const capturedRunId = currentRunId;
+            
             // Stop screen recording if it was started
             if (this.recordingPath) {
                 try {
@@ -128,14 +159,16 @@ class MonkeyRunner {
                         monkeyLogs(`Screen recording saved to: ${finalRecordingPath}`);
                         // Update status with final recording path
                         await updateTestStatus(exitStatus, { 
-                            recordingPath: finalRecordingPath 
+                            recordingPath: finalRecordingPath,
+                            runId: capturedRunId
                         });
                     }
                 } catch (error) {
                     monkeyLogs(`Error stopping screen recording: ${error.message}`);
+                    // Continue cleanup even if recording stop fails
                 }
             } else {
-                await updateTestStatus(exitStatus);
+                await updateTestStatus(exitStatus, { runId: capturedRunId });
             }
 
             // Clear intervals
@@ -143,15 +176,35 @@ class MonkeyRunner {
         
             await stopMonkey();
             await stopLogcat();
+            
+            // Clean up logger
+            const { cleanup: cleanupLogger } = require('./modules/logger');
+            cleanupLogger();
           
-
             // Final WiFi check
             await ensureWiFiEnabled();
 
+            // Mark the run as complete but keep the runId available
+            runIdStore.completeRun(capturedRunId, exitStatus, {
+                endTime: new Date().toISOString()
+            });
+
             console.log('All resources cleaned up. Exiting gracefully.');
             monkeyLogs('All resources cleaned up. Exiting gracefully.');
+            
+            // Now that we're completely done, finalize the run and clear the runId
+            runIdStore.finalizeRun(capturedRunId);
         } catch (error) {
             console.error('Error during cleanup:', error);
+            // Try to get runId again in case of error
+            const errorRunId = runIdStore.getCurrentRunId();
+            if (errorRunId) {
+                runIdStore.completeRun(errorRunId, 'ERROR', {
+                    endTime: new Date().toISOString(),
+                    error: error.message
+                });
+                runIdStore.finalizeRun(errorRunId);
+            }
         }
 
         // Allow time for final logging
@@ -195,6 +248,32 @@ const args = process.argv.slice(2);
 const timeoutArg = args.find(arg => arg.startsWith('--timeout='));
 const timeoutInMinutes = timeoutArg ? parseInt(timeoutArg.split('=')[1], 10) : 1;
 
+// Get custom runId from command line if provided
+const runIdArg = args.find(arg => arg.startsWith('--run-id='));
+const customRunId = runIdArg ? runIdArg.split('=')[1] : null;
+
+// Get device ID from command line arguments
+const deviceIdArg = args.find(arg => arg.startsWith('--device-id='));
+const deviceIdFromArgs = deviceIdArg ? deviceIdArg.split('=')[1] : null;
+
+// If a custom runId is provided, use it and update the store
+if (customRunId) {
+    console.log(`Using custom runId from frontend: ${customRunId}`);
+    runIdStore.setCurrentRunId(customRunId);
+    runIdStore.trackRun(customRunId, {
+        startTime: new Date().toISOString(),
+        deviceId: deviceIdFromArgs,
+        timeoutInMinutes
+    });
+    
+    // Initialize the logger with the runId
+    console.log('Initializing logger with runId from frontend');
+    const { initLogger } = require('./modules/logger');
+    initLogger();
+} else {
+    console.error('WARNING: No runId provided via command line! Status tracking may not work correctly.');
+}
+
 // Display usage information if needed
 if (args.includes('--help')) {
     console.log(`
@@ -206,6 +285,7 @@ Options:
   --APK_NAME=<path-to-apk>    Specify the APK file to install
   --timeout=<minutes>         Specify test duration in minutes (default: 1)
   --api-url=<url>             Specify backend API URL (default: http://localhost:5001)
+  --run-id=<id>               Specify a custom run ID for this test (generated by frontend)
   --help                      Display this help message
 `);
     process.exit(0);

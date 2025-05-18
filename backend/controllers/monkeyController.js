@@ -1,10 +1,9 @@
 const { spawn, exec } = require('child_process');
 const path = require('path');
 const fs = require('fs');
-const { runId } = require('../src/modules/config');
+const runIdStore = require('../src/modules/runIdStore');
 const { loadAppConfig } = require('../src/modules/appConfigLoader');
-const { updateTestStatus } = require('../src/modules/screenManager');
-
+ 
 // Global state variables
 let monkeyProcess = null;
 let monkeyTimeout = 5; // Default timeout in minutes
@@ -13,7 +12,7 @@ let currentDeviceId = null; // Track the current device ID
 // Load the app configuration for cleanup purposes
 let packageName;
 try {
-    const { appConfig } = loadAppConfig();
+    const { appConfig , API_URL } = loadAppConfig();
     packageName = appConfig ? appConfig.packageName : null;
 } catch (error) {
     console.error('Error loading app config:', error);
@@ -49,7 +48,19 @@ const updateCurrentTestStatus = async (statusUpdate, dashboardStatus, dashboardD
     
     if (dashboardStatus) {
         try {
-            await updateTestStatus(dashboardStatus, dashboardData);
+            // Ensure we include runId in all status updates
+            const runId = statusUpdate.runId || runIdStore.getCurrentRunId();
+            const dataWithRunId = {
+                ...dashboardData,
+                runId: runId
+            };
+            
+            if (!dataWithRunId.runId) {
+                console.error(`No runId available for test status update to ${dashboardStatus}`);
+                return;
+            }
+            
+            await updateTestStatus(dashboardStatus, dataWithRunId);
         } catch (error) {
             console.error(`Failed to update test status to ${dashboardStatus}:`, error);
         }
@@ -60,16 +71,92 @@ const updateCurrentTestStatus = async (statusUpdate, dashboardStatus, dashboardD
  * Update the current monkey status and optionally send a dashboard update
  */
 const updateCurrentMonkeyStatus = async (statusUpdate, dashboardStatus, dashboardData) => {
+    // Make sure we have the current runId in the status update
+    const runId = statusUpdate.runId || runIdStore.getCurrentRunId();
+    if (runId && !statusUpdate.runId) {
+        statusUpdate.runId = runId;
+    }
+    
+    // Update the monkey status
     currentMonkeyStatus = { ...currentMonkeyStatus, ...statusUpdate };
     
+    // Send a dashboard update if requested
     if (dashboardStatus) {
         try {
-            await updateTestStatus(dashboardStatus, dashboardData);
+            // Make sure dashboardData includes a runId
+            const dataWithRunId = { 
+                ...dashboardData,
+                runId: runId || dashboardData?.runId
+            };
+            
+            if (!dataWithRunId.runId) {
+                console.error(`No runId available for dashboard update to ${dashboardStatus}`);
+                return;
+            }
+            
+            await updateTestStatus(dashboardStatus, dataWithRunId);
         } catch (error) {
             console.error(`Failed to update monkey status to ${dashboardStatus}:`, error);
         }
     }
 };
+
+
+// Function to update test status in database
+async function updateTestStatus(status, crashInfo = null) {
+    try {
+        // Get runId from crashInfo first (if provided), then from store
+        const runId = crashInfo?.runId || runIdStore.getCurrentRunId();
+        
+        // If we still don't have a runId, log an error but continue
+        if (!runId) {
+            console.error('WARNING: No runId available for status update. This may cause tracking issues.');
+            return; // Don't proceed without a runId
+        }
+        
+        console.log(`Using runId for status update: ${runId}`);
+        
+        // Process crashInfo if it contains a recording path
+        let processedCrashInfo = crashInfo ? {...crashInfo} : null;
+        if (processedCrashInfo && processedCrashInfo.recordingPath) {
+            // Check if it's an absolute path
+            if (processedCrashInfo.recordingPath.startsWith('/')) {
+                // Get just the filename (screen_recording.mp4)
+                const filename = path.basename(processedCrashInfo.recordingPath);
+                console.log(`Converted absolute recording path to filename: ${filename}`);
+                processedCrashInfo.recordingPath = filename;
+            }
+        }
+        
+        const data = {
+            runId: runId,
+            status,
+            timestamp: new Date(),
+            crashInfo: processedCrashInfo
+        };
+        
+        // Use the current API_URL from config, with fallback
+        const apiUrl = API_URL || 'http://localhost:5002';
+        console.log(`Updating test status to: ${status} for runId: ${runId} at ${apiUrl}`);
+
+        try {
+            await axios.post(`${apiUrl}/api/test-status`, data);
+            console.log(`Test status updated to ${status} successfully`);
+        } catch (error) {
+            console.error(`Failed to post status update to ${apiUrl}/api/test-status:`, error.message);
+        }
+        
+        // Update runIdStore if we're completing a test
+        if (['PASSED', 'FAILED', 'ABORTED', 'MONKEY_CRASHED'].includes(status)) {
+            runIdStore.completeRun(runId, status, {
+                endTime: new Date().toISOString(),
+                ...(processedCrashInfo ? { crashInfo: processedCrashInfo } : {})
+            });
+        }
+    } catch (error) {
+        console.error(`Failed to update test status:`, error.message);
+    }
+}
 
 /**
  * Reset status objects to default state
@@ -303,15 +390,30 @@ const runWdioTest = async (testData) => {
     });
 };
 
-
 /**
  * Configure and start the monkey process
  */
-const configureAndStartMonkey = async (app, timeout, deviceId, testData) => {
+const configureAndStartMonkey = async (app, timeout, deviceId, testData, frontendRunId) => {
     let resolvedLogDir = path.resolve(__dirname, '../src/monkey_runner.js');
     console.log(`Resolved Log Directory: ${resolvedLogDir}`);
 
-
+    // Frontend runId must be provided
+    if (!frontendRunId) {
+        console.error('ERROR: No frontend runId provided! Status tracking will not work correctly.');
+        throw new Error('Missing runId parameter from frontend');
+    }
+    
+    const currentRunId = frontendRunId;
+    console.log(`Tracking runId for this monkey run: ${currentRunId}`);
+    
+    // Set the runId in the persistent store
+    runIdStore.setCurrentRunId(currentRunId);
+    runIdStore.trackRun(currentRunId, {
+        app,
+        deviceId,
+        timeout,
+        apkPath: testData?.apkPath || ''
+    });
     
     // Construct API URL to pass to the monkey runner
     const apiUrl = process.env.REACT_APP_API_URL || 'WRONG_URL';
@@ -325,7 +427,8 @@ const configureAndStartMonkey = async (app, timeout, deviceId, testData) => {
         `--timeout=${timeout}`,
         `--device-id=${deviceId}`,
         `--APK_NAME=${testData?.apkPath || ''}`,
-        `--api-url=${apiUrl}`
+        `--api-url=${apiUrl}`,
+        `--run-id=${currentRunId}`
     ]);
 
     // Initialize monkey status
@@ -335,14 +438,16 @@ const configureAndStartMonkey = async (app, timeout, deviceId, testData) => {
             appName: app,
             deviceId: deviceId,
             startTime: new Date(),
-            status: 'MONKEY_RUNNING'
+            status: 'MONKEY_RUNNING',
+            runId: currentRunId
         },
         'MONKEY_RUNNING',
         {
             app,
             deviceId,
             timeout: monkeyTimeout,
-            startTime: new Date()
+            startTime: new Date(),
+            runId: currentRunId
         }
     );
 
@@ -367,46 +472,87 @@ const configureAndStartMonkey = async (app, timeout, deviceId, testData) => {
 };
 
 /**
+ * Centralized function to handle test completion and all associated status updates
+ * This ensures consistent runId usage across all status-related operations
+ */
+const completeMonkeyTest = async (runId, status, exitCode, error = null) => {
+    if (!runId) {
+        console.error('ERROR: completeMonkeyTest called without runId!');
+        return;
+    }
+    
+    console.log(`Completing monkey test for runId: ${runId} with status: ${status}`);
+    
+    const endTime = new Date();
+    const updateData = {
+        isRunning: false,
+        status: status,
+        exitCode: exitCode,
+        endTime: endTime,
+        runId: runId
+    };
+    
+    if (error) {
+        updateData.error = error;
+    }
+    
+    // Update the monkey status
+    await updateCurrentMonkeyStatus(
+        updateData,
+        status,
+        {
+            exitCode: exitCode,
+            endTime: endTime,
+            runId: runId,
+            ...(error ? { error } : {})
+        }
+    );
+    
+    // Mark the run as complete, but keep the currentRunId available
+    // for any remaining code that needs it
+    runIdStore.completeRun(runId, status, {
+        exitCode: exitCode,
+        endTime: endTime.toISOString(),
+        ...(error ? { error } : {})
+    });
+    
+    // We don't finalize the run here - that will be done as the very last step
+    // after all status updates are complete
+};
+
+/**
  * Set up event listeners for the monkey process
  */
 const setupMonkeyProcessListeners = (app, deviceId) => {
-    monkeyProcess.on('close', (code) => {
-        console.log(`Monkey process exited with code ${code} ${runId}`);
+    // Capture the runId at setup time to ensure it's always available for event handlers
+    const capturedRunId = runIdStore.getCurrentRunId();
+    console.log(`Setting up monkey process listeners with captured runId: ${capturedRunId}`);
+    
+    if (!capturedRunId) {
+        console.error('ERROR: No runId available for process listener setup. Status updates may fail.');
+    }
+    
+    monkeyProcess.on('close', async (code) => {
+        // Use the captured runId first, fall back to getting it again if needed
+        const currentRunId = capturedRunId || runIdStore.getCurrentRunId();
+        if (!currentRunId) {
+            console.error('ERROR: No runId available during process exit. Status update will fail.');
+            monkeyProcess = null;
+            return;
+        }
         
-        // Status update based on exit code
-        const statusUpdate = {
-            isRunning: false,
-            endTime: new Date(),
-            exitCode: code
-        };
+        console.log(`Monkey process exited with code ${code} for runId: ${currentRunId}`);
         
         if (code !== 0) {
             console.log(`Monkey process exited unexpectedly, performing cleanup...`);
-             
-            statusUpdate.status = 'MONKEY_CRASHED';
-            updateCurrentMonkeyStatus(
-                {
-                    isRunning: false,
-                    status: 'MONKEY_CRASHED',
-                    exitCode: code,
-                    endTime: new Date()
-                },
-                'MONKEY_CRASHED',
-                { exitCode: code, endTime: new Date() }
-            );
+            await completeMonkeyTest(currentRunId, 'MONKEY_CRASHED', code);
         } else {
-            statusUpdate.status = 'PASSED';
-            updateCurrentMonkeyStatus(
-                {
-                    isRunning: false,
-                    status: 'PASSED',
-                    exitCode: code,
-                    endTime: new Date()
-                },
-                'PASSED',
-                { exitCode: code, endTime: new Date() }
-            );
+            await completeMonkeyTest(currentRunId, 'PASSED', code);
         }
+        
+        // Once all other processing is done, finalize the run
+        // This should be the very last thing we do with this runId
+        runIdStore.finalizeRun(currentRunId);
         
         monkeyProcess = null;
     });
@@ -423,7 +569,7 @@ const startMonkey = async (req, res) => {
         });
     }
 
-    const { app, timeout, deviceId, runTest, testData } = req.body;
+    const { app, timeout, deviceId, runId: frontendRunId, runTest, testData } = req.body;
     
     if (!app) {
         return res.status(400).json({ success: false, message: 'App name is required' });
@@ -505,7 +651,7 @@ const startMonkey = async (req, res) => {
         }
         
         // Start the monkey process
-        await configureAndStartMonkey(app, monkeyTimeout, deviceId, testData);
+        await configureAndStartMonkey(app, monkeyTimeout, deviceId, testData, frontendRunId);
         
         res.json({ 
             success: true, 
@@ -544,11 +690,23 @@ const getMonkeyStatus = (req, res) => {
     const isRunning = monkeyProcess !== null || currentMonkeyStatus.isRunning === true;
     const pid = monkeyProcess !== null ? monkeyProcess.pid : null;
     
+    // Always use the persistent runId store for consistency
+    const currentRunId = runIdStore.getCurrentRunId();
+    
+    // If we have a runId in monkeyStatus, prefer that
+    if (currentMonkeyStatus.runId) {
+        console.log(`Using runId from monkeyStatus: ${currentMonkeyStatus.runId}`);
+    } else if (currentRunId) {
+        console.log(`Using runId from store: ${currentRunId}`);
+    } else {
+        console.log('No runId available in status response');
+    }
+    
     res.json({
         isRunning,
         pid,
         timeout: monkeyTimeout,
-        runId: isRunning ? runId : null,
+        runId: currentMonkeyStatus.runId || currentRunId || null,
         testStatus: currentTestStatus,
         monkeyStatus: currentMonkeyStatus
     });
@@ -566,15 +724,25 @@ const stopMonkey = async (req, res) => {
             });
         }
 
+        // Capture runId before stopping for status updates
+        const currentRunId = runIdStore.getCurrentRunId();
+        if (!currentRunId) {
+            console.warn('No runId available when stopping monkey. Status updates may be incomplete.');
+        }
+
         // Update status to stopping
         await updateCurrentMonkeyStatus(
             {
                 isRunning: false,
                 status: 'MONKEY_STOPPING',
-                stopTime: new Date()
+                stopTime: new Date(),
+                runId: currentRunId
             },
             'MONKEY_STOPPING',
-            { stopTime: new Date() }
+            { 
+                stopTime: new Date(),
+                runId: currentRunId
+            }
         );
 
         // Reset test status
@@ -589,19 +757,13 @@ const stopMonkey = async (req, res) => {
             if (monkeyProcess) {
                 console.log(`Forcefully killing monkey process ${monkeyProcess.pid}`);
                 monkeyProcess.kill('SIGKILL');
-                 
-                updateCurrentMonkeyStatus(
-                    {
-                        isRunning: false,
-                        status: 'MONKEY_STOPPED',
-                        reason: 'Force killed after timeout'
-                    },
-                    'MONKEY_STOPPED',
-                    {
-                        reason: 'Force killed after timeout',
-                        endTime: new Date()
-                    }
-                );
+                
+                if (currentRunId) {
+                    completeMonkeyTest(currentRunId, 'MONKEY_STOPPED', 1, 'Force killed after timeout');
+                    
+                    // Finalize the run after force kill
+                    runIdStore.finalizeRun(currentRunId);
+                }
                 
                 monkeyProcess = null;
                 currentDeviceId = null;
@@ -609,22 +771,16 @@ const stopMonkey = async (req, res) => {
         }, 5000);
         
         // Listen for graceful exit
-        monkeyProcess.once('exit', () => {
+        monkeyProcess.once('exit', async () => {
             console.log(`Monkey process exited gracefully`);
             clearTimeout(killTimeout);
             
-            updateCurrentMonkeyStatus(
-                {
-                    isRunning: false,
-                    status: 'MONKEY_STOPPED',
-                    reason: 'Graceful exit'
-                },
-                'MONKEY_STOPPED',
-                {
-                    reason: 'Graceful exit',
-                    endTime: new Date()
-                }
-            );
+            if (currentRunId) {
+                await completeMonkeyTest(currentRunId, 'MONKEY_STOPPED', 0, 'Graceful exit');
+                
+                // Finalize the run after graceful exit
+                runIdStore.finalizeRun(currentRunId);
+            }
             
             monkeyProcess = null;
             currentDeviceId = null;

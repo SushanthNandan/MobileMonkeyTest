@@ -1,43 +1,111 @@
 const fs = require('fs');
-const { runId } = require('./config'); // Import the global path
 const path = require('path');
+const runIdStore = require('./runIdStore');
 
-// Resolve the logs directory relative to the project root
-const projectRoot = path.resolve(process.cwd(), '..'); // Move up one level to the project root
-const logDir = path.join(projectRoot, `logs/${runId}`); // Append logs and runId to the project root
+// Store stream and directory variables
+let logDir = null;
+let stream = null;
+let monkeyStream = null;
+let isInitialized = false;
 
-// Ensure the parent logs directory exists
-if (!fs.existsSync(logDir)) {
-    fs.mkdirSync(logDir, { recursive: true }); // Create the logs/runId directory if it doesn't exist
+// Helper function to get timestamp
+const timestamp = () => new Date().toISOString().replace(/[:.]/g, '-');
+
+/**
+ * Initialize logger with the current runId
+ * Create log directories and streams
+ */
+function initLogger() {
+    try {
+        const currentRunId = runIdStore.getCurrentRunId();
+        
+        if (!currentRunId) {
+            console.warn('WARNING: No runId available for logger initialization. Logs will only go to console.');
+            return false;
+        }
+        
+        console.log(`Initializing logger for runId: ${currentRunId}`);
+        
+        // Resolve the logs directory
+        const projectRoot = path.resolve(process.cwd(), '..');
+        logDir = path.join(projectRoot, `logs/${currentRunId}`);
+        
+        // Ensure the directory exists
+        if (!fs.existsSync(logDir)) {
+            fs.mkdirSync(logDir, { recursive: true });
+        }
+        
+        // Create the log files and streams
+        const logFile = `${logDir}/device_log_${timestamp()}.txt`;
+        const monkeyLogFile = `${logDir}/monkey_log_${timestamp()}.txt`;
+        
+        // Close existing streams if they exist
+        if (stream) stream.end();
+        if (monkeyStream) monkeyStream.end();
+        
+        // Create new streams
+        stream = fs.createWriteStream(logFile, { flags: 'a' });
+        monkeyStream = fs.createWriteStream(monkeyLogFile, { flags: 'a' });
+        
+        isInitialized = true;
+        console.log(`Logger initialized with files: ${logFile} and ${monkeyLogFile}`);
+        
+        return true;
+    } catch (error) {
+        console.error(`Error initializing logger: ${error.message}`);
+        return false;
+    }
 }
 
-const timestamp = () => new Date().toISOString().replace(/[:.]/g, '-');
-const logFile = `${logDir}/device_log_${timestamp()}.txt`;
-const stream = fs.createWriteStream(logFile, { flags: 'a' });
-
-const monkeyLogFile = `${logDir}/monkey_log_${timestamp()}.txt`;
-const monkeyStream = fs.createWriteStream(monkeyLogFile, { flags: 'a' });
-
-
-function log(label, stdout) {
+/**
+ * Standard log function 
+ */
+function log(line) {
     const time = new Date().toISOString();
-    stream.write(`[${time}] [${label}] ${stdout}\n`);
+
+    // Log to file if available
+    if (stream) {
+        stream.write(`[${time}] ${line}\n`);
+    }
+    
+    // Always log to console
     console.log(`[${time}] ${line}`);
 }
 
+/**
+ * Monkey-specific log function
+ */
+function monkeyLogs(msg) {
 
-
-function log(line) {
-    const time = new Date().toISOString();
-    stream.write(`[${time}] ${line}\n`);
-    //console.log(`[${time}] ${line}`);
+    const formattedMsg = `🐒🍌🐒🍓🐒🍋🐒🍏 [${new Date().toLocaleTimeString()}] ${msg}`;
+    
+    // Log to file if available
+    if (monkeyStream) {
+        monkeyStream.write(`${formattedMsg}\n`);
+    }
+    
+    // Always log to console
+    console.log(`${formattedMsg}`);
 }
 
-function monkeyLogs(msg) {
-    monkeyStream.write(`🐒🍌🐒🍓🐒🍋🐒🍏 [${new Date().toLocaleTimeString()}] ${msg} \n`);
-    console.log(`🐒🍌🐒🍓🐒🍋🐒🍏 [${new Date().toLocaleTimeString()}] ${msg} \n`);
+// Cleanup function to close streams
+function cleanup() {
+    if (stream) {
+        stream.end();
+        stream = null;
+    }
+    
+    if (monkeyStream) {
+        monkeyStream.end();
+        monkeyStream = null;
+    }
+    
+    isInitialized = false;
 }
 
 module.exports = {
-    log,monkeyLogs
+    log,
+    monkeyLogs,
+    initLogger,
+    cleanup
 };

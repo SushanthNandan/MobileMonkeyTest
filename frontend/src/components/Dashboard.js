@@ -595,6 +595,28 @@ function Dashboard() {
         setShowVersionModal(true);
     };
 
+    // Function to generate runId in the same format as the backend
+    const generateRunId = () => {
+        const now = new Date();
+        const humanReadableTimestamp = now.toLocaleString('en-US', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false
+        }).replace(/[/, ]/g, '-').replace(/:/g, '-');
+        
+        // Fix for midnight showing as 24:XX instead of 00:XX
+        const correctedTimestamp = humanReadableTimestamp.replace(/^(\d{2}-\d{2}-\d{4}-)24-/, '$100-');
+        
+        const apkName = manualApkVersion || 'No-APK';
+        
+        // Use the same format as backend
+        return `monkey_run_${correctedTimestamp}_${selectedDevice}_${selectedApp}_${apkName}`;
+    };
+
     // Function to start monkey on already installed app
     const startMonkeyOnInstalledApp = async () => {
         setShowVersionModal(false);
@@ -621,11 +643,16 @@ function Dashboard() {
         // Clear test statuses to prevent old status from showing
         setTestStatuses({});
         
+        // Generate runId for this test
+        const runId = generateRunId();
+        console.log(`Generated runId for test: ${runId}`);
+        
         try {
             const response = await axios.post(`${config.apiUrl}/api/monkey/start`, {
                 app: selectedApp,
                 timeout: testDuration,
                 deviceId: selectedDevice,
+                runId: runId, // Pass the frontend-generated runId
                 runTest: false,
                 testData: {
                     apkPath: manualApkVersion || 'No version specified' // Pass the manual APK version
@@ -667,6 +694,11 @@ function Dashboard() {
         // Clear test statuses to prevent old status from showing
         setTestStatuses({});
         
+        // Generate runId for this test
+        const apkName = apkFiles.find(apk => apk.id === selectedApk)?.name || 'No-APK';
+        const customRunId = `monkey_run_${new Date().toISOString().replace(/[:.]/g, '-')}_${selectedDevice}_${selectedApp}_${apkName}`;
+        console.log(`Generated runId for test with APK: ${customRunId}`);
+        
         try {
             let testData = {
                 testId: selectedTest,
@@ -678,6 +710,7 @@ function Dashboard() {
                 app: selectedApp,
                 timeout: testDuration,
                 deviceId: selectedDevice,
+                runId: customRunId, // Pass the frontend-generated runId
                 runTest: true, // Always run test
                 testData
             });

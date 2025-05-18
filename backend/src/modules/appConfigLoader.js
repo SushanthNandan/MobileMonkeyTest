@@ -22,11 +22,17 @@ function loadAppConfig() {
     const deviceId = deviceFlag ? deviceFlag.split('=')[1] : null;
 
 
-    const APK_NAME = args.find(arg => arg.startsWith('--APK_NAME='));
-    const apk = deviceFlag ? APK_NAME.split('=')[1] : null;
+    // Get APK name from command line
+    const apkArg = args.find(arg => arg.startsWith('--APK_NAME='));
+    const apk = apkArg ? apkArg.split('=')[1] : null;
+    if (apk) {
+        console.log(`Using APK: ${apk}`);
+    }
 
+    // Get API URL from command line or use default
     const apiUrlArg = args.find(arg => arg.startsWith('--api-url='));
-    const API_URL = deviceFlag ? apiUrlArg.split('=')[1] : null;
+    const API_URL = apiUrlArg ? apiUrlArg.split('=')[1] : 'http://localhost:5002';
+    console.log(`Using API URL: ${API_URL}`);
      
 
     // Validate the device ID (optional validation logic)
