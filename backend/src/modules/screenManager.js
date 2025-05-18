@@ -31,8 +31,17 @@ const PROCCESS_NAME = appConfig.processName;
 
 const screenConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '../config/screen_config.json'), 'utf8'));
 
+// Get the normalized app name (e.g., "my11circle" or "rummycircle")
+const getAppName = () => {
+    if (!appConfig || !appConfig.name) {
+        console.error('WARNING: App configuration or name is missing');
+        return '';
+    }
+    return appConfig.name.toLowerCase().replace('-prod', '').replace('-stage', '');
+};
+
 const screenLimits = Object.fromEntries(
-    Object.entries(screenConfig[appConfig.appName.toLowerCase()] || {}).map(([screen, config]) => [screen, config.timeout])
+    Object.entries(screenConfig[getAppName()] || {}).map(([screen, config]) => [screen, config.timeout])
 );
 
 function getScreenLimits() {
@@ -67,7 +76,7 @@ async function attemptRecovery(currentScreen) {
     await stopMonkey();
     //await pauseMonkey();
 
-    const appName = appConfig.appName.toLowerCase(); // Get the app name (e.g., "my11circle" or "rummycircle")
+    const appName = getAppName();
     const deeplinks = deeplinkConfig[appName]?.deeplinks || [];
 
     // Filter out already visited deep links
@@ -128,8 +137,9 @@ async function updateTestStatus(status, crashInfo = null) {
             crashInfo: processedCrashInfo
         };
         
-        // Use the current API_URL from config, with fallback
-        const apiUrl = API_URL || 'http://localhost:5002';
+        // Get API URL from PORT environment variable
+        const port = process.env.PORT || 5002;
+        const apiUrl = `http://localhost:${port}`;
         console.log(`Updating test status to: ${status} for runId: ${currentRunId} at ${apiUrl}`);
 
         try {
@@ -145,9 +155,6 @@ async function updateTestStatus(status, crashInfo = null) {
                 endTime: new Date().toISOString(),
                 ...(processedCrashInfo ? { crashInfo: processedCrashInfo } : {})
             });
-            
-            // Note: We don't finalize the run here - that should only happen
-            // at the very end of the process when we're completely done with the runId
         }
     } catch (error) {
         console.error(`Failed to update test status for ${currentRunId}:`, error.message);
@@ -283,7 +290,7 @@ async function getCurrentScreen() {
     console.log(result.data.text);
 
     const detectedText = result.data.text; // Extract the detected text
-    const appName = appConfig.appName.toLowerCase(); // Get the app name (e.g., "my11circle" or "rummycircle")
+    const appName = getAppName();
     const crashKeywords = crashConfig[appName] || []; // Get crash keywords for the product
     console.log('Crash Keywords:', crashKeywords);
 
@@ -310,7 +317,7 @@ async function getCurrentScreen() {
     }
      
     const productScreenConfig = screenConfig[appName] || {}; // Get screen config for the product
-    console.log('Product Screen Config:', productScreenConfig);
+    console.log(`Product Screen Config: ${appName}`, productScreenConfig);
     // Check if the detected text matches any screen configuration keywords
     for (const [screen, config] of Object.entries(productScreenConfig)) {
         if (config.keywords.some(keyword => detectedText.includes(keyword))) {

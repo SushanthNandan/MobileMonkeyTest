@@ -1,13 +1,21 @@
 const axios = require('axios');
 const runIdStore = require('./runIdStore');
 const { loadAppConfig } = require('./appConfigLoader');
-const { API_URL } = loadAppConfig();
 
 // Default API URL as fallback
-const DEFAULT_API_URL = 'http://localhost:5002';
+const DEFAULT_PORT = 5002;
 
-// Get a valid API URL, with fallback to default
-const getApiUrl = () => API_URL || DEFAULT_API_URL;
+// Get a valid API URL based on PORT environment variable
+const getApiUrl = () => {
+    try {
+        const port = process.env.PORT || DEFAULT_PORT;
+        const apiUrl = `http://localhost:${port}`;
+        return apiUrl;
+    } catch (error) {
+        console.error('Error constructing API URL:', error);
+        return `http://localhost:${DEFAULT_PORT}`;
+    }
+};
 
 /**
  * API service for communicating with the backend

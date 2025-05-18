@@ -10,8 +10,6 @@ const { getScreenTimers, updateScreenTimer } = require('./modules/stateManager')
 const runIdStore = require('./modules/runIdStore');
 const screenRecorder = require('./modules/screenRecorder');
 const axios = require('axios');
-const appModule = require('./modules/appModule');
-const monkeyModule = require('./modules/monkeyModule');
 
 class MonkeyRunner {
     constructor() {
@@ -268,7 +266,6 @@ const productFromArgs = productArg ? productArg.split('=')[1] : 'default';
 if (customRunId) {
     console.log(`Using custom runId from frontend: ${customRunId}`);
     runIdStore.setCurrentRunId(customRunId);
-    runIdStore.persistCurrentRunId();
 }
 
 // Display usage information if needed
@@ -321,34 +318,4 @@ process.on('uncaughtException', async (err) => {
 
 // Start the test
 runner.runTest(timeoutInMinutes);
-
-// Function to run monkey testing
-async function runMonkeyTest() {
-    try {
-        console.log('Starting monkey test...');
-
-        // Get app name from app config or package name if not available
-        const appName = appConfig.appName || packageName;
-        
-        // Set current activity to the main activity from app config
-        await appModule.setCurrentActivity(appConfig.mainActivity);
-        
-        // Run monkey with product-specific configuration
-        await monkeyModule.startMonkey(packageName, productFromArgs);
-        
-        // Update test status to running
-        await axios.post(`${API_URL}/api/test-status`, {
-            runId: runIdStore.getCurrentRunId(),
-            status: 'MONKEY_RUNNING',
-            timestamp: new Date(),
-            crashInfo: null
-        });
-        
-        // ... existing code ...
-    } catch (error) {
-        console.error('Error running monkey test:', error);
-        
-        // ... existing code ...
-    }
-}
  

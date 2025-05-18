@@ -69,7 +69,7 @@ function log(line) {
     }
     
     // Always log to console
-    console.log(`[${time}] ${line}`);
+   // console.log(`[${time}] ${line}`);
 }
 
 /**

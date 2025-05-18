@@ -136,8 +136,9 @@ async function updateTestStatus(status, crashInfo = null) {
             crashInfo: processedCrashInfo
         };
         
-        // Use the current API_URL from config, with fallback
-        const apiUrl = API_URL || 'http://localhost:5002';
+        // Construct API URL from PORT environment variable or use default
+        const port = process.env.PORT || 5002;
+        const apiUrl = `http://localhost:${port}`;
         console.log(`Updating test status to: ${status} for runId: ${runId} at ${apiUrl}`);
 
         try {
@@ -416,8 +417,9 @@ const configureAndStartMonkey = async (app, timeout, deviceId, testData, fronten
         apkPath: testData?.apkPath || ''
     });
     
-    // Construct API URL to pass to the monkey runner
-    const apiUrl = process.env.REACT_APP_API_URL || 'WRONG_URL';
+    // Construct API URL from PORT environment variable or use default
+    const port = process.env.PORT || 5002;
+    const apiUrl = `http://localhost:${port}`;
     
     // Get product from environment variable or use default
     const product = process.env.PRODUCT || null;
