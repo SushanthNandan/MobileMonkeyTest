@@ -31,16 +31,19 @@ router.post('/test-cleanup', async (req, res) => {
 });
 
 router.get('/runs', async (req, res) => {
-    const { runId } = req.query; // Get runId from query parameters
+    const { runId, product } = req.query; // Get both runId and product from query parameters
+    
     try {
-        let runs;
+        let query = {};
         if (runId) {
-            // Filter runs by runId
-            runs = await Run.find({ runId });
-        } else {
-            // Fetch all runs if no runId is provided
-            runs = await Run.find();
+            query.runId = runId;
         }
+        if (product) {
+            query.product = product.toLowerCase(); // Convert product to lowercase
+        }
+        
+        console.log('Fetching runs with query:', query);
+        const runs = await Run.find(query).sort({ timestamp: -1 }); // Sort by timestamp descending
         res.json(runs);
     } catch (err) {
         console.error('Error fetching runs:', err);
@@ -50,11 +53,22 @@ router.get('/runs', async (req, res) => {
 
 router.post('/runs', async (req, res) => {
     try {
-
         console.log('Received data:', req.body);
-        const run = new Run(req.body);
-        console.log( `/images/dynamic_path/${path.basename(run.screenshotPath)}`);
-        run.screenshotPath = `images/dynamic_path/${path.basename(run.screenshotPath)}`;
+        
+        // Get product from query parameter or environment variable and convert to lowercase
+        const product = (req.query.product || process.env.PRODUCT || '').toLowerCase();
+        if (!product) {
+            return res.status(400).send({ error: 'Product is required' });
+        }
+        
+        const runData = {
+            ...req.body,
+            product,
+            screenshotPath: `images/dynamic_path/${path.basename(req.body.screenshotPath)}`
+        };
+        
+        console.log('Saving run with product:', product);
+        const run = new Run(runData);
         await run.save();
         res.status(201).send(run);
     } catch (err) {
@@ -65,7 +79,12 @@ router.post('/runs', async (req, res) => {
 
 // Get screenshots for a run
 router.get('/screenshots/:runId', async (req, res) => {
-    const screenshots = await Screenshot.find({ runId: req.params.runId });
+    const product = (req.query.product || process.env.PRODUCT || '').toLowerCase();
+    const query = { runId: req.params.runId };
+    if (product) {
+        query.product = product;
+    }
+    const screenshots = await Screenshot.find(query).sort({ timestamp: -1 }); // Sort by timestamp descending
     res.json(screenshots);
 });
 
@@ -87,7 +106,7 @@ router.get('/ai-summary', async (req, res) => {
 });
 
 router.get('/directories', (req, res) => {
-    const parentDirectory = path.resolve(process.cwd(), '..');
+    const parentDirectory = path.resolve(process.cwd());
     const imagesPath = path.join(parentDirectory, 'frontend/public/images');
     try {
         const directories = fs.readdirSync(imagesPath, { withFileTypes: true })
@@ -103,7 +122,8 @@ router.get('/directories', (req, res) => {
 
 // API to update product-specific configurations
 router.post('/update-config', async (req, res) => {
-    const { product, configType, newConfig, appName } = req.body; // Extract product, configType, appName and newConfig from the request body
+    const product = (req.body.product || '').toLowerCase();
+    const { configType, newConfig, appName } = req.body;
 
     try {
         // Validate input
@@ -230,7 +250,7 @@ router.post('/update-crash-config', async (req, res) => {
         }
 
         // Path to crash.json
-        const configFilePath = path.resolve(process.cwd(), '../src/config/crash.json');
+        const configFilePath = path.resolve(process.cwd(), 'backend/src/config/crash.json');
         console.log(`🗂 Crash config file path: ${configFilePath}`);
 
         if (!fs.existsSync(configFilePath)) {
@@ -265,7 +285,7 @@ router.post('/update-monkey-config', async (req, res) => {
         }
 
         // Path to monkey_config.json
-        const configFilePath = path.resolve(process.cwd(), '../backend/src/config/monkey_config.json');
+        const configFilePath = path.resolve(process.cwd(), 'backend/src/config/monkey_config.json');
         console.log(`🗂 Monkey config file path: ${configFilePath}`);
 
         if (!fs.existsSync(configFilePath)) {
@@ -327,7 +347,8 @@ router.get('/app-config', (req, res) => {
 // Endpoint to get specific configuration
 router.get('/get-config', (req, res) => {
     try {
-        const { product, configType, appName } = req.query;
+        const product = (req.query.product || '').toLowerCase();
+        const { configType, appName } = req.query;
         
         if (!product || !configType) {
             return res.status(400).json({ success: false, error: 'Product and configType are required.' });
@@ -357,7 +378,7 @@ router.get('/get-config', (req, res) => {
                         const configData = JSON.parse(fs.readFileSync(filePath, 'utf8'));
                         
                         // Check if this config belongs to the requested product
-                        if (configData.product === product) {
+                        if (configData.product && configData.product.toLowerCase() === product) {
                             const configAppName = path.basename(file, '.json');
                             productConfigs[configAppName] = configData;
                             console.log(`Found matching config: ${configAppName}`);
@@ -433,46 +454,23 @@ router.get('/get-config', (req, res) => {
 // Endpoint to get crash configuration
 router.get('/get-crash-config', (req, res) => {
     try {
-        const { product } = req.query;
+        const product = (req.query.product || '').toLowerCase();
         
         if (!product) {
             return res.status(400).json({ success: false, error: 'Product is required.' });
         }
         
-        // For debugging: show current working directory and __dirname
-        console.log(`Current working directory: ${process.cwd()}`);
-        console.log(`__dirname: ${__dirname}`);
+      
         
         // Try reading crash.json directly from src/config
         let configContent = null;
         try {
             // First try relative to CWD
-            configContent = fs.readFileSync('src/config/crash.json', 'utf8');
+            configContent = fs.readFileSync('backend/src/config/crash.json', 'utf8');
             console.log('Successfully read crash.json from src/config');
         } catch (err) {
             console.log(`Could not read from src/config: ${err.message}`);
             
-            try {
-                // Then try using __dirname
-                configContent = fs.readFileSync(path.join(__dirname, '../src/config/crash.json'), 'utf8');
-                console.log('Successfully read crash.json using __dirname/../src/config');
-            } catch (err) {
-                console.log(`Could not read using __dirname: ${err.message}`);
-                
-                try {
-                    // Finally try absolute path
-                    configContent = fs.readFileSync('/Users/anil-patidar/Desktop/Tools/smart-monkey/backend/src/config/crash.json', 'utf8');
-                    console.log('Successfully read crash.json using absolute path');
-                } catch (err) {
-                    console.log(`Could not read using absolute path: ${err.message}`);
-                    return res.status(404).json({ 
-                        success: false, 
-                        error: 'Crash config file not found in any location.',
-                        cwd: process.cwd(),
-                        dirname: __dirname
-                    });
-                }
-            }
         }
         
         // If we get here, we have found and read the file
@@ -499,7 +497,7 @@ router.get('/get-crash-config', (req, res) => {
 router.get('/get-monkey-config', (req, res) => {
     try {
         // Path to monkey_config.json
-        const configFilePath = path.resolve(process.cwd(), 'src/config/monkey_config.json');
+        const configFilePath = path.resolve(process.cwd(), 'backend/src/config/monkey_config.json');
         console.log(`🗂 Monkey config file path: ${configFilePath}`);
         
         if (!fs.existsSync(configFilePath)) {

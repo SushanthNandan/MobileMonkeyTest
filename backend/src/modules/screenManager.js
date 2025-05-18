@@ -275,7 +275,7 @@ async function getCurrentScreen() {
         const metrics = await collectMetrics(filename);
         
         // Get the absolute path to the saved screenshot
-        const screenshotDir = path.resolve(process.cwd(), `../frontend/public/images/${currentRunId}`);
+        const screenshotDir = path.resolve(process.cwd(), `frontend/public/images/${currentRunId}`);
         const imagePath = path.join(screenshotDir, path.basename(filename)); // Fix the path
 
     const result = await Tesseract.recognize(

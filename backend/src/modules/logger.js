@@ -27,7 +27,7 @@ function initLogger() {
         console.log(`Initializing logger for runId: ${currentRunId}`);
         
         // Resolve the logs directory
-        const projectRoot = path.resolve(process.cwd(), '..');
+        const projectRoot = path.resolve(process.cwd());
         logDir = path.join(projectRoot, `logs/${currentRunId}`);
         
         // Ensure the directory exists

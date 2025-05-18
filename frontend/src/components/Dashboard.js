@@ -199,8 +199,15 @@ function Dashboard() {
     // Function to fetch data for the selected directory
     const fetchData = async (runDirectory) => {
         try {
+            console.log('Fetching data for runDirectory:', runDirectory);
+            // Get product name from localStorage
+            const productName = localStorage.getItem('productName');
+            
             const response = await axios.get(`${config.apiUrl}/api/runs`, {
-                params: { runId: runDirectory },
+                params: { 
+                    runId: runDirectory,
+                    product: productName.toLowerCase() // Add product to query params
+                },
             });
             console.log('Dashboard logs: Fetched data:', response.data);
             setData(response.data);
@@ -243,9 +250,12 @@ function Dashboard() {
         // Reset app selections on component mount
         resetAppSelections();
         
+        console.log('selectedDirectory', selectedDirectory);
         // Initial fetch when directory is selected
         if (selectedDirectory !== 'dynamic_path') {
             fetchData(selectedDirectory);
+        }else{
+            console.log('No directory selected');
         }
 
         fetchDirectories();
@@ -437,6 +447,8 @@ function Dashboard() {
         setSelectedDirectory(event.target.value);
         // Clear log files when directory changes
         setLogFiles([]);
+
+        fetchData(event.target.value);
     };
 
     // Function to fetch log files
@@ -2396,7 +2408,7 @@ function Dashboard() {
                                     <div className="table-responsive">
                                 <table className="table table-bordered table-striped">
                                     <thead className="table-dark">
-                                        <tr>
+                                                <tr>
                                             <th>Metric</th>
                                             <th>Average</th>
                                             <th>Minimum</th>
@@ -2406,7 +2418,7 @@ function Dashboard() {
                                             <tbody>
                                         <tr>
                                             <td><strong>CPU Usage (%)</strong></td>
-                                            <td>
+                                                        <td>
                                                 {(data.reduce((sum, item) => sum + parseFloat(item.cpu), 0) / data.length).toFixed(2)}
                                                         </td>
                                                         <td>

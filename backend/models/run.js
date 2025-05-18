@@ -7,6 +7,7 @@ const RunSchema = new mongoose.Schema({
     memory: { type: String, required: true },
     frameRate: { type: String, required: true },
     screenshotPath: { type: String, required: true },
+    product: { type: String, required: true },
 });
 
 module.exports = mongoose.model('Run', RunSchema);

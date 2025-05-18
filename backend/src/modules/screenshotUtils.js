@@ -21,7 +21,7 @@ function takeScreenshot() {
             }
             
             // Create a valid screenshot path using the current runId
-            const screenshotDir = path.resolve(process.cwd(), `../frontend/public/images/${currentRunId}`);
+            const screenshotDir = path.resolve(process.cwd(), `frontend/public/images/${currentRunId}`);
             
             // Ensure the directory exists
             if (!fs.existsSync(screenshotDir)) {
