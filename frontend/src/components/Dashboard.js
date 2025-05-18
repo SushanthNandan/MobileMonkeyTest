@@ -209,7 +209,40 @@ function Dashboard() {
         }
     };
 
+    // Function to reset app selections and force product match
+    const resetAppSelections = (forcedProduct) => {
+        // Clear all app selection related localStorage values
+        localStorage.removeItem('lastSelectedApp');
+        localStorage.removeItem('lastSelectedApp_my11circle');
+        localStorage.removeItem('lastSelectedApp_rummycircle');
+        
+        if (forcedProduct) {
+            // Find apps matching the current product
+            const productSpecificApps = Object.keys(appConfigs).filter(app => 
+                app.toLowerCase().startsWith(forcedProduct.toLowerCase())
+            );
+            
+            if (productSpecificApps.length > 0) {
+                console.log(`Forcing app selection to match product: ${forcedProduct}`);
+                setSelectedApp(productSpecificApps[0]);
+                return true;
+            }
+        }
+        return false;
+    };
+
     useEffect(() => {
+        console.log('Dashboard initialized with:', {
+            selectedApp,
+            productName: localStorage.getItem('productName'),
+            storedApp: localStorage.getItem('lastSelectedApp'),
+            storedAppRummy: localStorage.getItem('lastSelectedApp_rummycircle'),
+            storedAppMy11: localStorage.getItem('lastSelectedApp_my11circle')
+        });
+        
+        // Reset app selections on component mount
+        resetAppSelections();
+        
         // Initial fetch when directory is selected
         if (selectedDirectory !== 'dynamic_path') {
             fetchData(selectedDirectory);
@@ -220,32 +253,104 @@ function Dashboard() {
         // Fetch app configs once on mount
         const fetchAppConfigs = async () => {
             try {
-                const response = await axios.get(`${config.apiUrl}/api/app-config`);
+                console.log('Fetching app configs from', `${config.apiUrl}/api/config/apps`);
+                // The product filter will be applied on the server side based on the instance
+                const response = await axios.get(`${config.apiUrl}/api/config/apps`);
                 if (response.data.success) {
-                    setAppConfigs(response.data.appConfigs);
+                    console.log('Received app configs:', response.data.configs);
+                    setAppConfigs(response.data.configs);
+                    
+                    // Only set the app if none is selected yet
+                    const appNames = Object.keys(response.data.configs);
+                    if (appNames.length === 1 && !selectedApp) {
+                        setSelectedApp(appNames[0]);
+                    } else if (appNames.length > 0 && !selectedApp) {
+                        // Only select first app if no app is currently selected
+                        setSelectedApp(appNames[0]);
+                    }
+                    // Do not reset selection if the user has already selected an app
                 }
             } catch (error) {
-                console.error('Failed to fetch app configurations:', error);
+                console.error('Failed to fetch app configs:', error);
             }
         };
-        fetchAppConfigs();
 
-        // Fetch devices once on mount
         const fetchDevices = async () => {
             try {
+                console.log('Fetching devices from', `${config.apiUrl}/api/monkey/devices`);
+                // The product filter will be applied on the server side based on the instance
                 const response = await axios.get(`${config.apiUrl}/api/monkey/devices`);
                 if (response.data.success) {
+                    console.log('Received devices:', response.data.devices);
                     setDevices(response.data.devices);
-                    if (response.data.devices.length > 0) {
+                    
+                    // If the server returns a product name, update the document title
+                    if (response.data.product) {
+                        const productName = response.data.product;
+                        document.title = `${productName} - Smart Monkey`;
+                        
+                        // Also set the instance name in localStorage for other components
+                        localStorage.setItem('productName', productName);
+                        console.log(`Product from server: ${productName}`);
+                        
+                        // Find product-specific apps
+                        const productSpecificApps = Object.keys(appConfigs).filter(app => 
+                            app.toLowerCase().startsWith(productName.toLowerCase())
+                        );
+                        
+                        console.log(`Apps matching product ${productName}:`, productSpecificApps);
+                        console.log('Current selectedApp:', selectedApp);
+                        
+                        // ALWAYS reset app selection to match product
+                        if (productSpecificApps.length > 0) {
+                            const newApp = productSpecificApps[0];
+                            
+                            // Only update if different to avoid re-renders
+                            if (selectedApp !== newApp) {
+                                console.log(`Forcing app selection to: ${newApp} for product: ${productName}`);
+                                setSelectedApp(newApp);
+                                
+                                // Store in product-specific localStorage
+                                localStorage.setItem(`lastSelectedApp_${productName}`, newApp);
+                                
+                                // Remove conflicting localStorage entries
+                                if (productName === 'rummycircle') {
+                                    localStorage.removeItem('lastSelectedApp_my11circle');
+                                } else if (productName === 'my11circle') {
+                                    localStorage.removeItem('lastSelectedApp_rummycircle');
+                                }
+                            }
+                        }
+                    }
+                    
+                    // If there's only one device, select it automatically
+                    if (response.data.devices.length === 1 && !selectedDevice) {
+                        setSelectedDevice(response.data.devices[0]);
+                    } else if (response.data.devices.length > 0 && !selectedDevice) {
+                        // Only select first device if no device is currently selected
                         setSelectedDevice(response.data.devices[0]);
                     }
+                    // Do not reset selection if the user has already selected a device
                 }
             } catch (error) {
                 console.error('Failed to fetch devices:', error);
             }
         };
+
+        // Call them immediately
+        fetchAppConfigs();
         fetchDevices();
-    }, [selectedDirectory]);
+        
+        // Set up polling for app configs and devices
+        const appConfigInterval = setInterval(fetchAppConfigs, 5000); // Poll every 5 seconds
+        const devicesInterval = setInterval(fetchDevices, 5000);
+        
+        // Clean up intervals on unmount
+        return () => {
+            clearInterval(appConfigInterval);
+            clearInterval(devicesInterval);
+        };
+    }, []); // Empty dependency array - run only on mount
 
     // Set up continuous data refresh for the active test
     useEffect(() => {
@@ -947,6 +1052,41 @@ function Dashboard() {
 
     // Add this function to toggle the config panel visibility
     const toggleConfigPanel = () => {
+        if (!showConfigPanel) {
+            // Get the current product context
+            const productName = localStorage.getItem('productName');
+            
+            // When opening the panel, store the currently selected app with product context
+            console.log('Opening config panel with app:', selectedApp, 'for product:', productName);
+            
+            // For safety, enforce product matching when opening the config panel
+            const productSpecificApps = Object.keys(appConfigs).filter(app => 
+                app.toLowerCase().startsWith(productName?.toLowerCase() || "")
+            );
+            
+            if (productName && productSpecificApps.length > 0 && 
+                !selectedApp?.toLowerCase().startsWith(productName.toLowerCase())) {
+                console.log(`⚠️ WARNING: Selected app ${selectedApp} doesn't match product ${productName}`);
+                console.log(`Forcing selection to product-specific app: ${productSpecificApps[0]}`);
+                setSelectedApp(productSpecificApps[0]);
+            }
+            
+            // Clear ALL conflicting settings
+            if (productName === 'rummycircle') {
+                localStorage.removeItem('lastSelectedApp_my11circle');
+            } else if (productName === 'my11circle') {
+                localStorage.removeItem('lastSelectedApp_rummycircle');
+            }
+            
+            if (productName) {
+                // Store app selection per product
+                localStorage.setItem(`lastSelectedApp_${productName}`, selectedApp);
+                console.log(`Storing app selection for ${productName}:`, selectedApp);
+            }
+            
+            // Update generic one for backward compatibility
+            localStorage.setItem('lastSelectedApp', selectedApp);
+        }
         setShowConfigPanel(!showConfigPanel);
     };
 
@@ -1305,7 +1445,7 @@ function Dashboard() {
                                                             marginTop: '5px'
                                                         }}
                                                     >
-                                                        <p className="mb-1">These apps are configured in app_config.json.</p>
+                                                        <p className="mb-1">These apps are configured in individual JSON files in the config/apps directory.</p>
                                                         <p className="mb-0">Each app has specific package name and activity settings for testing.</p>
                                                         <button 
                                                             className="btn btn-sm btn-link p-0 mt-1 float-end" 
@@ -1580,6 +1720,7 @@ function Dashboard() {
                     isOpen={showConfigPanel} 
                     onClose={toggleConfigPanel} 
                     selectedApp={selectedApp}
+                    productName={localStorage.getItem('productName')} // Explicitly pass the product name
                 />
                 
                 {/* Test Method Selection Modal */}
@@ -2211,7 +2352,7 @@ function Dashboard() {
                             <h5 className="mb-0">Performance Statistics</h5>
                         </div>
                         <div className="card-body">
-                            <div className="table-responsive">
+                                    <div className="table-responsive">
                                 <table className="table table-bordered table-striped">
                                     <thead className="table-dark">
                                         <tr>
@@ -2219,20 +2360,20 @@ function Dashboard() {
                                             <th>Average</th>
                                             <th>Minimum</th>
                                             <th>Maximum</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
                                         <tr>
                                             <td><strong>CPU Usage (%)</strong></td>
                                             <td>
                                                 {(data.reduce((sum, item) => sum + parseFloat(item.cpu), 0) / data.length).toFixed(2)}
-                                            </td>
-                                            <td>
+                                                        </td>
+                                                        <td>
                                                 {Math.min(...data.map(item => parseFloat(item.cpu))).toFixed(2)}
-                                            </td>
-                                            <td>
+                                                        </td>
+                                                        <td>
                                                 {Math.max(...data.map(item => parseFloat(item.cpu))).toFixed(2)}
-                                            </td>
+                                                        </td>
                                         </tr>
                                         <tr>
                                             <td><strong>Memory Usage (MB)</strong></td>
@@ -2244,8 +2385,8 @@ function Dashboard() {
                                             </td>
                                             <td>
                                                 {Math.max(...data.map(item => parseFloat(item.memory))).toFixed(2)}
-                                            </td>
-                                        </tr>
+                                                        </td>
+                                                    </tr>
                                         <tr>
                                             <td><strong>Frame Rate (FPS)</strong></td>
                                             <td>
@@ -2258,41 +2399,41 @@ function Dashboard() {
                                                 {Math.max(...data.map(item => parseFloat(item.frameRate))).toFixed(2)}
                                             </td>
                                         </tr>
-                                    </tbody>
-                                </table>
+                                            </tbody>
+                                        </table>
                             </div>
                         </div>
                     </div>
                 )}
-
+                
                 {/* Real-Time Data - Updated to match Performance Statistics styling */}
                 {data.length > 0 && (
                     <div className="card mb-4">
                         <div className="card-header">
                             <h5 className="mb-0">Real-Time Data</h5>
-                        </div>
+                            </div>
                         <div className="card-body">
                             <div className="table-responsive">
                                 <table className="table table-bordered table-striped">
                                     <thead className="table-dark">
-                                        <tr>
-                                            <th>Timestamp (IST)</th>
-                                            <th>CPU</th>
-                                            <th>Memory</th>
-                                            <th>Frame Rate</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {data.map((item, index) => (
-                                            <tr key={index}>
-                                                <td>{formatDateToIST(item.timestamp)}</td>
-                                                <td>{item.cpu}</td>
-                                                <td>{item.memory}</td>
-                                                <td>{item.frameRate}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
+                        <tr>
+                            <th>Timestamp (IST)</th>
+                            <th>CPU</th>
+                            <th>Memory</th>
+                            <th>Frame Rate</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {data.map((item, index) => (
+                            <tr key={index}>
+                                <td>{formatDateToIST(item.timestamp)}</td>
+                                <td>{item.cpu}</td>
+                                <td>{item.memory}</td>
+                                <td>{item.frameRate}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
                             </div>
                         </div>
                     </div>

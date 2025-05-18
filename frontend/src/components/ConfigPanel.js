@@ -11,7 +11,7 @@ import { json as jsonLanguage } from '@codemirror/lang-json';
 // Register the languages you need
 hljs.registerLanguage('json', json);
 
-const ConfigPanel = ({ isOpen, onClose, selectedApp }) => {
+const ConfigPanel = ({ isOpen, onClose, selectedApp, productName }) => {
     // Add refs for the code blocks
     const jsonDisplayRef = useRef(null);
     
@@ -20,7 +20,7 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp }) => {
         { 
             id: 'app_config', 
             name: 'App Configuration', 
-            description: 'Configure app settings such as package name and activity',
+            description: 'Configure app settings stored in individual config files in backend/src/config/apps/',
             icon: 'bi-phone'
         },
         { 
@@ -59,10 +59,12 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp }) => {
     // Sample configurations for reference
     const sampleConfigs = {
         app_config: `{
-  "appName": "My11Circle",
+  "name": "My11Circle-stage",
   "packageName": "com.my11circle.android.stage",
   "activityName": "com.my11circle.android.stage/com.games24x7.coregame.common.deeplink.DeepLinkActivity",
-  "processName": "com.my11circle."
+  "processName": "com.my11circle",
+  "description": "Staging version of My11Circle app",
+  "product": "my11circle"
 }`,
         screen_config: `{
   "GameScreen": {
@@ -133,7 +135,51 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp }) => {
 
     // Helper function to fetch the current configuration
     const fetchCurrentConfig = async () => {
-        if (!selectedApp) return;
+        // Use the productName passed as prop directly, fallback to localStorage
+        const currentProduct = productName || localStorage.getItem('productName');
+        
+        // Get the app selection with product context if available
+        let appToUse = selectedApp;
+        
+        console.log('ConfigPanel.fetchCurrentConfig starting with:', {
+            currentProduct,
+            selectedApp,
+            productSpecificStorage: currentProduct ? 
+              localStorage.getItem(`lastSelectedApp_${currentProduct}`) : 'N/A',
+            genericStorage: localStorage.getItem('lastSelectedApp')
+        });
+        
+        // FORCE app selection to respect product context if available
+        if (currentProduct) {
+            // First check if selectedApp matches product
+            const appMatchesProduct = selectedApp?.toLowerCase().startsWith(currentProduct.toLowerCase());
+            
+            if (!appMatchesProduct) {
+                console.log(`⚠️ Selected app ${selectedApp} doesn't match product ${currentProduct}`);
+                
+                // Try to get product-specific app from localStorage
+                const productSpecificApp = localStorage.getItem(`lastSelectedApp_${currentProduct}`);
+                
+                if (productSpecificApp?.toLowerCase().startsWith(currentProduct.toLowerCase())) {
+                    console.log(`Using product-specific app from localStorage: ${productSpecificApp}`);
+                    appToUse = productSpecificApp;
+                } else {
+                    // If no valid app found, use the product name + "-prod" as fallback
+                    appToUse = `${currentProduct.toLowerCase()}-prod`;
+                    console.log(`Using fallback app: ${appToUse}`);
+                }
+            }
+        } else if (!appToUse) {
+            // No product context, fall back to generic app selection
+            appToUse = localStorage.getItem('lastSelectedApp') || '';
+        }
+        
+        if (!appToUse) {
+            console.error('No valid app to use, cannot fetch configuration');
+            return;
+        }
+        
+        console.log('ConfigPanel using app:', appToUse, 'for product:', currentProduct);
         
         setIsLoading(true);
         try {
@@ -146,10 +192,16 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp }) => {
                 endpoint = `${config.apiUrl}/api/get-monkey-config`;
             }
             
+            // Extract the product name from the app name (e.g., "my11circle-prod" → "my11circle")
+            // This assumes that app names follow the pattern "productname-environment"
+            const productName = appToUse.split('-')[0];
+            console.log(`Using product name: ${productName} derived from app: ${appToUse}`);
+            
             const response = await axios.get(endpoint, {
                 params: { 
-                    product: selectedApp,
-                    configType: activeConfigType === 'crash_config' || activeConfigType === 'monkey_config' ? undefined : activeConfigType
+                    product: productName,
+                    configType: activeConfigType === 'crash_config' || activeConfigType === 'monkey_config' ? undefined : activeConfigType,
+                    appName: appToUse // Pass the full app name as an additional parameter
                 }
             });
             
@@ -187,7 +239,21 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp }) => {
 
     // Handle updating the configuration
     const handleUpdateConfig = async () => {
-        if (!selectedApp || !configToUpdate) return;
+        // Use the productName passed as prop directly, fallback to localStorage
+        const currentProduct = productName || localStorage.getItem('productName');
+        
+        // Get the app selection with product context if available
+        let appToUse = selectedApp;
+        
+        if (!appToUse && currentProduct) {
+            // Try to get product-specific app selection first
+            appToUse = localStorage.getItem(`lastSelectedApp_${currentProduct}`);
+        }
+        
+        // Fall back to generic app selection if needed
+        appToUse = appToUse || localStorage.getItem('lastSelectedApp') || '';
+        
+        if (!appToUse || !configToUpdate) return;
         
         setIsLoading(true);
         try {
@@ -205,9 +271,14 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp }) => {
             
             const endpoint = getApiEndpoint(activeConfigType);
             
+            // Extract the product name from the app name
+            const productName = appToUse.split('-')[0];
+            console.log(`Updating config for product: ${productName} derived from app: ${appToUse}`);
+            
             // Prepare request data based on config type
             let requestData = {
-                product: selectedApp
+                product: productName,
+                appName: appToUse // Pass the full app name for app_config
             };
             
             if (activeConfigType === 'crash_config' || activeConfigType === 'monkey_config') {
@@ -255,11 +326,37 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp }) => {
     }, [currentConfig]);
 
     // Effect to fetch the current configuration when the config type or selected app changes
-    useEffect(() => {
-        if (isOpen && selectedApp) {
-            fetchCurrentConfig();
+    // Ensure the app selection is properly synced with the product context
+    const ensureProductAppMatch = () => {
+        const currentProduct = productName || localStorage.getItem('productName');
+        console.log('ConfigPanel checking product match:', { 
+            currentProduct,
+            selectedApp,
+            lastSelectedApp: localStorage.getItem('lastSelectedApp'),
+            productSpecificApp: currentProduct ? localStorage.getItem(`lastSelectedApp_${currentProduct}`) : null
+        });
+        
+        // If there's a product-specific app for this product, use it directly
+        if (currentProduct && !selectedApp) {
+            const productSpecificApp = localStorage.getItem(`lastSelectedApp_${currentProduct}`);
+            if (productSpecificApp) {
+                console.log(`ConfigPanel: Using product-specific app: ${productSpecificApp}`);
+                return productSpecificApp;
+            }
         }
-    }, [activeConfigType, selectedApp, isOpen]);
+        
+        return selectedApp || localStorage.getItem('lastSelectedApp');
+    };
+    
+    useEffect(() => {
+        if (isOpen) {
+            // Check product match first
+            const appToUse = ensureProductAppMatch();
+            if (appToUse) {
+                fetchCurrentConfig();
+            }
+        }
+    }, [activeConfigType, selectedApp, productName, isOpen]);
 
     if (!isOpen) return null;
 
@@ -299,7 +396,26 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp }) => {
                         
                         <div className="d-flex align-items-center mb-4">
                             <span className="badge bg-primary me-2">App</span>
-                            <p className="mb-0">{selectedApp}</p>
+                            <p className="mb-0">
+                                {(() => {
+                                    // Use the productName passed as prop directly, fallback to localStorage
+                                    const currentProduct = productName || localStorage.getItem('productName');
+                                    
+                                    // Prioritize direct props first, then product-specific storage
+                                    let displayApp = selectedApp;
+                                    
+                                    // If we have a product but no direct selection, use product-specific app
+                                    if (!displayApp && currentProduct) {
+                                        const productSpecificApp = localStorage.getItem(`lastSelectedApp_${currentProduct}`);
+                                        if (productSpecificApp) {
+                                            displayApp = productSpecificApp;
+                                        }
+                                    }
+                                    
+                                    // Final fallback to generic storage
+                                    return displayApp || localStorage.getItem('lastSelectedApp') || 'No app selected';
+                                })()}
+                            </p>
                         </div>
                         
                         {updateStatus.message && (

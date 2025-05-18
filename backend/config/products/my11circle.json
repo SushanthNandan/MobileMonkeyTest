@@ -1,0 +1,6 @@
+{
+  "name": "My11Circle",
+  "allowedApps": ["my11circle-prod", "my11circle-stage"],
+  "allowedDevices": ["192.168.100.39:7461"],
+  "description": "My11Circle dashboard configuration"
+} 

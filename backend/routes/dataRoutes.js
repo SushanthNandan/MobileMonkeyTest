@@ -103,7 +103,7 @@ router.get('/directories', (req, res) => {
 
 // API to update product-specific configurations
 router.post('/update-config', async (req, res) => {
-    const { product, configType, newConfig } = req.body; // Extract product, configType, and newConfig from the request body
+    const { product, configType, newConfig, appName } = req.body; // Extract product, configType, appName and newConfig from the request body
 
     try {
         // Validate input
@@ -111,9 +111,91 @@ router.post('/update-config', async (req, res) => {
             return res.status(400).json({ success: false, error: 'Product, configType, and newConfig are required.' });
         }
 
+        // Special handling for app_config
+        if (configType === 'app_config') {
+            // Correct absolute path based on how PM2 runs the backend
+            const appConfigsDir = path.resolve(process.cwd(), 'backend/src/config/apps');
+            console.log(`🗂 App configs directory path: ${appConfigsDir}`);
+            
+            if (!fs.existsSync(appConfigsDir)) {
+                console.error(`App configs directory not found at: ${appConfigsDir}`);
+                return res.status(404).json({ success: false, error: 'App configs directory not found.' });
+            }
+
+            // If appName is provided, try to update that specific app config
+            if (appName) {
+                const appConfigPath = path.join(appConfigsDir, `${appName}.json`);
+                if (fs.existsSync(appConfigPath)) {
+                    // Ensure the product field is set
+                    newConfig.product = product;
+                    
+                    // Write the updated config to the file
+                    fs.writeFileSync(appConfigPath, JSON.stringify(newConfig, null, 4), 'utf8');
+                    
+                    return res.json({ 
+                        success: true, 
+                        message: `App configuration for ${appName} updated successfully.`
+                    });
+                }
+            }
+            
+            // Fallback to original logic if no appName provided or file not found
+            
+            // Check if the config has a name that matches an existing file
+            let targetFilePath = '';
+            let existingConfigFile = '';
+            
+            if (newConfig.name) {
+                // Try to find an existing file with this app's name pattern
+                const appNameFromConfig = Object.keys(newConfig).includes('name') ? 
+                    newConfig.name.toLowerCase().replace(/[^a-z0-9-]/g, '-') : 
+                    `${product}-app`;
+                
+                // Handle hyphenated app names (e.g. "my11circle-prod")
+                const possibleFileNames = [
+                    `${appNameFromConfig}.json`,
+                    `${product}-${appNameFromConfig.split('-')[0]}.json`,
+                    `${appNameFromConfig.split('-')[0]}-${product}.json`
+                ];
+                
+                // Filter for existing files that match our patterns
+                const existingFiles = fs.readdirSync(appConfigsDir);
+                for (const fileName of possibleFileNames) {
+                    if (existingFiles.includes(fileName)) {
+                        existingConfigFile = fileName;
+                        break;
+                    }
+                }
+                
+                // If we found a matching file, use it; otherwise, create a new file name
+                if (existingConfigFile) {
+                    targetFilePath = path.join(appConfigsDir, existingConfigFile);
+                } else {
+                    // Create a standardized file name based on product and app type
+                    targetFilePath = path.join(appConfigsDir, `${appNameFromConfig}.json`);
+                }
+            } else {
+                return res.status(400).json({ success: false, error: 'App configuration must include a name.' });
+            }
+            
+            console.log(`🗂 Target app config file: ${targetFilePath}`);
+            
+            // Ensure the product field is set
+            newConfig.product = product;
+            
+            // Write the updated config to the file
+            fs.writeFileSync(targetFilePath, JSON.stringify(newConfig, null, 4), 'utf8');
+            
+            return res.json({ 
+                success: true, 
+                message: `App configuration for ${product} updated successfully.`,
+                file: path.basename(targetFilePath)
+            });
+        }
+
         // Determine the config file to update
-         let configFilePath = path.resolve(process.cwd(), `../src/config/${configType}.json`); // Use process.cwd() instead of __dirname
-         console.log(`🗂 Original log directory: ${configFilePath}`);
+         let configFilePath = path.resolve(process.cwd(), `backend/src/config/${configType}.json`); // Use process.cwd() instead of __dirname
+         console.log(`🗂 Config file path: ${configFilePath}`);
 
         if (!fs.existsSync(configFilePath)) {
             return res.status(404).json({ success: false, error: `Config file ${configType}.json not found.` });
@@ -209,40 +291,108 @@ router.post('/update-monkey-config', async (req, res) => {
     }
 });
 
-// Endpoint to get app configurations from app_config.json
+// Endpoint to get app configurations from individual app config files
 router.get('/app-config', (req, res) => {
     try {
-        // Path to app_config.json
-        const configFilePath = path.resolve(process.cwd(), '../backend/src/config/app_config.json');
+        // Path to app configs directory
+        const configsDir = path.resolve(process.cwd(), 'backend/src/config/apps');
         
-        console.log(`🗂 App config file path: ${configFilePath}`);
+        console.log(`🗂 App configs directory path: ${configsDir}`);
 
-        if (!fs.existsSync(configFilePath)) {
-            return res.status(404).json({ success: false, error: 'App config file not found.' });
+        if (!fs.existsSync(configsDir)) {
+            console.error(`App configs directory not found at: ${configsDir}`);
+            return res.status(404).json({ success: false, error: 'App configs directory not found.' });
         }
 
-        // Read the app config file
-        const configData = JSON.parse(fs.readFileSync(configFilePath, 'utf8'));
+        // Read all app config files
+        const appConfigs = {};
+        
+        const files = fs.readdirSync(configsDir);
+        files.forEach(file => {
+            if (file.endsWith('.json')) {
+                const appName = path.basename(file, '.json');
+                const configFile = fs.readFileSync(path.join(configsDir, file), 'utf8');
+                appConfigs[appName] = JSON.parse(configFile);
+            }
+        });
         
         // Return the configurations
-        res.json({ success: true, appConfigs: configData });
+        res.json({ success: true, appConfigs });
     } catch (error) {
         console.error('Error fetching app configurations:', error);
         res.status(500).json({ success: false, error: 'Failed to fetch app configurations.' });
     }
 });
 
-// Endpoint to get specific configuration (screen_config, deeplink_config, app_config)
+// Endpoint to get specific configuration
 router.get('/get-config', (req, res) => {
     try {
-        const { product, configType } = req.query;
+        const { product, configType, appName } = req.query;
         
         if (!product || !configType) {
             return res.status(400).json({ success: false, error: 'Product and configType are required.' });
         }
         
-        // Path to the requested config file
-        const configFilePath = path.resolve(process.cwd(), `../backend/src/config/${configType}.json`);
+        // Special handling for app_config
+        if (configType === 'app_config') {
+            // Correct absolute path based on how PM2 runs the backend
+            const appConfigsDir = path.resolve(process.cwd(), 'backend/src/config/apps');
+            console.log(`🗂 App configs directory path: ${appConfigsDir}`);
+            
+            if (!fs.existsSync(appConfigsDir)) {
+                console.error(`App configs directory not found at: ${appConfigsDir}`);
+                return res.status(404).json({ success: false, error: 'App configs directory not found.' });
+            }
+            
+            try {
+                const appConfigFiles = fs.readdirSync(appConfigsDir).filter(file => file.endsWith('.json'));
+                console.log(`Found app config files: ${appConfigFiles.join(', ')}`);
+                
+                // Filter app configs for this product
+                const productConfigs = {};
+                
+                for (const file of appConfigFiles) {
+                    const filePath = path.join(appConfigsDir, file);
+                    try {
+                        const configData = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+                        
+                        // Check if this config belongs to the requested product
+                        if (configData.product === product) {
+                            const configAppName = path.basename(file, '.json');
+                            productConfigs[configAppName] = configData;
+                            console.log(`Found matching config: ${configAppName}`);
+                        }
+                    } catch (err) {
+                        console.error(`Error parsing config file ${file}:`, err);
+                        // Continue processing other files
+                    }
+                }
+                
+                // If appName is provided, try to return that specific app config
+                if (appName && productConfigs[appName]) {
+                    console.log(`Using specifically requested app: ${appName}`);
+                    return res.json({ success: true, config: productConfigs[appName] });
+                }
+                
+                // Otherwise return the first product-specific app config or empty object if none found
+                const appNames = Object.keys(productConfigs);
+                console.log(`Found ${appNames.length} configs for product ${product}`);
+                const productConfig = appNames.length > 0 ? productConfigs[appNames[0]] : {};
+                
+                return res.json({ success: true, config: productConfig });
+            } catch (error) {
+                console.error(`Error processing app configs: ${error.message}`);
+                return res.status(500).json({ 
+                    success: false, 
+                    error: `Error processing app configs: ${error.message}`
+                });
+            }
+        }
+        
+        // For other config types, use the original logic
+        const configFilePath = path.resolve(process.cwd(), `backend/src/config/${configType}.json`);
+        
+        console.log(`🗂 Config file path: ${configFilePath}`);
         
         if (!fs.existsSync(configFilePath)) {
             return res.status(404).json({ success: false, error: `Config file ${configType}.json not found.` });
@@ -251,10 +401,29 @@ router.get('/get-config', (req, res) => {
         // Read the config file
         const configData = JSON.parse(fs.readFileSync(configFilePath, 'utf8'));
         
-        // Return the product-specific configuration or an empty object if not found
-        const productConfig = configData[product] || {};
+        // If appName is provided, try to get that specific app config first
+        if (appName && configData[appName]) {
+            console.log(`Using configuration for specific app: ${appName}`);
+            return res.json({ success: true, config: configData[appName] });
+        }
         
-        res.json({ success: true, config: productConfig });
+        // Then try product if no appName match
+        if (configData[product]) {
+            console.log(`Using configuration for product: ${product}`);
+            return res.json({ success: true, config: configData[product] });
+        }
+        
+        // Look for any configs that might be related to this product
+        // This handles cases like product="my11circle" but configs are stored as "my11circle-prod"
+        const relatedConfigs = Object.keys(configData).filter(key => key.startsWith(`${product}-`));
+        if (relatedConfigs.length > 0) {
+            console.log(`Using related configuration: ${relatedConfigs[0]}`);
+            return res.json({ success: true, config: configData[relatedConfigs[0]] });
+        }
+        
+        // Return empty object if no matching configuration found
+        console.log(`No matching configuration found for product: ${product}, appName: ${appName}`);
+        res.json({ success: true, config: {} });
     } catch (error) {
         console.error(`Error fetching ${req.query.configType} configuration:`, error);
         res.status(500).json({ success: false, error: `Failed to fetch ${req.query.configType} configuration.` });
@@ -270,20 +439,56 @@ router.get('/get-crash-config', (req, res) => {
             return res.status(400).json({ success: false, error: 'Product is required.' });
         }
         
-        // Path to crash.json
-        const configFilePath = path.resolve(process.cwd(), '../backend/src/config/crash.json');
+        // For debugging: show current working directory and __dirname
+        console.log(`Current working directory: ${process.cwd()}`);
+        console.log(`__dirname: ${__dirname}`);
         
-        if (!fs.existsSync(configFilePath)) {
-            return res.status(404).json({ success: false, error: 'Crash config file not found.' });
+        // Try reading crash.json directly from src/config
+        let configContent = null;
+        try {
+            // First try relative to CWD
+            configContent = fs.readFileSync('src/config/crash.json', 'utf8');
+            console.log('Successfully read crash.json from src/config');
+        } catch (err) {
+            console.log(`Could not read from src/config: ${err.message}`);
+            
+            try {
+                // Then try using __dirname
+                configContent = fs.readFileSync(path.join(__dirname, '../src/config/crash.json'), 'utf8');
+                console.log('Successfully read crash.json using __dirname/../src/config');
+            } catch (err) {
+                console.log(`Could not read using __dirname: ${err.message}`);
+                
+                try {
+                    // Finally try absolute path
+                    configContent = fs.readFileSync('/Users/anil-patidar/Desktop/Tools/smart-monkey/backend/src/config/crash.json', 'utf8');
+                    console.log('Successfully read crash.json using absolute path');
+                } catch (err) {
+                    console.log(`Could not read using absolute path: ${err.message}`);
+                    return res.status(404).json({ 
+                        success: false, 
+                        error: 'Crash config file not found in any location.',
+                        cwd: process.cwd(),
+                        dirname: __dirname
+                    });
+                }
+            }
         }
         
-        // Read the crash config file
-        const configData = JSON.parse(fs.readFileSync(configFilePath, 'utf8'));
-        
-        // Return the product-specific crash configuration or an empty array if not found
-        const productConfig = configData[product] || [];
-        
-        res.json({ success: true, config: productConfig });
+        // If we get here, we have found and read the file
+        try {
+            const configData = JSON.parse(configContent);
+            // Return the product-specific crash configuration or an empty array if not found
+            const productConfig = configData[product] || [];
+            return res.json({ success: true, config: productConfig });
+        } catch (err) {
+            console.error(`Error parsing crash config JSON: ${err.message}`);
+            return res.status(500).json({ 
+                success: false, 
+                error: `Error parsing crash config: ${err.message}`,
+                content: configContent
+            });
+        }
     } catch (error) {
         console.error('Error fetching crash configuration:', error);
         res.status(500).json({ success: false, error: 'Failed to fetch crash configuration.' });
@@ -293,17 +498,54 @@ router.get('/get-crash-config', (req, res) => {
 // Endpoint to get monkey configuration
 router.get('/get-monkey-config', (req, res) => {
     try {
-        // Path to monkey_config.json
-        const configFilePath = path.resolve(process.cwd(), '../backend/src/config/monkey_config.json');
+        // For debugging: show current working directory and __dirname
+        console.log(`Current working directory: ${process.cwd()}`);
+        console.log(`__dirname: ${__dirname}`);
         
-        if (!fs.existsSync(configFilePath)) {
-            return res.status(404).json({ success: false, error: 'Monkey config file not found.' });
+        // Try reading monkey_config.json from multiple locations
+        let configContent = null;
+        try {
+            // First try relative to CWD
+            configContent = fs.readFileSync('src/config/monkey_config.json', 'utf8');
+            console.log('Successfully read monkey_config.json from src/config');
+        } catch (err) {
+            console.log(`Could not read from src/config: ${err.message}`);
+            
+            try {
+                // Then try using __dirname
+                configContent = fs.readFileSync(path.join(__dirname, '../src/config/monkey_config.json'), 'utf8');
+                console.log('Successfully read monkey_config.json using __dirname/../src/config');
+            } catch (err) {
+                console.log(`Could not read using __dirname: ${err.message}`);
+                
+                try {
+                    // Finally try absolute path
+                    configContent = fs.readFileSync('/Users/anil-patidar/Desktop/Tools/smart-monkey/backend/src/config/monkey_config.json', 'utf8');
+                    console.log('Successfully read monkey_config.json using absolute path');
+                } catch (err) {
+                    console.log(`Could not read using absolute path: ${err.message}`);
+                    return res.status(404).json({ 
+                        success: false, 
+                        error: 'Monkey config file not found in any location.',
+                        cwd: process.cwd(),
+                        dirname: __dirname
+                    });
+                }
+            }
         }
         
-        // Read the monkey config file
-        const configData = JSON.parse(fs.readFileSync(configFilePath, 'utf8'));
-        
-        res.json({ success: true, config: configData });
+        // If we get here, we have found and read the file
+        try {
+            const configData = JSON.parse(configContent);
+            return res.json({ success: true, config: configData });
+        } catch (err) {
+            console.error(`Error parsing monkey config JSON: ${err.message}`);
+            return res.status(500).json({ 
+                success: false, 
+                error: `Error parsing monkey config: ${err.message}`,
+                content: configContent
+            });
+        }
     } catch (error) {
         console.error('Error fetching monkey configuration:', error);
         res.status(500).json({ success: false, error: 'Failed to fetch monkey configuration.' });
@@ -736,6 +978,37 @@ router.get('/download-report/:runId', async (req, res) => {
     } catch (error) {
         console.error(`Error generating report for run ${req.params.runId}:`, error);
         res.status(500).json({ success: false, error: 'Failed to generate report.' });
+    }
+});
+
+// Debug endpoint to check crash.json directly
+router.get('/debug-crash-config', (req, res) => {
+    try {
+        const directPath = path.join(__dirname, '../src/config/crash.json');
+        console.log(`Direct path to crash.json: ${directPath}`);
+        
+        const exists = fs.existsSync(directPath);
+        console.log(`File exists: ${exists}`);
+        
+        if (exists) {
+            const content = fs.readFileSync(directPath, 'utf8');
+            return res.send({ 
+                success: true, 
+                path: directPath,
+                exists: exists,
+                content: content
+            });
+        } else {
+            return res.send({ 
+                success: false, 
+                path: directPath,
+                exists: exists,
+                error: 'File not found'
+            });
+        }
+    } catch (error) {
+        console.error('Debug error:', error);
+        res.status(500).send({ error: error.message, stack: error.stack });
     }
 });
 

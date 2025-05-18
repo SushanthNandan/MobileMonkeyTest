@@ -2,10 +2,34 @@ const fs = require('fs');
 const path = require('path');
 
 function loadAppConfig() {
-
-    console.log(`Loading app config from: ${path.join(__dirname, '../config/app_config.json')}`);
-    const appConfigs = JSON.parse(fs.readFileSync(path.join(__dirname, '../config/app_config.json'), 'utf8'));
-    console.log(`App configs: ${appConfigs}`);
+    const configsDir = path.join(__dirname, '../config/apps');
+    console.log(`Loading app configs from directory: ${configsDir}`);
+    
+    // Get all app config files
+    const appConfigs = {};
+    
+    try {
+        const files = fs.readdirSync(configsDir);
+        
+        files.forEach(file => {
+            if (file.endsWith('.json')) {
+                const appName = path.basename(file, '.json');
+                const configFile = fs.readFileSync(path.join(configsDir, file), 'utf8');
+                appConfigs[appName] = JSON.parse(configFile);
+            }
+        });
+        
+        console.log(`Loaded app configs: ${Object.keys(appConfigs).join(', ')}`);
+    } catch (error) {
+        console.error(`Error loading app configs from directory: ${error.message}`);
+        // Provide a minimal default in case of error
+        appConfigs['my11circle-prod'] = {
+            name: "My11Circle-prod",
+            packageName: "com.games24x7.my11circle.fantasycricket",
+            activityName: "com.games24x7.my11circle.fantasycricket/com.games24x7.coregame.common.deeplink.DeepLinkActivity"
+        };
+    }
+    
     // Get the app flag from the terminal (e.g., `node monkey_runner.js --app=my11circle`)
     const args = process.argv.slice(2);
     const appFlag = args.find(arg => arg.startsWith('--app=')) || '--app=my11circle-prod';
@@ -44,11 +68,11 @@ function loadAppConfig() {
 
     // Load the selected app configuration
     const appConfig = appConfigs[selectedApp];
-    console.log(`Selected App: ${appConfig.appName}`);
+    console.log(`Selected App: ${appConfig.name}`);
     console.log(`Package Name: ${appConfig.packageName}`);
     console.log(`Activity Name: ${appConfig.activityName}`);
 
-    return { appConfig, deviceId ,apk, API_URL};
+    return { appConfig, deviceId, apk, API_URL };
 }
 
 module.exports = {

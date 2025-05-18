@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const runIdStore = require('../src/modules/runIdStore');
 const { loadAppConfig } = require('../src/modules/appConfigLoader');
+const { loadProductConfig } = require('../src/modules/productConfigLoader');
  
 // Global state variables
 let monkeyProcess = null;
@@ -418,6 +419,10 @@ const configureAndStartMonkey = async (app, timeout, deviceId, testData, fronten
     // Construct API URL to pass to the monkey runner
     const apiUrl = process.env.REACT_APP_API_URL || 'WRONG_URL';
     
+    // Get product from environment variable or use default
+    const product = process.env.PRODUCT || null;
+    console.log(`Using product for monkey config: ${product || 'default'}`);
+    
     console.log(`Using API URL for monkey process: ${apiUrl}`);
 
     // Start the monkey process
@@ -428,7 +433,8 @@ const configureAndStartMonkey = async (app, timeout, deviceId, testData, fronten
         `--device-id=${deviceId}`,
         `--APK_NAME=${testData?.apkPath || ''}`,
         `--api-url=${apiUrl}`,
-        `--run-id=${currentRunId}`
+        `--run-id=${currentRunId}`,
+        `--product=${product || 'default'}`
     ]);
 
     // Initialize monkey status
@@ -439,7 +445,8 @@ const configureAndStartMonkey = async (app, timeout, deviceId, testData, fronten
             deviceId: deviceId,
             startTime: new Date(),
             status: 'MONKEY_RUNNING',
-            runId: currentRunId
+            runId: currentRunId,
+            product: product
         },
         'MONKEY_RUNNING',
         {
@@ -447,7 +454,8 @@ const configureAndStartMonkey = async (app, timeout, deviceId, testData, fronten
             deviceId,
             timeout: monkeyTimeout,
             startTime: new Date(),
-            runId: currentRunId
+            runId: currentRunId,
+            product: product
         }
     );
 
@@ -809,9 +817,15 @@ const stopMonkey = async (req, res) => {
  * List all connected Android devices
  */
 const listDevices = (req, res) => {
+    console.log(`[MonkeyController] Listing devices with query params:`, req.query);
+    
+    // Access the product property directly from the environment variable
+    const product = process.env.PRODUCT || req.query.product;
+    console.log(`[MonkeyController] Using product: ${product || 'none'}`);
+    
     exec('adb devices', (error, stdout, stderr) => {
         if (error) {
-            console.error(`Error listing devices: ${error.message}`);
+            console.error(`[MonkeyController] Error listing devices: ${error.message}`);
             return res.status(500).json({ 
                 success: false, 
                 message: 'Failed to list devices',
@@ -820,7 +834,7 @@ const listDevices = (req, res) => {
         }
         
         if (stderr) {
-            console.error(`ADB error: ${stderr}`);
+            console.error(`[MonkeyController] ADB error: ${stderr}`);
         }
         
         // Parse the adb devices output
@@ -844,6 +858,42 @@ const listDevices = (req, res) => {
             }
         }
         
+        console.log(`[MonkeyController] All available devices: ${devices.join(', ') || 'none'}`);
+
+        // Apply product filtering if a product is specified in query params
+        if (product) {
+            console.log(`[MonkeyController] Filtering devices for product: ${product}`);
+            
+            try {
+                const productConfig = loadProductConfig(product);
+                console.log(`[MonkeyController] Product config loaded: ${JSON.stringify(productConfig)}`);
+                
+                // If there are allowed devices specified, filter the list
+                if (productConfig.allowedDevices && productConfig.allowedDevices.length > 0) {
+                    console.log(`[MonkeyController] Allowed devices for ${product}: ${productConfig.allowedDevices.join(', ')}`);
+                    
+                    const filteredDevices = devices.filter(deviceId => 
+                        productConfig.allowedDevices.includes(deviceId)
+                    );
+                    
+                    console.log(`[MonkeyController] Filtered devices for ${product}: ${filteredDevices.join(', ') || 'none'}`);
+                    
+                    return res.json({ 
+                        success: true, 
+                        devices: filteredDevices,
+                        product: productConfig.name
+                    });
+                } else {
+                    console.log(`[MonkeyController] No device filtering for ${product} (no allowed devices specified in config)`);
+                }
+            } catch (error) {
+                console.error(`[MonkeyController] Error loading product config for ${product}:`, error);
+            }
+        } else {
+            console.log(`[MonkeyController] No product specified, returning all devices`);
+        }
+        
+        // Return all devices if no product filtering is applied
         res.json({ 
             success: true, 
             devices 

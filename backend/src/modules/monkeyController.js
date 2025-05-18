@@ -1,65 +1,105 @@
-const { execCmd ,spawnCmd} = require('./adbUtils');
-const { log ,monkeyLogs} = require('./logger');
+const { execCmd } = require('./adbUtils');
+const { log, monkeyLogs } = require('./logger');
 const { delay } = require('./systemUtils');
 const fs = require('fs');
 const path = require('path');
 const { loadAppConfig } = require('./appConfigLoader');
-const {  deviceId } = loadAppConfig();
 
-let monkeyProcess = null;
+// Track if monkey is running
+let isRunning = false;
+let deviceId = null;
 
-
-function buildMonkeyCommand(configFile, packageName) {
-
-    const config = JSON.parse(fs.readFileSync(path.join(__dirname, `../config/${configFile}`), 'utf8'));
-
-    const args = ['-s', deviceId, 'shell', 'monkey'];
-
-    if (config.throttle) {
-        args.push('--throttle', config.throttle);
-    }
-
-    if (packageName) {
-        args.push('-p', packageName);
-    }
-
-    if (config['event-count']) {
-        args.push('-v', config['event-count']);
-    }
-
-    if (config.seed) {
-        args.push('-s', config.seed);
-    }
-
-    
-    for (const [key, value] of Object.entries(config)) {
-        if (key.startsWith('pct-')) {
-            args.push(`--${key}`, value);
+// Function to read monkey configuration for a specific product
+const getMonkeyConfig = (product) => {
+    try {
+        const configPath = path.join(process.cwd(), 'src', 'config', 'monkey_config.json');
+        if (!fs.existsSync(configPath)) {
+            console.error('Monkey configuration file not found');
+            return {};
         }
+        
+        const monkeyConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+        
+        // Return product-specific config or default if not found
+        return monkeyConfig[product] || monkeyConfig.default || {};
+    } catch (error) {
+        console.error('Error reading monkey configuration:', error);
+        return {};
     }
+};
 
-    //Other Config apart from json file
-    args.push('--hprof');
+// Function to build monkey command with product-specific configuration
+const buildMonkeyCommand = (packageName, product) => {
+    // Get the configuration for the specified product or default
+    const config = getMonkeyConfig(product || 'default');
+    
+    // Build command options from configuration
+    const options = Object.entries(config)
+        .map(([key, value]) => `--${key} ${value}`)
+        .join(' ');
+    
+    return `adb -s ${deviceId} shell monkey -p ${packageName} ${options}`;
+};
 
-    return args;
+async function startMonkey(packageName, product) {
+    log('Starting Monkey...');
+    monkeyLogs('Starting Monkey...');
+    
+    try {
+        if (isRunning) {
+            log('Monkey is already running.');
+            return false;
+        }
+        
+        // Get device ID from environment or set by startSession
+        deviceId = process.env.DEVICE_ID || deviceId;
+        if (!deviceId) {
+            log('No device ID set.');
+            return false;
+        }
+        
+        // Build command with product-specific configuration
+        const cmd = buildMonkeyCommand(packageName, product);
+        log(`Running command: ${cmd}`);
+        
+        // Execute the monkey command
+        await execCmd(cmd);
+        
+        isRunning = true;
+        log('Monkey started.');
+        return true;
+    } catch (error) {
+        log(`Error starting monkey: ${error.message}`);
+        return false;
+    }
 }
 
-async function startMonkey(packageName) {
-    log('Starting Monkey...');
-    monkeyLogs('Starting Monkey... picking config from monkey_config.json');
-    const monkeyArgs = buildMonkeyCommand('monkey_config.json', packageName);
-    monkeyLogs(`Running command: adb ${monkeyArgs.join(' ')}`);
-    monkeyProcess = spawnCmd('adb', monkeyArgs);
-    monkeyProcess.stdout.on('data', data => monkeyLogs(`[Monkey] ${data}`));
-    await delay(10000);
-    return true;
+async function stopMonkey() {
+    log('Stopping Monkey...');
+    monkeyLogs('Stopping Monkey...');
+    
+    try {
+        // Get device ID from environment or set by startSession
+        deviceId = process.env.DEVICE_ID || deviceId;
+        if (!deviceId) {
+            log('No device ID set.');
+            return false;
+        }
+        
+        await execCmd(`adb -s ${deviceId} shell pkill com.android.commands.monkey`);
+        isRunning = false;
+        log('Monkey stopped.');
+        return true;
+    } catch (error) {
+        log(`Error stopping monkey: ${error.message}`);
+        return false;
+    }
 }
 
 async function pauseMonkey() {
     log('Pausing Monkey...');
     monkeyLogs('Pausing Monkey...');
     await execCmd(`adb -s ${deviceId} shell kill -STOP $(adb -s ${deviceId} shell ps -ef | grep monkey | awk '{print $2}')`);
-    await delay(60000);
 }
 
 async function resumeMonkey() {
@@ -68,20 +108,26 @@ async function resumeMonkey() {
     await execCmd(`adb -s ${deviceId} shell kill -CONT $(adb -s ${deviceId} shell ps -ef | grep monkey | awk '{print $2}')`);
 }
 
+// Set session device ID
+function setDeviceId(id) {
+    deviceId = id;
+}
 
-async function stopMonkey() {
-    log('Stopping Monkey...');
-    monkeyLogs('Stopping Monkey...');
-    await execCmd(`adb -s ${deviceId} shell kill $(adb -s ${deviceId} shell ps -ef | grep monkey | awk '{print $2}')`);
-   // if (monkeyProcess) monkeyProcess.kill();
-    await delay(30000);
+// Get current monkey status
+function getStatus() {
+    return {
+        isRunning,
+        deviceId
+    };
 }
 
 module.exports = {
     startMonkey,
     stopMonkey,
     pauseMonkey,
-    resumeMonkey
+    resumeMonkey,
+    setDeviceId,
+    getStatus
 };
 
 

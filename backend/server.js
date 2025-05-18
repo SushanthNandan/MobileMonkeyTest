@@ -8,6 +8,8 @@ const path = require('path');
 const monkeyRoutes = require('./routes/monkeyRoutes');
 const apkRoutes = require('./routes/apkRoutes'); // Import APK routes
 const testRoutes = require('./routes/testRoutes'); // Import test routes
+const configRoutes = require('./routes/configRoutes'); // Import config routes
+const productRoutes = require('./routes/productRoutes'); // Import product routes
 
 // Define PORT variable at the top
 const PORT = process.env.PORT || 5001;
@@ -15,12 +17,19 @@ const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
 const INSTANCE_NAME = process.env.INSTANCE_NAME || 'Smart Monkey';
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017';
 const DB_NAME = process.env.DB_NAME || `smart-monkey-${PORT}`;
+const PRODUCT = process.env.PRODUCT || null; // Product filter (rummycircle or my11circle)
 
 console.log(`Starting ${INSTANCE_NAME} dashboard on port ${PORT}`);
+if (PRODUCT) {
+    console.log(`Product-specific dashboard for: ${PRODUCT}`);
+}
 console.log(`Frontend URL: ${FRONTEND_URL}`);
 console.log(`MongoDB URI: ${MONGODB_URI}/${DB_NAME}`);
 const app = express();
 const server = http.createServer(app);
+
+// Store product config in app.locals for access throughout the app
+app.locals.product = PRODUCT;
 
 // Middleware
 app.use(cors({
@@ -28,6 +37,29 @@ app.use(cors({
   credentials: true
 }));
 app.use(bodyParser.json()); // Parse JSON request bodies
+
+// Product filter middleware for certain routes
+const productFilterMiddleware = (req, res, next) => {
+    if (PRODUCT) {
+        console.log(`[ProductFilter] Applying product filter: ${PRODUCT} to ${req.originalUrl}`);
+        // Ensure req.query is initialized
+        if (!req.query) {
+            req.query = {};
+        }
+        // Set the product parameter
+        req.query.product = PRODUCT;
+        console.log(`[ProductFilter] Updated request query: ${JSON.stringify(req.query)}`);
+    } else {
+        console.log(`[ProductFilter] No product filter for ${req.originalUrl}`);
+    }
+    next();
+};
+
+// Apply the product filter explicitly to these specific routes
+app.use('/api/monkey/devices', productFilterMiddleware);
+app.use('/api/config/apps', productFilterMiddleware);
+
+// Base routes
 app.use('/api', dataRoutes); // Use the routes under the "/api" prefix
 app.use('/screenshots', (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*'); // Allow all origins
@@ -36,6 +68,8 @@ app.use('/screenshots', (req, res, next) => {
 app.use('/api/monkey', monkeyRoutes);
 app.use('/api/apk', apkRoutes); // Use APK routes under "/api/apk" prefix
 app.use('/api/tests', testRoutes); // Use test routes under "/api/tests" prefix
+app.use('/api/config', configRoutes); // Use config routes under "/api/config" prefix
+app.use('/api/products', productRoutes); // Use product routes under "/api/products" prefix
 
 // Make the apks directory accessible for downloads
 app.use('/apks', (req, res, next) => {

@@ -1,0 +1,8 @@
+{
+    "name": "My11Circle-prod",
+    "packageName": "com.games24x7.my11circle.fantasycricket",
+    "activityName": "com.games24x7.my11circle.fantasycricket/com.games24x7.coregame.common.deeplink.DeepLinkActivity",
+    "processName": "com.games24x7",
+    "description": "Production version of My11Circle app",
+    "product": "my11circle"
+} 

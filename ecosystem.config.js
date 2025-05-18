@@ -1,46 +1,60 @@
 module.exports = {
   apps: [
-    // Instance 1
+    // My11Circle Dashboard
     {
-      name: 'smart-monkey-backend-1',
-      cwd: './backend',
-      script: 'server.js',
-      env_development: {
-        NODE_ENV: 'development',
-        PORT: 5002,
-        FRONTEND_URL: 'http://localhost:3001',
-        INSTANCE_NAME: 'Dashboard 1',
-        MONGODB_URI: 'mongodb://localhost:27017',
-        REACT_APP_API_URL: 'http://localhost:5002',
-        DB_NAME: 'smart-monkey-5002'
-      },
-      env_production: {
+      name: 'my11circle-backend',
+      script: 'backend/server.js',
+      watch: false,
+      env: {
+        PORT: 5001,
         NODE_ENV: 'production',
-        PORT: 5002,
-        FRONTEND_URL: 'http://localhost:3001',
-        INSTANCE_NAME: 'Dashboard 1',
+        FRONTEND_URL: 'http://localhost:3003',
+        INSTANCE_NAME: 'My11Circle Smart Monkey',
         MONGODB_URI: 'mongodb://localhost:27017',
-        REACT_APP_API_URL: 'http://localhost:5002',
-        DB_NAME: 'smart-monkey-5002'
+        DB_NAME: 'smart-monkey-my11circle',
+        PRODUCT: 'my11circle'
       }
     },
     {
-      name: 'smart-monkey-frontend-1',
-      cwd: './frontend',
-      script: 'npm',
-      args: 'start',
-      env_development: {
-        NODE_ENV: 'development',
-        PORT: 3001,
-        REACT_APP_API_URL: 'http://localhost:5002',
-        REACT_APP_INSTANCE_NAME: 'Dashboard 1'
-      },
-      env_production: {
+      name: 'my11circle-frontend',
+      script: 'node_modules/react-scripts/scripts/start.js',
+      cwd: 'frontend',
+      watch: false,
+      env: {
+        PORT: 3003,
         NODE_ENV: 'production',
-        PORT: 3001,
-        REACT_APP_API_URL: 'http://localhost:5002',
-        REACT_APP_INSTANCE_NAME: 'Dashboard 1'
+        REACT_APP_API_URL: 'http://localhost:5001',
+        REACT_APP_INSTANCE_NAME: 'My11Circle Smart Monkey'
       }
-    }
+    },
+    
+    // RummyCircle Dashboard
+    {
+      name: 'rummycircle-backend',
+      script: 'backend/server.js',
+      watch: false,
+      env: {
+        PORT: 5002,
+        NODE_ENV: 'production',
+        FRONTEND_URL: 'http://localhost:3002',
+        INSTANCE_NAME: 'RummyCircle Smart Monkey',
+        MONGODB_URI: 'mongodb://localhost:27017',
+        DB_NAME: 'smart-monkey-rummycircle',
+        PRODUCT: 'rummycircle'
+      }
+    },
+    {
+      name: 'rummycircle-frontend',
+      script: 'node_modules/react-scripts/scripts/start.js',
+      cwd: 'frontend',
+      watch: false,
+      env: {
+        PORT: 3002,
+        NODE_ENV: 'production',
+        REACT_APP_API_URL: 'http://localhost:5002',
+        REACT_APP_INSTANCE_NAME: 'RummyCircle Smart Monkey'
+      }
+    },
+    
   ]
 }; 

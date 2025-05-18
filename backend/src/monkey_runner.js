@@ -9,6 +9,9 @@ const { loadAppConfig } = require('./modules/appConfigLoader');
 const { getScreenTimers, updateScreenTimer } = require('./modules/stateManager');
 const runIdStore = require('./modules/runIdStore');
 const screenRecorder = require('./modules/screenRecorder');
+const axios = require('axios');
+const appModule = require('./modules/appModule');
+const monkeyModule = require('./modules/monkeyModule');
 
 class MonkeyRunner {
     constructor() {
@@ -16,7 +19,8 @@ class MonkeyRunner {
         this.deviceId = deviceId;
         this.packageName = appConfig.packageName;
         this.activityName = appConfig.activityName;
-        this.processName = appConfig.processName;
+        // Derive process name from package name if not provided in the config
+        this.processName = appConfig.processName || appConfig.packageName.split('.').slice(0, 2).join('.');
         this.intervalIds = [];
         this.isCleaningUp = false;
         this.testShouldEnd = false;
@@ -256,22 +260,15 @@ const customRunId = runIdArg ? runIdArg.split('=')[1] : null;
 const deviceIdArg = args.find(arg => arg.startsWith('--device-id='));
 const deviceIdFromArgs = deviceIdArg ? deviceIdArg.split('=')[1] : null;
 
+// Get product parameter for monkey configuration
+const productArg = args.find(arg => arg.startsWith('--product='));
+const productFromArgs = productArg ? productArg.split('=')[1] : 'default';
+
 // If a custom runId is provided, use it and update the store
 if (customRunId) {
     console.log(`Using custom runId from frontend: ${customRunId}`);
     runIdStore.setCurrentRunId(customRunId);
-    runIdStore.trackRun(customRunId, {
-        startTime: new Date().toISOString(),
-        deviceId: deviceIdFromArgs,
-        timeoutInMinutes
-    });
-    
-    // Initialize the logger with the runId
-    console.log('Initializing logger with runId from frontend');
-    const { initLogger } = require('./modules/logger');
-    initLogger();
-} else {
-    console.error('WARNING: No runId provided via command line! Status tracking may not work correctly.');
+    runIdStore.persistCurrentRunId();
 }
 
 // Display usage information if needed
@@ -324,4 +321,34 @@ process.on('uncaughtException', async (err) => {
 
 // Start the test
 runner.runTest(timeoutInMinutes);
+
+// Function to run monkey testing
+async function runMonkeyTest() {
+    try {
+        console.log('Starting monkey test...');
+
+        // Get app name from app config or package name if not available
+        const appName = appConfig.appName || packageName;
+        
+        // Set current activity to the main activity from app config
+        await appModule.setCurrentActivity(appConfig.mainActivity);
+        
+        // Run monkey with product-specific configuration
+        await monkeyModule.startMonkey(packageName, productFromArgs);
+        
+        // Update test status to running
+        await axios.post(`${API_URL}/api/test-status`, {
+            runId: runIdStore.getCurrentRunId(),
+            status: 'MONKEY_RUNNING',
+            timestamp: new Date(),
+            crashInfo: null
+        });
+        
+        // ... existing code ...
+    } catch (error) {
+        console.error('Error running monkey test:', error);
+        
+        // ... existing code ...
+    }
+}
  
