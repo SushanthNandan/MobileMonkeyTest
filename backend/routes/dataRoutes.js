@@ -1,13 +1,12 @@
 const express = require('express');
+const router = express.Router();
+const fs = require('fs');
+const path = require('path');
 const Run = require('../models/run');
 const Screenshot = require('../models/Screenshot');
-const path = require('path');
-const fs = require('fs');
 const { summarizeAppFromFile, getLatestLogFile } = require('../ai-summary');
 const { updateTestStatus, getTestStatus, getAllTestStatuses } = require('../controllers/testStatusController');
 const { cleanupOldData } = require('../cron/cleanupJob');
-
-const router = express.Router();
 
 // Test Status routes
 router.post('/test-status', updateTestStatus);
@@ -105,14 +104,42 @@ router.get('/ai-summary', async (req, res) => {
     }
 });
 
-router.get('/directories', (req, res) => {
+router.get('/directories', async (req, res) => {
+    const { product } = req.query;
     const parentDirectory = path.resolve(process.cwd());
     const imagesPath = path.join(parentDirectory, 'frontend/public/images');
+    
     try {
-        const directories = fs.readdirSync(imagesPath, { withFileTypes: true })
+        // Get all directories
+        const allDirectories = fs.readdirSync(imagesPath, { withFileTypes: true })
             .filter((dirent) => dirent.isDirectory())
-            .map((dirent) => dirent.name); // Get only directory names
-        res.json(directories);
+            .map((dirent) => dirent.name);
+            
+        // If no product specified, return all directories
+        if (!product) {
+            return res.json(allDirectories);
+        }
+        
+        // If product is specified, filter directories by checking run data
+        const productDirs = [];
+        for (const dir of allDirectories) {
+            try {
+                // Check if there's a corresponding run in the database
+                const run = await Run.findOne({ 
+                    runId: dir, 
+                    product: product.toLowerCase() 
+                });
+                
+                if (run) {
+                    productDirs.push(dir);
+                }
+            } catch (err) {
+                console.error(`Error checking run data for directory ${dir}:`, err);
+                // Continue checking other directories even if one fails
+            }
+        }
+        
+        res.json(productDirs);
     } catch (err) {
         console.error('Error fetching directories:', err);
         res.status(500).send({ error: 'Failed to fetch directories' });

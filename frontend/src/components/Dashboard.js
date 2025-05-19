@@ -79,7 +79,14 @@ function Dashboard() {
     // Function to fetch directories and sort by newest first
     const fetchDirectories = async () => {
         try {
-            const response = await axios.get(`${config.apiUrl}/api/directories`);
+            // Get product name from localStorage
+            const productName = localStorage.getItem('productName');
+            
+            const response = await axios.get(`${config.apiUrl}/api/directories`, {
+                params: { 
+                    product: productName?.toLowerCase() // Add product to query params
+                }
+            });
             console.log('Fetched directories:', response.data);
             
             // Sort directories by timestamp in directory name, newest first
