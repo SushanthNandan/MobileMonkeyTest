@@ -677,7 +677,12 @@ router.delete('/run/:runId', async (req, res) => {
 // Add endpoint to delete ALL runs and their data
 router.delete('/runs/all', async (req, res) => {
     try {
-        console.log('Deleting ALL run data');
+        const { product } = req.query;
+        if (!product) {
+            return res.status(400).json({ success: false, error: 'Product parameter is required' });
+        }
+
+        console.log(`Deleting ALL run data for product: ${product}`);
         
         const imagesPath = path.resolve(process.cwd(), 'frontend/public/images');
 
@@ -694,27 +699,35 @@ router.delete('/runs/all', async (req, res) => {
             // Continue with deletion even if directory listing fails
         }
         
-        // Delete ALL MongoDB records
-        const deleteRunsResult = await Run.deleteMany({});
-        const deleteScreenshotsResult = await Screenshot.deleteMany({});
+        // Delete MongoDB records for specific product
+        const deleteRunsResult = await Run.deleteMany({ product: product.toLowerCase() });
+        const deleteScreenshotsResult = await Screenshot.deleteMany({ product: product.toLowerCase() });
         
-        // Delete ALL screenshot directories
+        // Delete screenshot directories only for runs of this product
         let deletedScreenshotDirs = 0;
         for (const dir of allDirectories) {
-            const screenshotDir = path.resolve(process.cwd(), 'frontend/public/images', dir);
-            if (fs.existsSync(screenshotDir)) {
-                try {
-                    fs.rmSync(screenshotDir, { recursive: true });
-                    console.log(`Deleted screenshot directory: ${screenshotDir}`);
-                    deletedScreenshotDirs++;
-                } catch (err) {
-                    console.error(`Failed to delete screenshot directory: ${screenshotDir}`, err);
+            try {
+                // Check if this directory belongs to the product
+                const run = await Run.findOne({ 
+                    runId: dir, 
+                    product: product.toLowerCase() 
+                });
+
+                if (run) {
+                    const screenshotDir = path.resolve(process.cwd(), 'frontend/public/images', dir);
+                    if (fs.existsSync(screenshotDir)) {
+                        fs.rmSync(screenshotDir, { recursive: true });
+                        console.log(`Deleted screenshot directory: ${screenshotDir}`);
+                        deletedScreenshotDirs++;
+                    }
                 }
+            } catch (err) {
+                console.error(`Failed to process directory: ${dir}`, err);
             }
         }
         
         const parentDirectory = path.resolve(process.cwd());
-        // Delete ALL log directories
+        // Delete log directories only for runs of this product
         let deletedLogDirs = 0;
         const logsPath = path.join(parentDirectory, 'logs');
         console.log(`Deleting log directories from: ${logsPath}`);
@@ -725,10 +738,22 @@ router.delete('/runs/all', async (req, res) => {
                     .map(dirent => dirent.name);
                 
                 for (const dir of logDirs) {
-                    const logDir = path.join(logsPath, dir);
-                    fs.rmSync(logDir, { recursive: true });
-                    console.log(`Deleted log directory: ${logDir}`);
-                    deletedLogDirs++;
+                    try {
+                        // Check if this directory belongs to the product
+                        const run = await Run.findOne({ 
+                            runId: dir, 
+                            product: product.toLowerCase() 
+                        });
+
+                        if (run) {
+                            const logDir = path.join(logsPath, dir);
+                            fs.rmSync(logDir, { recursive: true });
+                            console.log(`Deleted log directory: ${logDir}`);
+                            deletedLogDirs++;
+                        }
+                    } catch (err) {
+                        console.error(`Failed to process log directory: ${dir}`, err);
+                    }
                 }
             } catch (err) {
                 console.error('Error deleting log directories:', err);
@@ -737,7 +762,7 @@ router.delete('/runs/all', async (req, res) => {
         
         res.json({ 
             success: true, 
-            message: 'All runs deleted successfully',
+            message: `All runs for product ${product} deleted successfully`,
             deletedData: {
                 runs: deleteRunsResult.deletedCount,
                 screenshots: deleteScreenshotsResult.deletedCount,

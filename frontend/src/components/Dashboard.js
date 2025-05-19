@@ -1276,22 +1276,31 @@ function Dashboard() {
 
     // Add function to delete all runs
     const deleteAllRuns = async () => {
+        // Get product name from localStorage
+        const productName = localStorage.getItem('productName');
+        if (!productName) {
+            alert('No product selected. Please select a product first.');
+            return;
+        }
+        
         // Show confirmation dialog with strong warning
-        if (!window.confirm('⚠️ WARNING: This will delete ALL test runs, screenshots, and logs. This action CANNOT be undone. Are you absolutely sure?')) {
+        if (!window.confirm(`⚠️ WARNING: This will delete ALL test runs, screenshots, and logs for ${productName}. This action CANNOT be undone. Are you absolutely sure?`)) {
             return; // User cancelled
         }
         
         // Second confirmation for safety
-        if (!window.confirm('Please confirm once more that you want to delete ALL data from ALL test runs.')) {
+        if (!window.confirm(`Please confirm once more that you want to delete ALL data from ALL test runs for ${productName}.`)) {
             return; // User cancelled the second confirmation
         }
         
         try {
             setIsLoading(true);
-            const response = await axios.delete(`${config.apiUrl}/api/runs/all`);
+            const response = await axios.delete(`${config.apiUrl}/api/runs/all`, {
+                params: { product: productName.toLowerCase() }
+            });
             if (response.data.success) {
                 // Show success message with details
-                alert(`All runs deleted successfully!\n\nDeleted: ${response.data.deletedData.runs} runs, ${response.data.deletedData.screenshots} screenshots`);
+                alert(`All runs for ${productName} deleted successfully!\n\nDeleted: ${response.data.deletedData.runs} runs, ${response.data.deletedData.screenshots} screenshots`);
                 
                 // Reset state
                 setDirectories([]);
