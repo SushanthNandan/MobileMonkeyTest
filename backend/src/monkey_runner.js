@@ -173,7 +173,7 @@ class MonkeyRunner {
             // Clear intervals
             this.intervalIds.forEach(id => clearInterval(id));
         
-            await stopMonkey();
+            await stopMonkey(this.deviceId);
             await stopLogcat();
             
             // Clean up logger

@@ -85,35 +85,22 @@ async function startMonkey(packageName, product,deviceId) {
     }
 }
 
-async function stopMonkey() {
+
+async function stopMonkey(deviceId) {
     log('Stopping Monkey...');
     monkeyLogs('Stopping Monkey...');
-    
-    try {
-        // Get device ID from environment or set by startSession
-        deviceId = process.env.DEVICE_ID || deviceId;
-        if (!deviceId) {
-            log('No device ID set.');
-            return false;
-        }
-        
-        await execCmd(`adb -s ${deviceId} shell pkill com.android.commands.monkey`);
-        isRunning = false;
-        log('Monkey stopped.');
-        return true;
-    } catch (error) {
-        log(`Error stopping monkey: ${error.message}`);
-        return false;
-    }
+    await execCmd(`adb -s ${deviceId} shell kill $(adb -s ${deviceId} shell ps -ef | grep monkey | awk '{print $2}')`);
+   // if (monkeyProcess) monkeyProcess.kill();
+    await delay(30000);
 }
 
-async function pauseMonkey() {
+async function pauseMonkey(deviceId) {
     log('Pausing Monkey...');
     monkeyLogs('Pausing Monkey...');
     await execCmd(`adb -s ${deviceId} shell kill -STOP $(adb -s ${deviceId} shell ps -ef | grep monkey | awk '{print $2}')`);
 }
 
-async function resumeMonkey() {
+async function resumeMonkey(deviceId) {
     log('Resuming Monkey...');
     monkeyLogs('Resuming Monkey...');
     await execCmd(`adb -s ${deviceId} shell kill -CONT $(adb -s ${deviceId} shell ps -ef | grep monkey | awk '{print $2}')`);

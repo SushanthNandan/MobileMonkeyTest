@@ -192,11 +192,26 @@ function extractCpu(output) {
 }
 
 function extractMemory(output) {
-    const totalMatch = output.match(/TOTAL PSS:\s+(\d+)/);
+    // Try multiple memory patterns for better reliability
+    const memoryPatterns = [
+        /TOTAL PSS:\s+(\d+)/,
+        /TOTAL:\s+(\d+)/,
+        /TOTAL\s+(\d+)\s+/
+    ];
+    
+    let totalMemory = 0;
+    for (const pattern of memoryPatterns) {
+        const match = output.match(pattern);
+        if (match && match[1]) {
+            totalMemory = parseInt(match[1], 10);
+            break;
+        }
+    }
+
     const swapMatch = output.match(/TOTAL SWAP PSS:\s+(\d+)/);
     
     return {
-        memory: totalMatch ? `${(parseInt(totalMatch[1], 10) / 1024).toFixed(2)} MB` : 'N/A',
+        memory: totalMemory ? `${(totalMemory / 1024).toFixed(2)} MB` : 'N/A',
         swapMemory: swapMatch ? `${(parseInt(swapMatch[1], 10) / 1024).toFixed(2)} MB` : 'N/A'
     };
 }
