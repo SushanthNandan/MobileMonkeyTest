@@ -1456,8 +1456,8 @@ function Dashboard() {
                                                             marginTop: '5px'
                                                         }}
                                                     >
-                                                        <p className="mb-1">Devices are configured via ADB.</p>
-                                                        <p className="mb-0">Connect your device using USB or WiFi to see it in this list.</p>
+                                                        <p className="mb-1">Devices are configured via Product Config</p>
+                                                        <p className="mb-0">You can configure the devices in the Product Config using Configurations Overlay</p>
                                                         <button 
                                                             className="btn btn-sm btn-link p-0 mt-1 float-end" 
                                                             onClick={() => setShowDeviceInfo(false)}

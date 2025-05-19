@@ -1,8 +1,8 @@
 {
     "name": "RummyCircle-stage",
-    "packageName": "apps.rummycircle.com.mobilerummy",
-    "activityName": "apps.rummycircle.com.mobilerummy/com.games24x7.coregame.common.deeplink.DeepLinkActivity",
-    "processName": "apps.rummycircle.",
+    "packageName": "apps.rummycircle.com.mobilerummy.stage",
+    "activityName": "apps.rummycircle.com.mobilerummy.stage/com.games24x7.coregame.common.deeplink.DeepLinkActivity",
+    "processName": "apps.rummycircl",
     "description": "Staging version of RummyCircle app",
     "product": "rummycircle"
 } 
