@@ -12,7 +12,9 @@ let deviceId = null;
 // Function to read monkey configuration for a specific product
 const getMonkeyConfig = (product) => {
     try {
-        const configPath = path.join(process.cwd(), 'src', 'config', 'monkey_config.json');
+        const configPath = path.resolve(process.cwd(), `backend/src/config/monkey_config.json`);
+
+        console.log('Monkey config path:', configPath);
         if (!fs.existsSync(configPath)) {
             console.error('Monkey configuration file not found');
             return {};
@@ -29,19 +31,28 @@ const getMonkeyConfig = (product) => {
 };
 
 // Function to build monkey command with product-specific configuration
-const buildMonkeyCommand = (packageName, product) => {
+const buildMonkeyCommand = (packageName, product,deviceId) => {
     // Get the configuration for the specified product or default
     const config = getMonkeyConfig(product || 'default');
     
+    const eventCount = config['event-count'];
     // Build command options from configuration
     const options = Object.entries(config)
-        .map(([key, value]) => `--${key} ${value}`)
+        .map(([key, value]) => {
+            if(key === 'seed'){
+                return `-s ${value}`;
+            }else if(key === 'event-count'){
+                return ;
+            }else{
+                return `--${key} ${value}`;
+            }
+        })
         .join(' ');
     
-    return `adb -s ${deviceId} shell monkey -p ${packageName} ${options}`;
+    return `adb -s ${deviceId} shell monkey -p ${packageName}  ${options} -v  -v ${eventCount}`;
 };
 
-async function startMonkey(packageName, product) {
+async function startMonkey(packageName, product,deviceId) {
     log('Starting Monkey...');
     monkeyLogs('Starting Monkey...');
     
@@ -59,7 +70,7 @@ async function startMonkey(packageName, product) {
         }
         
         // Build command with product-specific configuration
-        const cmd = buildMonkeyCommand(packageName, product);
+        const cmd = buildMonkeyCommand(packageName, product.toLowerCase(),deviceId);
         log(`Running command: ${cmd}`);
         
         // Execute the monkey command

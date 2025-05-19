@@ -1,15 +1,12 @@
-const { takeScreenshot } = require('./modules/screenshotUtils');
 const { startLogcat, stopLogcat } = require('./modules/logcatManager');
 const { startMonkey, stopMonkey } = require('./modules/monkeyController');
 const { getCurrentScreen, getScreenLimits, attemptRecovery, updateTestStatus } = require('./modules/screenManager');
 const { delay, ensureWiFiEnabled } = require('./modules/systemUtils');
-const { log, monkeyLogs } = require('./modules/logger');
-const { runCommand } = require('./modules/adbUtils');
+const {  monkeyLogs } = require('./modules/logger');
 const { loadAppConfig } = require('./modules/appConfigLoader');
 const { getScreenTimers, updateScreenTimer } = require('./modules/stateManager');
 const runIdStore = require('./modules/runIdStore');
 const screenRecorder = require('./modules/screenRecorder');
-const axios = require('axios');
 
 class MonkeyRunner {
     constructor() {
@@ -17,6 +14,7 @@ class MonkeyRunner {
         this.deviceId = deviceId;
         this.packageName = appConfig.packageName;
         this.activityName = appConfig.activityName;
+        this.product = appConfig.product;
         // Derive process name from package name if not provided in the config
         this.processName = appConfig.processName || appConfig.packageName.split('.').slice(0, 2).join('.');
         this.intervalIds = [];
@@ -67,8 +65,7 @@ class MonkeyRunner {
             monkeyLogs(`Error starting screen recording: ${error.message}`);
             // Continue with test even if recording fails
         }
-        
-        return await startMonkey(this.packageName);
+        return await startMonkey(this.packageName,this.product,this.deviceId);
     }
 
    
