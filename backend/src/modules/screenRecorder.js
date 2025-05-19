@@ -15,7 +15,7 @@ const activeRecordings = {};
  */
 async function startRecording(deviceId, runId, timeLimit = 3) {
     // Create directory if it doesn't exist
-    const logsDir = path.resolve(process.cwd(), '../logs', runId);
+    const logsDir = path.resolve(process.cwd(), 'logs', runId);
     if (!fs.existsSync(logsDir)) {
         fs.mkdirSync(logsDir, { recursive: true });
     }
