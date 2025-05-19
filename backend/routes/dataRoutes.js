@@ -527,7 +527,7 @@ router.get('/logs/:runId', (req, res) => {
             return res.status(400).json({ success: false, error: 'Run ID is required.' });
         }
         
-        const logDir = path.resolve(process.cwd(), `../logs/${runId}`);
+        const logDir = path.resolve(process.cwd(), `logs/${runId}`);
         console.log(`🗂 Log directory: ${logDir}`);
 
         if (!fs.existsSync(logDir)) {
@@ -559,8 +559,9 @@ router.get('/logs/download/:runId/:filename', (req, res) => {
             return res.status(400).json({ success: false, error: 'Run ID and filename are required.' });
         }
         
-        const logFilePath = path.resolve(process.cwd(), `../logs/${runId}/${filename}`);
+        const logFilePath = path.resolve(process.cwd(), `logs/${runId}/${filename}`);
         
+        console.log(`Downloading log file: ${logFilePath}`);
         if (!fs.existsSync(logFilePath)) {
             return res.status(404).json({ success: false, error: 'Log file not found.' });
         }
@@ -581,7 +582,7 @@ router.get('/logs/view/:runId/:filename', (req, res) => {
             return res.status(400).json({ success: false, error: 'Run ID and filename are required.' });
         }
         
-        const logFilePath = path.resolve(process.cwd(), `../logs/${runId}/${filename}`);
+        const logFilePath = path.resolve(process.cwd(), `logs/${runId}/${filename}`);
         
         if (!fs.existsSync(logFilePath)) {
             return res.status(404).json({ success: false, error: 'Log file not found.' });
@@ -624,7 +625,7 @@ router.delete('/run/:runId', async (req, res) => {
         }
         
         // Delete log directory
-        const logDir = path.resolve(process.cwd(), '../logs', runId);
+        const logDir = path.resolve(process.cwd(), 'logs', runId);
         if (fs.existsSync(logDir)) {
             fs.rmSync(logDir, { recursive: true });
             console.log(`Deleted log directory: ${logDir}`);
@@ -812,9 +813,7 @@ router.get('/recordings/:runId/:filename', (req, res) => {
         // Try several possible recording path locations
         const possiblePaths = [
             // Path directly in logs directory (relative path)
-            path.resolve(process.cwd(), '../logs', runId, filename),
-            // For cases where full absolute path was saved
-            `/Users/anil-patidar/Desktop/Tools/smart-monkey/logs/${runId}/${filename}`
+            path.resolve(process.cwd(), 'logs', runId, filename)
         ];
         
         // Try each possible path
@@ -866,10 +865,11 @@ router.get('/download-report/:runId', async (req, res) => {
         console.log(`Generating report for run: ${runId}`);
         
         // Check if the required directories exist
-        const parentDirectory = path.resolve(process.cwd(), '..');
+        const parentDirectory = path.resolve(process.cwd());
         const screenshotDir = path.join(parentDirectory, 'frontend/public/images', runId);
         const logDir = path.join(parentDirectory, 'logs', runId);
-        
+        console.log(`Downlaod-report : logDir directory: ${logDir}`);
+        console.log(`Downlaod-report : Screenshot directory: ${screenshotDir}`);
         if (!fs.existsSync(screenshotDir) && !fs.existsSync(logDir)) {
             return res.status(404).json({ 
                 success: false, 
