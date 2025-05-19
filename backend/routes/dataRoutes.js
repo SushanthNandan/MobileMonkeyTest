@@ -619,14 +619,14 @@ router.delete('/run/:runId', async (req, res) => {
         // Delete screenshot directory
         const screenshotDir = path.resolve(process.cwd(), 'frontend/public/images', runId);
         if (fs.existsSync(screenshotDir)) {
-            fs.rmdirSync(screenshotDir, { recursive: true });
+            fs.rmSync(screenshotDir, { recursive: true });
             console.log(`Deleted screenshot directory: ${screenshotDir}`);
         }
         
         // Delete log directory
         const logDir = path.resolve(process.cwd(), '../logs', runId);
         if (fs.existsSync(logDir)) {
-            fs.rmdirSync(logDir, { recursive: true });
+            fs.rmSync(logDir, { recursive: true });
             console.log(`Deleted log directory: ${logDir}`);
         }
         
@@ -676,7 +676,7 @@ router.delete('/runs/all', async (req, res) => {
             const screenshotDir = path.resolve(process.cwd(), 'frontend/public/images', dir);
             if (fs.existsSync(screenshotDir)) {
                 try {
-                    fs.rmdirSync(screenshotDir, { recursive: true });
+                    fs.rmSync(screenshotDir, { recursive: true });
                     console.log(`Deleted screenshot directory: ${screenshotDir}`);
                     deletedScreenshotDirs++;
                 } catch (err) {
@@ -685,9 +685,11 @@ router.delete('/runs/all', async (req, res) => {
             }
         }
         
+        const parentDirectory = path.resolve(process.cwd());
         // Delete ALL log directories
         let deletedLogDirs = 0;
         const logsPath = path.join(parentDirectory, 'logs');
+        console.log(`Deleting log directories from: ${logsPath}`);
         if (fs.existsSync(logsPath)) {
             try {
                 const logDirs = fs.readdirSync(logsPath, { withFileTypes: true })
@@ -696,7 +698,7 @@ router.delete('/runs/all', async (req, res) => {
                 
                 for (const dir of logDirs) {
                     const logDir = path.join(logsPath, dir);
-                    fs.rmdirSync(logDir, { recursive: true });
+                    fs.rmSync(logDir, { recursive: true });
                     console.log(`Deleted log directory: ${logDir}`);
                     deletedLogDirs++;
                 }
