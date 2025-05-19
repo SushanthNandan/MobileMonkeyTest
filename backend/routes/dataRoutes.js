@@ -617,7 +617,7 @@ router.delete('/run/:runId', async (req, res) => {
         const deleteScreenshotsResult = await Screenshot.deleteMany({ runId });
         
         // Delete screenshot directory
-        const screenshotDir = path.resolve(process.cwd(), '../frontend/public/images', runId);
+        const screenshotDir = path.resolve(process.cwd(), 'frontend/public/images', runId);
         if (fs.existsSync(screenshotDir)) {
             fs.rmdirSync(screenshotDir, { recursive: true });
             console.log(`Deleted screenshot directory: ${screenshotDir}`);
@@ -651,9 +651,8 @@ router.delete('/runs/all', async (req, res) => {
     try {
         console.log('Deleting ALL run data');
         
-        // Get all directories to be deleted
-        const parentDirectory = path.resolve(process.cwd(), '..');
-        const imagesPath = path.join(parentDirectory, 'frontend/public/images');
+        const imagesPath = path.resolve(process.cwd(), 'frontend/public/images');
+
         const allDirectories = [];
         
         try {
@@ -674,7 +673,7 @@ router.delete('/runs/all', async (req, res) => {
         // Delete ALL screenshot directories
         let deletedScreenshotDirs = 0;
         for (const dir of allDirectories) {
-            const screenshotDir = path.resolve(process.cwd(), '../frontend/public/images', dir);
+            const screenshotDir = path.resolve(process.cwd(), 'frontend/public/images', dir);
             if (fs.existsSync(screenshotDir)) {
                 try {
                     fs.rmdirSync(screenshotDir, { recursive: true });

@@ -1,6 +1,0 @@
-{
-  "name": "RummyCircle",
-  "description": "Configuration for RummyCircle product",
-  "allowedApps": ["rummycircle-prod", "rummycircle-stage"],
-  "allowedDevices": ["192.168.100.39:7461"]
-} 

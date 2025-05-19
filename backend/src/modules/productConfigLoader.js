@@ -7,7 +7,7 @@ const path = require('path');
  * @returns {Object} Product configuration
  */
 function loadProductConfig(product) {
-  const configPath = path.join(__dirname, '../../../config/products', `${product}.json`);
+  const configPath = path.join(__dirname, '../config/products', `${product}.json`);
   
   console.log(`[ProductConfigLoader] Looking for product config at: ${configPath}`);
   

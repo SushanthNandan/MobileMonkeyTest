@@ -2,5 +2,5 @@
   "name": "RummyCircle",
   "allowedApps": ["rummycircle-prod", "rummycircle-stage"],
   "allowedDevices": ["192.168.100.39:7433"],
-  "description": "RummyCircle dashboard configuration"
-} 
+    "description": "RummyCircle dashboard configuration"
+  } 
