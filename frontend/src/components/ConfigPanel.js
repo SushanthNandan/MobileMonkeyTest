@@ -24,6 +24,12 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp, productName }) => {
             icon: 'bi-phone'
         },
         { 
+            id: 'product_config', 
+            name: 'Product Configuration', 
+            description: 'Configure product-specific settings for My11Circle or RummyCircle',
+            icon: 'bi-gear-fill'
+        },
+        { 
             id: 'screen_config', 
             name: 'Screen Configuration', 
             description: 'Configure screen detection keywords and timeouts',
@@ -183,30 +189,38 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp, productName }) => {
         
         setIsLoading(true);
         try {
-            let endpoint = `${config.apiUrl}/api/get-config`;
-            
-            // Special endpoint for crash config
-            if (activeConfigType === 'crash_config') {
-                endpoint = `${config.apiUrl}/api/get-crash-config`;
-            } else if (activeConfigType === 'monkey_config') {
-                endpoint = `${config.apiUrl}/api/get-monkey-config`;
-            }
+            let endpoint;
+            let params = {};
             
             // Extract the product name from the app name (e.g., "my11circle-prod" → "my11circle")
-            // This assumes that app names follow the pattern "productname-environment"
             const productFromApp = currentProduct || appToUse.split('-')[0];
             console.log(`Using product name: ${productFromApp} derived from app: ${appToUse}`);
             
-            const response = await axios.get(endpoint, {
-                params: { 
+            // Use different endpoints based on config type
+            if (activeConfigType === 'crash_config') {
+                endpoint = `${config.apiUrl}/api/get-crash-config`;
+                params = { product: productFromApp };
+            } else if (activeConfigType === 'monkey_config') {
+                endpoint = `${config.apiUrl}/api/get-monkey-config`;
+                params = { product: productFromApp };
+            } else if (activeConfigType === 'product_config') {
+                // Use the new product configuration endpoint
+                endpoint = `${config.apiUrl}/api/products/${productFromApp}`;
+            } else {
+                // For other config types, use the get-config endpoint
+                endpoint = `${config.apiUrl}/api/get-config`;
+                params = {
                     product: productFromApp,
-                    configType: activeConfigType === 'crash_config' || activeConfigType === 'monkey_config' ? undefined : activeConfigType,
-                    appName: appToUse // Pass the full app name as an additional parameter
-                }
-            });
+                    configType: activeConfigType,
+                    appName: appToUse
+                };
+            }
+            
+            const response = await axios.get(endpoint, params ? { params } : undefined);
             
             if (response.data.success) {
-                const configData = response.data.config;
+                // For product config, the response structure is different
+                const configData = activeConfigType === 'product_config' ? response.data.config : response.data.config;
                 setCurrentConfig(prettifyJson(configData));
                 
                 // Initialize the config to update with the current config
@@ -281,26 +295,39 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp, productName }) => {
                 return;
             }
             
-            const endpoint = getApiEndpoint(activeConfigType);
-            
             // Extract the product name from the app name
-            const productName = currentProduct || appToUse.split('-')[0];
-            console.log(`Updating config for product: ${productName} derived from app: ${appToUse}`);
+            const productFromApp = currentProduct || appToUse.split('-')[0];
+            console.log(`Updating config for product: ${productFromApp} derived from app: ${appToUse}`);
             
-            // Prepare request data based on config type
-            let requestData = {
-                product: productName,
-                appName: appToUse // Pass the full app name for app_config
-            };
+            let endpoint;
+            let requestData;
+            let method = 'post';
             
-            if (activeConfigType === 'crash_config' || activeConfigType === 'monkey_config') {
-                requestData.newConfig = configData;
+            // Use different endpoints based on config type
+            if (activeConfigType === 'crash_config') {
+                endpoint = `${config.apiUrl}/api/update-crash-config`;
+                requestData = { product: productFromApp, newConfig: configData };
+            } else if (activeConfigType === 'monkey_config') {
+                endpoint = `${config.apiUrl}/api/update-monkey-config`;
+                requestData = { product: productFromApp, newConfig: configData };
+            } else if (activeConfigType === 'product_config') {
+                // Use the new product configuration endpoint
+                endpoint = `${config.apiUrl}/api/products/${productFromApp}`;
+                method = 'put';
+                requestData = configData;
             } else {
-                requestData.configType = activeConfigType;
-                requestData.newConfig = configData;
+                endpoint = `${config.apiUrl}/api/update-config`;
+                requestData = {
+                    product: productFromApp,
+                    configType: activeConfigType,
+                    appName: appToUse,
+                    newConfig: configData
+                };
             }
             
-            const response = await axios.post(endpoint, requestData);
+            const response = method === 'put' 
+                ? await axios.put(endpoint, requestData)
+                : await axios.post(endpoint, requestData);
             
             if (response.data.success) {
                 setUpdateStatus({
