@@ -9,7 +9,7 @@ const path = require('path');
 function loadProductConfig(product) {
   const configPath = path.join(__dirname, '../config/products', `${product}.json`);
   
-  console.log(`[ProductConfigLoader] Looking for product config at: ${configPath}`);
+  console.log(`[ProductConfigLoader] Looking for product config at: ${configPath}  product : ${product}`);
   
   try {
     if (!fs.existsSync(configPath)) {

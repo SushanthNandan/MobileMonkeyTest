@@ -53,7 +53,7 @@ const updateProductConfig = (req, res) => {
     }
     
     // Create config directory if it doesn't exist
-    const configDir = path.join(process.cwd(), 'config', 'products');
+    const configDir = path.join(process.cwd(), 'backend','src','config', 'products');
     if (!fs.existsSync(configDir)) {
       fs.mkdirSync(configDir, { recursive: true });
     }
@@ -87,8 +87,9 @@ const updateProductConfig = (req, res) => {
 // Get all products
 const getAllProducts = (req, res) => {
   try {
-    const configDir = path.join(process.cwd(), 'config', 'products');
+    const configDir = path.join(process.cwd(),'backend','src','config', 'products');
     
+    console.log(`getAllProducts : configDir : ${configDir}`);
     // Create directory if it doesn't exist
     if (!fs.existsSync(configDir)) {
       fs.mkdirSync(configDir, { recursive: true });
@@ -130,98 +131,10 @@ const getAllProducts = (req, res) => {
   }
 };
 
-// Get monkey configuration for a product
-const getMonkeyConfig = (req, res) => {
-  try {
-    const { product } = req.params;
-    
-    // Load the monkey configuration
-    const monkeyConfigPath = path.join(process.cwd(), 'src', 'config', 'monkey_config.json');
-    
-    if (!fs.existsSync(monkeyConfigPath)) {
-      return res.status(404).json({
-        success: false,
-        message: 'Monkey configuration file not found'
-      });
-    }
-    
-    const monkeyConfig = JSON.parse(fs.readFileSync(monkeyConfigPath, 'utf8'));
-    
-    // Return the product-specific config or default if not found
-    const config = monkeyConfig[product] || monkeyConfig.default;
-    
-    res.json({
-      success: true,
-      product,
-      config
-    });
-  } catch (error) {
-    console.error(`Error getting monkey config for ${req.params.product}:`, error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to get monkey configuration',
-      error: error.message
-    });
-  }
-};
 
-// Update monkey configuration for a product
-const updateMonkeyConfig = (req, res) => {
-  try {
-    const { product } = req.params;
-    const config = req.body;
-    
-    if (!product) {
-      return res.status(400).json({
-        success: false,
-        message: 'Product parameter is required'
-      });
-    }
-    
-    // Validate config object
-    if (!config || typeof config !== 'object') {
-      return res.status(400).json({
-        success: false,
-        message: 'Config must be a valid object'
-      });
-    }
-    
-    // Load the current monkey configuration
-    const monkeyConfigPath = path.join(process.cwd(), 'src', 'config', 'monkey_config.json');
-    
-    let monkeyConfig = {};
-    if (fs.existsSync(monkeyConfigPath)) {
-      monkeyConfig = JSON.parse(fs.readFileSync(monkeyConfigPath, 'utf8'));
-    } else {
-      // Make sure config has default if file doesn't exist
-      monkeyConfig = { default: {} };
-    }
-    
-    // Update the product-specific config
-    monkeyConfig[product] = config;
-    
-    // Write back to file
-    fs.writeFileSync(monkeyConfigPath, JSON.stringify(monkeyConfig, null, 2), 'utf8');
-    
-    res.json({
-      success: true,
-      message: `Monkey configuration for ${product} updated successfully`,
-      config
-    });
-  } catch (error) {
-    console.error(`Error updating monkey config for ${req.params.product}:`, error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to update monkey configuration',
-      error: error.message
-    });
-  }
-};
 
 module.exports = {
   getProductConfig,
   updateProductConfig,
-  getAllProducts,
-  getMonkeyConfig,
-  updateMonkeyConfig
+  getAllProducts
 }; 
