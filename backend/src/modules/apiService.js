@@ -1,6 +1,5 @@
 const axios = require('axios');
 const runIdStore = require('./runIdStore');
-const { loadAppConfig } = require('./appConfigLoader');
 
 // Default API URL as fallback
 const DEFAULT_PORT = 5002;
@@ -12,7 +11,7 @@ const getApiUrl = () => {
         const apiUrl = `http://localhost:${port}`;
         return apiUrl;
     } catch (error) {
-        console.error('Error constructing API URL:', error);
+        console.error('[ApiService] Error constructing API URL:', error);
         return `http://localhost:${DEFAULT_PORT}`;
     }
 };
@@ -30,19 +29,19 @@ class ApiService {
     static async sendMetrics(runId, metrics) {
         try {
             if (!runId) {
-                console.error('WARNING: No runId provided to sendMetrics. Metrics will not be tracked correctly.');
+                console.error('[ApiService] WARNING: No runId provided to sendMetrics. Metrics will not be tracked correctly.');
                 return null;
             }
             
             const apiUrl = getApiUrl();
-            console.log(`Sending metrics for runId: ${runId} to ${apiUrl}`);
+            console.log(`[ApiService] Sending metrics for runId: ${runId} to ${apiUrl}`);
             return await axios.post(`${apiUrl}/api/runs`, {
                 runId,
                 ...metrics,
                 timestamp: new Date()
             });
         } catch (err) {
-            console.error(`Failed to send data to backend for runId ${runId}:`, err.message);
+            console.error(`[ApiService] Failed to send data to backend for runId ${runId}:`, err.message);
             throw err;
         }
     }
@@ -57,7 +56,7 @@ class ApiService {
             console.log(`Stopping monkey via ${apiUrl}`);
             return await axios.post(`${apiUrl}/api/monkey/stop`);
         } catch (err) {
-            console.error('Failed to stop monkey:', err.message);
+            console.error('[ApiService] Failed to stop monkey:', err.message);
             throw err;
         }
     }
@@ -74,7 +73,7 @@ class ApiService {
             const runId = data.runId || runIdStore.getCurrentRunId();
             
             if (!runId) {
-                console.error('WARNING: No runId available for status update. Status will not be tracked correctly.');
+                console.error('[ApiService] WARNING: No runId available for status update. Status will not be tracked correctly.');
                 return null;
             }
             
@@ -87,7 +86,7 @@ class ApiService {
                 ...data
             });
         } catch (err) {
-            console.error(`Failed to update test status to ${status}:`, err.message);
+            console.error(`[ApiService] Failed to update test status to ${status}:`, err.message);
             throw err;
         }
     }

@@ -20,14 +20,14 @@ const readStore = () => {
     while (retryCount < maxRetries) {
         try {
             if (!fs.existsSync(STORE_PATH)) {
-                console.log('Store file does not exist, creating empty store');
+                console.log('[RunIdStore] Store file does not exist, creating empty store');
                 writeStore({ currentRunId: null, activeRuns: {} });
                 return { currentRunId: null, activeRuns: {} };
             }
             
             const content = fs.readFileSync(STORE_PATH, 'utf8');
             if (!content || content.trim() === '') {
-                console.log('Store file is empty, initializing');
+                console.log('[RunIdStore] Store file is empty, initializing');
                 writeStore({ currentRunId: null, activeRuns: {} });
                 return { currentRunId: null, activeRuns: {} };
             }
@@ -35,16 +35,16 @@ const readStore = () => {
             return JSON.parse(content);
         } catch (error) {
             retryCount++;
-            console.error(`Error reading runId store (attempt ${retryCount}/${maxRetries}):`, error);
+            console.error(`[RunIdStore] Error reading runId store (attempt ${retryCount}/${maxRetries}):`, error);
             
             if (retryCount >= maxRetries) {
-                console.error('Max retries reached, returning empty store');
+                console.error('[RunIdStore] Max retries reached, returning empty store');
                 return { currentRunId: null, activeRuns: {} };
             }
             
             // Small delay before retrying
             const delay = retryCount * 100;
-            console.log(`Retrying in ${delay}ms...`);
+            console.log(`[RunIdStore] Retrying in ${delay}ms...`);
             new Promise(resolve => setTimeout(resolve, delay));
         }
     }
@@ -60,7 +60,7 @@ const writeStore = (data) => {
         // Then rename (atomic operation on most file systems)
         fs.renameSync(tempPath, STORE_PATH);
     } catch (error) {
-        console.error('Error writing to runId store:', error);
+        console.error('[RunIdStore] Error writing to runId store:', error);
     }
 };
 
@@ -73,11 +73,11 @@ const getCurrentRunId = () => {
 // Set the current runId
 const setCurrentRunId = (runId) => {
     if (!runId) {
-        console.error('WARNING: Attempted to set null/undefined runId');
+        console.error('[RunIdStore] WARNING: Attempted to set null/undefined runId');
         return;
     }
     
-    console.log(`Setting current runId to: ${runId}`);
+    console.log(`[RunIdStore] Setting current runId to: ${runId}`);
     const store = readStore();
     store.currentRunId = runId;
     writeStore(store);
@@ -86,11 +86,11 @@ const setCurrentRunId = (runId) => {
 // Track a new test run
 const trackRun = (runId, metadata = {}) => {
     if (!runId) {
-        console.error('WARNING: Attempted to track null/undefined runId');
+        console.error('[RunIdStore] WARNING: Attempted to track null/undefined runId');
         return;
     }
     
-    console.log(`Tracking new run: ${runId}`);
+    console.log(`[RunIdStore] Tracking new run: ${runId}`);
     const store = readStore();
     store.activeRuns[runId] = {
         ...metadata,
@@ -103,11 +103,11 @@ const trackRun = (runId, metadata = {}) => {
 // Complete a test run without clearing the current runId
 const completeRun = (runId, status, metadata = {}) => {
     if (!runId) {
-        console.error('WARNING: Attempted to complete null/undefined runId');
+        console.error('[RunIdStore] WARNING: Attempted to complete null/undefined runId');
         return;
     }
     
-    console.log(`Marking run ${runId} as completed with status ${status}`);
+    console.log(`[RunIdStore] Marking run ${runId} as completed with status ${status}`);
     const store = readStore();
     if (store.activeRuns[runId]) {
         store.activeRuns[runId] = {
@@ -120,9 +120,9 @@ const completeRun = (runId, status, metadata = {}) => {
         // Don't clear the current runId yet - we might still need it
         // for further processing in the same execution context
         writeStore(store);
-        console.log(`Run ${runId} marked as completed with status ${status}, but kept as current`);
+        console.log(`[RunIdStore] Run ${runId} marked as completed with status ${status}, but kept as current`);
     } else {
-        console.log(`Run ${runId} not found in active runs, creating completion record anyway`);
+        console.log(`[RunIdStore] Run ${runId} not found in active runs, creating completion record anyway`);
         store.activeRuns[runId] = {
             status,
             endTime: new Date().toISOString(),
@@ -135,19 +135,19 @@ const completeRun = (runId, status, metadata = {}) => {
 // Explicitly clear the current runId when we're completely done with it
 const finalizeRun = (runId) => {
     if (!runId) {
-        console.error('WARNING: Attempted to finalize null/undefined runId');
+        console.error('[RunIdStore] WARNING: Attempted to finalize null/undefined runId');
         return;
     }
     
     const store = readStore();
     if (store.currentRunId === runId) {
-        console.log(`Finalizing run ${runId} - clearing as current runId`);
+        console.log(`[RunIdStore] Finalizing run ${runId} - clearing as current runId`);
         store.currentRunId = null;
         writeStore(store);
     } else if (store.currentRunId) {
-        console.log(`Not finalizing ${runId} - current runId is ${store.currentRunId}`);
+        console.log(`[RunIdStore] Not finalizing ${runId} - current runId is ${store.currentRunId}`);
     } else {
-        console.log(`Current runId is already null, nothing to finalize`);
+        console.log(`[RunIdStore] Current runId is already null, nothing to finalize`);
     }
 };
 

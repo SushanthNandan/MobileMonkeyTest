@@ -3,7 +3,6 @@ const { log, monkeyLogs } = require('./logger');
 const { delay } = require('./systemUtils');
 const fs = require('fs');
 const path = require('path');
-const { loadAppConfig } = require('./appConfigLoader');
 
 // Track if monkey is running
 let isRunning = false;
@@ -14,9 +13,9 @@ const getMonkeyConfig = (product) => {
     try {
         const configPath = path.resolve(process.cwd(), `backend/src/config/monkey_config.json`);
 
-        console.log('Monkey config path:', configPath);
+        console.log('[MonkeyController] Monkey config path:', configPath);
         if (!fs.existsSync(configPath)) {
-            console.error('Monkey configuration file not found');
+            console.error('[MonkeyController] Monkey configuration file not found');
             return {};
         }
         
@@ -25,7 +24,7 @@ const getMonkeyConfig = (product) => {
         // Return product-specific config or default if not found
         return monkeyConfig[product] || monkeyConfig.default || {};
     } catch (error) {
-        console.error('Error reading monkey configuration:', error);
+        console.error('[MonkeyController] Error reading monkey configuration:', error);
         return {};
     }
 };
@@ -53,56 +52,55 @@ const buildMonkeyCommand = (packageName, product,deviceId) => {
 };
 
 async function startMonkey(packageName, product,deviceId) {
-    log('Starting Monkey...');
-    monkeyLogs('Starting Monkey...');
+    log('[MonkeyController] Starting Monkey...');
+    monkeyLogs('[MonkeyController] Starting Monkey...');
     
     try {
         if (isRunning) {
-            log('Monkey is already running.');
+            log('[MonkeyController] Monkey is already running.');
             return false;
         }
         
         // Get device ID from environment or set by startSession
-        deviceId = process.env.DEVICE_ID || deviceId;
         if (!deviceId) {
-            log('No device ID set.');
+            log('[MonkeyController] No device ID set.');
             return false;
         }
         
         // Build command with product-specific configuration
         const cmd = buildMonkeyCommand(packageName, product.toLowerCase(),deviceId);
-        log(`Running command: ${cmd}`);
+        log(`[MonkeyController] Running command: ${cmd}`);
         
         // Execute the monkey command
         await execCmd(cmd);
         
         isRunning = true;
-        log('Monkey started.');
+        log('[MonkeyController] Monkey started.');
         return true;
     } catch (error) {
-        log(`Error starting monkey: ${error.message}`);
+        log(`[MonkeyController] Error starting monkey: ${error.message}`);
         return false;
     }
 }
 
 
 async function stopMonkey(deviceId) {
-    log('Stopping Monkey...');
-    monkeyLogs('Stopping Monkey...');
+    log('[MonkeyController] Stopping Monkey...');
+    monkeyLogs('[MonkeyController] Stopping Monkey...');
     await execCmd(`adb -s ${deviceId} shell kill $(adb -s ${deviceId} shell ps -ef | grep monkey | awk '{print $2}')`);
    // if (monkeyProcess) monkeyProcess.kill();
     await delay(30000);
 }
 
 async function pauseMonkey(deviceId) {
-    log('Pausing Monkey...');
-    monkeyLogs('Pausing Monkey...');
+    log('[MonkeyController] Pausing Monkey...');
+    monkeyLogs('[MonkeyController] Pausing Monkey...');
     await execCmd(`adb -s ${deviceId} shell kill -STOP $(adb -s ${deviceId} shell ps -ef | grep monkey | awk '{print $2}')`);
 }
 
 async function resumeMonkey(deviceId) {
-    log('Resuming Monkey...');
-    monkeyLogs('Resuming Monkey...');
+    log('[MonkeyController] Resuming Monkey...');
+    monkeyLogs('[MonkeyController] Resuming Monkey...');
     await execCmd(`adb -s ${deviceId} shell kill -CONT $(adb -s ${deviceId} shell ps -ef | grep monkey | awk '{print $2}')`);
 }
 

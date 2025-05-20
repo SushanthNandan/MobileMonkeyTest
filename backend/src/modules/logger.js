@@ -1,6 +1,5 @@
 const fs = require('fs');
 const path = require('path');
-const runIdStore = require('./runIdStore');
 
 // Store stream and directory variables
 let logDir = null;
@@ -15,16 +14,15 @@ const timestamp = () => new Date().toISOString().replace(/[:.]/g, '-');
  * Initialize logger with the current runId
  * Create log directories and streams
  */
-function initLogger() {
+function initLogger(currentRunId) {
     try {
-        const currentRunId = runIdStore.getCurrentRunId();
-        
+         
         if (!currentRunId) {
-            console.warn('WARNING: No runId available for logger initialization. Logs will only go to console.');
+            console.warn('[Logger] WARNING: No runId available for logger initialization. Logs will only go to console.');
             return false;
         }
         
-        console.log(`Initializing logger for runId: ${currentRunId}`);
+        console.log(`[Logger] Initializing logger for runId: ${currentRunId}`);
         
         // Resolve the logs directory
         const projectRoot = path.resolve(process.cwd());
@@ -48,11 +46,11 @@ function initLogger() {
         monkeyStream = fs.createWriteStream(monkeyLogFile, { flags: 'a' });
         
         isInitialized = true;
-        console.log(`Logger initialized with files: ${logFile} and ${monkeyLogFile}`);
+        console.log(`[Logger] Initialized with files: ${logFile} and ${monkeyLogFile}`);
         
         return true;
     } catch (error) {
-        console.error(`Error initializing logger: ${error.message}`);
+        console.error(`[Logger] Error initializing logger: ${error.message}`);
         return false;
     }
 }
@@ -69,7 +67,7 @@ function log(line) {
     }
     
     // Always log to console
-   // console.log(`[${time}] ${line}`);
+   console.log(`[${time}] ${line}`);
 }
 
 /**

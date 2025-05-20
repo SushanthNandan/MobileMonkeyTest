@@ -15,32 +15,34 @@ class MonkeyRunner {
         this.packageName = appConfig.packageName;
         this.activityName = appConfig.activityName;
         this.product = appConfig.product;
+        this.appName = appConfig.name.toLowerCase().replace('-prod', '').replace('-stage', '');
         // Derive process name from package name if not provided in the config
         this.processName = appConfig.processName || appConfig.packageName.split('.').slice(0, 2).join('.');
         this.intervalIds = [];
         this.isCleaningUp = false;
         this.testShouldEnd = false;
         this.recordingPath = null;
+        this.currentRunId = null;
     }
 
     async initialize() {
         // Get the current runId from the store
-        const currentRunId = runIdStore.getCurrentRunId();
+        this.currentRunId= runIdStore.getCurrentRunId();
         
-        if (!currentRunId) {
-            console.error('WARNING: No runId available. Test status updates may not work correctly.');
+        if (!this.currentRunId) {
+            console.error('[MonkeyRunner] WARNING: No runId available. Test status updates may not work correctly.');
             return false;
         }
         
         // Make sure logger is initialized with the current runId
         const { initLogger } = require('./modules/logger');
-        initLogger();
+        initLogger(this.currentRunId);
         
-        await updateTestStatus('RUNNING', { runId: currentRunId });
-        monkeyLogs(`Test started with runId: ${currentRunId}`);
+        await updateTestStatus('RUNNING', { runId: this.currentRunId });
+        monkeyLogs(`[MonkeyRunner] Test started with runId: ${this.currentRunId}`); 
         
         // Update run info
-        runIdStore.trackRun(currentRunId, {
+        runIdStore.trackRun(this.currentRunId, {
             packageName: this.packageName,
             deviceId: this.deviceId,
             startTime: new Date().toISOString()
@@ -50,19 +52,19 @@ class MonkeyRunner {
         try {
             const isRecordingSupported = await screenRecorder.isScreenRecordSupported(this.deviceId);
             if (isRecordingSupported) {
-                monkeyLogs(`Starting screen recording for test run ${currentRunId}`);
-                this.recordingPath = await screenRecorder.startRecording(this.deviceId, currentRunId);
-                monkeyLogs(`Recording to: ${this.recordingPath}`);
+                monkeyLogs(`[MonkeyRunner] Starting screen recording for test run ${this.currentRunId}`);
+                this.recordingPath = await screenRecorder.startRecording(this.deviceId, this.currentRunId);
+                monkeyLogs(`[MonkeyRunner] Recording to: ${this.recordingPath}`);
                 
                 // Update status with recording info
                 await updateTestStatus('MONKEY_RUNNING', { 
                     recordingPath: this.recordingPath
                 });
             } else {
-                monkeyLogs(`Screen recording not supported for device ${this.deviceId}`);
+                monkeyLogs(`[MonkeyRunner] Screen recording not supported for device ${this.deviceId}`);
             }
         } catch (error) {
-            monkeyLogs(`Error starting screen recording: ${error.message}`);
+            monkeyLogs(`[MonkeyRunner] Error starting screen recording: ${error.message}`);
             // Continue with test even if recording fails
         }
         return await startMonkey(this.packageName,this.product,this.deviceId);
@@ -78,7 +80,7 @@ class MonkeyRunner {
                 clearInterval(wifiIntervalId);
                 return;
             }
-            ensureWiFiEnabled();
+            ensureWiFiEnabled(this.deviceId);
         }, 20000);
         this.intervalIds.push(wifiIntervalId);
 
@@ -88,9 +90,10 @@ class MonkeyRunner {
 
     // Screen monitoring and recovery
     async monitorScreen() {
-        console.log('Monitoring screen...');
+        console.log('[MonkeyRunner] Monitoring screen...');
+        monkeyLogs('[MonkeyRunner] Monitoring screen...');
         try {
-            const currentScreen = await getCurrentScreen();
+            const currentScreen = await getCurrentScreen(this.deviceId, this.currentRunId,this.processName,this.packageName,this.appName);
             if (currentScreen === 'CRASH') {
                 await this.cleanup('FAILED');
                 return;
@@ -103,71 +106,71 @@ class MonkeyRunner {
             }
 
             const elapsed = now - screenTimers[currentScreen];
-            const limit = getScreenLimits()[currentScreen] || 0;
+            const limit = getScreenLimits(this.appName)[currentScreen] || 0;
 
-            monkeyLogs(`Screen: ${currentScreen} | Time: ${Math.floor(elapsed)}s out of ${limit}s`);
+            monkeyLogs(`[MonkeyRunner] Screen: ${currentScreen} | Time: ${Math.floor(elapsed)}s out of ${limit}s`);
 
             if (limit > 0 && elapsed > limit) {
-                await attemptRecovery(currentScreen);
+                await attemptRecovery(currentScreen, this.deviceId, this.appName);
                 updateScreenTimer(currentScreen, Date.now() / 1000);
             }
         } catch (err) {
             console.error('Error in screen monitoring:', err);
+            monkeyLogs(`[MonkeyRunner] Error in screen monitoring: ${err}`);
         }
     }
 
     // Cleanup resources
     async cleanup(exitStatus = 'ABORTED') {
-        console.log('Cleanup called...');
-
+        console.log('[MonkeyRunner] Cleanup called...');
+        monkeyLogs('[MonkeyRunner] Cleanup called...');          
         this.testShouldEnd = true;
         
         const { deviceId } = loadAppConfig();
         this.deviceId = deviceId;
         
         if (this.isCleaningUp) {
-            console.log('Cleanup already in progress...');
+            console.log('[MonkeyRunner] Cleanup already in progress...');
             return;
         }
 
         this.isCleaningUp = true;
-        console.log('Starting cleanup process...');
-        monkeyLogs('Starting cleanup process...');
+        console.log('[MonkeyRunner] Starting cleanup process...');
+        monkeyLogs('[MonkeyRunner] Starting cleanup process...');
 
         try {
             // Get current runId from store (in case the imported one is lost)
-            const currentRunId = runIdStore.getCurrentRunId();
             
-            if (!currentRunId) {
-                console.error('ERROR: No runId available during cleanup. Status updates will fail.');
+            if (!this.currentRunId) {
+                console.error('ERROR: [MonkeyRunner] No runId available during cleanup. Status updates will fail.');
                 process.exit(1);
                 return;
             }
             
-            monkeyLogs(`Cleaning up for runId: ${currentRunId}`);
+            monkeyLogs(`[MonkeyRunner] Cleaning up for runId: ${this.currentRunId}`);
             
             // Capture the runId in local scope to ensure it's available throughout cleanup
-            const capturedRunId = currentRunId;
+            const capturedRunId = this.currentRunId;
             
             // Stop screen recording if it was started
             if (this.recordingPath) {
                 try {
-                    monkeyLogs(`Stopping screen recording for device ${this.deviceId}`);
+                    monkeyLogs(`[MonkeyRunner] Stopping screen recording for device ${this.deviceId}`);
                     const finalRecordingPath = await screenRecorder.stopRecording(this.deviceId);
                     if (finalRecordingPath) {
-                        monkeyLogs(`Screen recording saved to: ${finalRecordingPath}`);
+                        monkeyLogs(`[MonkeyRunner] Screen recording saved to: ${finalRecordingPath}`);
                         // Update status with final recording path
                         await updateTestStatus(exitStatus, { 
                             recordingPath: finalRecordingPath,
-                            runId: capturedRunId
+                            runId: this.currentRunId
                         });
                     }
                 } catch (error) {
-                    monkeyLogs(`Error stopping screen recording: ${error.message}`);
+                    monkeyLogs(`[MonkeyRunner] Error stopping screen recording: ${error.message}`);
                     // Continue cleanup even if recording stop fails
                 }
             } else {
-                await updateTestStatus(exitStatus, { runId: capturedRunId });
+                await updateTestStatus(exitStatus, { runId: this.currentRunId });
             }
 
             // Clear intervals
@@ -184,25 +187,24 @@ class MonkeyRunner {
             await ensureWiFiEnabled();
 
             // Mark the run as complete but keep the runId available
-            runIdStore.completeRun(capturedRunId, exitStatus, {
+            runIdStore.completeRun(this.currentRunId, exitStatus, {
                 endTime: new Date().toISOString()
             });
 
-            console.log('All resources cleaned up. Exiting gracefully.');
-            monkeyLogs('All resources cleaned up. Exiting gracefully.');
+            console.log('[MonkeyRunner] All resources cleaned up. Exiting gracefully.');
+            monkeyLogs('[MonkeyRunner] All resources cleaned up. Exiting gracefully.');
             
             // Now that we're completely done, finalize the run and clear the runId
-            runIdStore.finalizeRun(capturedRunId);
+            runIdStore.finalizeRun(this.currentRunId);
         } catch (error) {
-            console.error('Error during cleanup:', error);
+            console.error('[MonkeyRunner] Error during cleanup:', error);
             // Try to get runId again in case of error
-            const errorRunId = runIdStore.getCurrentRunId();
-            if (errorRunId) {
-                runIdStore.completeRun(errorRunId, 'ERROR', {
+            if (this.currentRunId) {
+                runIdStore.completeRun(this.currentRunId, 'ERROR', {
                     endTime: new Date().toISOString(),
                     error: error.message
                 });
-                runIdStore.finalizeRun(errorRunId);
+                runIdStore.finalizeRun(this.currentRunId);
             }
         }
 
@@ -219,7 +221,7 @@ class MonkeyRunner {
         const durationInMilliseconds = durationInMinutes * 60 * 1000;
         const endTime = startTime + durationInMilliseconds;
 
-        monkeyLogs(`Test will end at: ${new Date(endTime).toISOString()}`);
+        monkeyLogs(`[MonkeyRunner] Test will end at: ${new Date(endTime).toISOString()}`);
         
         this.initialize();
 
@@ -227,8 +229,8 @@ class MonkeyRunner {
 
         // Set timeout for test duration
         const timeoutId = setTimeout(async () => {
-            console.log(`Test duration of ${durationInMinutes} minutes reached. Setting end flag...`);
-            monkeyLogs(`Test duration of ${durationInMinutes} minutes reached. Setting end flag...`);
+            console.log(`[MonkeyRunner] Test duration of ${durationInMinutes} minutes reached. Setting end flag...`);
+            monkeyLogs(`[MonkeyRunner] Test duration of ${durationInMinutes} minutes reached. Setting end flag...`);
             this.testShouldEnd = true;
             await this.cleanup('PASSED');
         }, durationInMilliseconds);
@@ -261,7 +263,7 @@ const productFromArgs = productArg ? productArg.split('=')[1] : 'default';
 
 // If a custom runId is provided, use it and update the store
 if (customRunId) {
-    console.log(`Using custom runId from frontend: ${customRunId}`);
+    console.log(`[MonkeyRunner] Using custom runId from frontend: ${customRunId}`);
     runIdStore.setCurrentRunId(customRunId);
 }
 
@@ -283,8 +285,8 @@ Options:
 }
 
 if (isNaN(timeoutInMinutes) || timeoutInMinutes <= 0) {
-    console.error('Invalid timeout value. Please provide a valid number of minutes using --timeout=<minutes>.');
-    monkeyLogs('Invalid timeout value. Please provide a valid number of minutes using --timeout=<minutes>.');
+    console.error('[MonkeyRunner] Invalid timeout value. Please provide a valid number of minutes using --timeout=<minutes>.');
+    monkeyLogs('[MonkeyRunner] Invalid timeout value. Please provide a valid number of minutes using --timeout=<minutes>.');
     process.exit(1);
 }
 
@@ -293,22 +295,22 @@ const runner = new MonkeyRunner();
 
 // Setup error handlers
 process.on('SIGINT', () => {
-    console.log('Received SIGINT signal, setting end flag...');
-    monkeyLogs('Received SIGINT signal, setting end flag...');
+    console.log('[MonkeyRunner] Received SIGINT signal, setting end flag...');
+    monkeyLogs('[MonkeyRunner] Received SIGINT signal, setting end flag...');
     runner.testShouldEnd = true;
     runner.cleanup('ABORTED');
 });
 
 process.on('SIGTERM', () => {
-    console.log('Received SIGTERM signal, setting end flag...');
-    monkeyLogs('Received SIGTERM signal, setting end flag...');
+    console.log('[MonkeyRunner] Received SIGTERM signal, setting end flag...');
+    monkeyLogs('[MonkeyRunner] Received SIGTERM signal, setting end flag...');
     runner.testShouldEnd = true;
     runner.cleanup('ABORTED');
 });
 
 process.on('uncaughtException', async (err) => {
-    console.error('Uncaught Exception:', err);
-    monkeyLogs('Uncaught Exception:', err);
+    console.error('[MonkeyRunner] Uncaught Exception:', err);
+    monkeyLogs('[MonkeyRunner] Uncaught Exception:', err);
     runner.testShouldEnd = true;
     await runner.cleanup('FAILED');
 });

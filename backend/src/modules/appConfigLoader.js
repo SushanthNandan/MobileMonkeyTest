@@ -2,8 +2,9 @@ const fs = require('fs');
 const path = require('path');
 
 function loadAppConfig() {
+    
     const configsDir = path.join(__dirname, '../config/apps');
-    console.log(`Loading app configs from directory: ${configsDir}`);
+    console.log(`[AppConfigLoader] Loading app configs from directory: ${configsDir}`);
     
     // Get all app config files
     const appConfigs = {};
@@ -19,9 +20,9 @@ function loadAppConfig() {
             }
         });
         
-        console.log(`Loaded app configs: ${Object.keys(appConfigs).join(', ')}`);
+        console.log(`[AppConfigLoader] Loaded app configs: ${Object.keys(appConfigs).join(', ')}`);
     } catch (error) {
-        console.error(`Error loading app configs from directory: ${error.message}`);
+        console.error(`[AppConfigLoader] Error loading app configs from directory: ${error.message}`);
         // Provide a minimal default in case of error
         appConfigs['my11circle-prod'] = {
             name: "My11Circle-prod",
@@ -37,7 +38,7 @@ function loadAppConfig() {
 
     // Validate the selected app
     if (!appConfigs[selectedApp]) {
-        console.error(`Invalid app flag: ${selectedApp}. Available options are: ${Object.keys(appConfigs).join(', ')}`);
+        console.error(`[AppConfigLoader] Invalid app flag: ${selectedApp}. Available options are: ${Object.keys(appConfigs).join(', ')}`);
         process.exit(1);
     }
 
@@ -49,7 +50,7 @@ function loadAppConfig() {
     const apkArg = args.find(arg => arg.startsWith('--APK_NAME='));
     const apk = apkArg ? apkArg.split('=')[1] : null;
     if (apk) {
-        console.log(`Using APK: ${apk}`);
+        console.log(`[AppConfigLoader] Using APK: ${apk}`);
     }
 
     // Get API URL from command line or use default
@@ -68,21 +69,21 @@ function loadAppConfig() {
             console.warn(`Falling back to default URL: ${API_URL}`);
         }
     } else {
-        console.log(`No API URL provided, using default: ${API_URL}`);
+        console.log(`[AppConfigLoader] No API URL provided, using default: ${API_URL}`);
     }
 
     // Validate the device ID (optional validation logic)
     if (!deviceId) {
-        console.warn('No device ID provided. Default device will be used.');
+        console.warn('[AppConfigLoader] No device ID provided. Default device will be used.');
     } else {
-        console.log(`Selected Device ID: ${deviceId}`);
+        console.log(`[AppConfigLoader] Selected Device ID: ${deviceId}`);
     }
 
     // Load the selected app configuration
     const appConfig = appConfigs[selectedApp];
-    console.log(`Selected App: ${appConfig.name}`);
-    console.log(`Package Name: ${appConfig.packageName}`);
-    console.log(`Activity Name: ${appConfig.activityName}`);
+    console.log(`[AppConfigLoader] Selected App: ${appConfig.name}`);
+    console.log(`[AppConfigLoader] Package Name: ${appConfig.packageName}`);
+    console.log(`[AppConfigLoader] Activity Name: ${appConfig.activityName}`);
 
     return { appConfig, deviceId, apk, API_URL };
 }

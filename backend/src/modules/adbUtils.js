@@ -4,10 +4,10 @@ const { monkeyLogs } = require('./logger'); // Assuming logger.js exists
 function execCmd(cmd, ignoreNonZeroExit = false) {
     return new Promise((resolve, reject) => {
         exec(cmd, (err, stdout, stderr) => {
-            monkeyLogs(`Executing command: ${cmd}`);
+            monkeyLogs(`[AdbUtils] Executing command: ${cmd}`);
             if (err) {
                 if (ignoreNonZeroExit && err.code === 1) {
-                    monkeyLogs(`No matches found for command: ${cmd}`);
+                    monkeyLogs(`[AdbUtils] No matches found for command: ${cmd}`);
                     return resolve(''); // Resolve with an empty string
                 }
                 const errorMessage = `Command failed: ${cmd}\nError: ${stderr || err.message}`;
@@ -17,7 +17,7 @@ function execCmd(cmd, ignoreNonZeroExit = false) {
 
             }
             if (stderr) {
-                console.warn(`Command executed with warnings: ${cmd}\nWarning: ${stderr}`);
+                console.warn(`[AdbUtils] Command executed with warnings: ${cmd}\nWarning: ${stderr}`);
             }
             resolve(stdout.trim()); // Resolve with the trimmed stdout
         });
@@ -28,13 +28,14 @@ function execCmd(cmd, ignoreNonZeroExit = false) {
 async function runCommand(cmd, label) {
     return new Promise((resolve, reject) => {
         exec(cmd, (err, stdout, stderr) => {
+            monkeyLogs(`[AdbUtils] Executing command: ${cmd}`);
             if (err) {
                 const errorMessage = `Command failed: ${cmd}\nError: ${stderr || err.message}`;
                 console.error(errorMessage); // Log the error for debugging
                 return reject(new Error(errorMessage)); // Reject with an Error object
             }
             if (stderr) {
-                console.warn(`Command executed with warnings: ${cmd}\nWarning: ${stderr}`);
+                console.warn(`[AdbUtils] Command executed with warnings: ${cmd}\nWarning: ${stderr}`);
             }
             resolve(stdout.trim()); // Resolve with the trimmed stdout
         });
@@ -44,6 +45,7 @@ async function runCommand(cmd, label) {
 
 
 function spawnCmd(cmd, args) {
+    monkeyLogs(`Executing command: ${cmd}`);
     return spawn(cmd, args);
 }
 

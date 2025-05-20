@@ -1,19 +1,17 @@
 const { execCmd } = require('./adbUtils');
-const { log, monkeyLogs } = require('./logger');
-const { loadAppConfig } = require('./appConfigLoader');
-const { deviceId } = loadAppConfig();
+const {  monkeyLogs } = require('./logger');
 
 
 function delay(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-async function ensureWiFiEnabled() {
+async function ensureWiFiEnabled(deviceId) {
     try {
         await execCmd(`adb -s ${deviceId} shell svc wifi enable`);
-        monkeyLogs('✅ Ensured Wi-Fi is enabled');
+        monkeyLogs('[SystemUtils] ✅ Ensured Wi-Fi is enabled');
     } catch (err) {
-        monkeyLogs('Wi-Fi check error:', err);
+        monkeyLogs('[SystemUtils] Wi-Fi check error:', err);
     }
 }
 

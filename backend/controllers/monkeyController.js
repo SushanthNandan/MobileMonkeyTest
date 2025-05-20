@@ -4,7 +4,9 @@ const fs = require('fs');
 const runIdStore = require('../src/modules/runIdStore');
 const { loadAppConfig } = require('../src/modules/appConfigLoader');
 const { loadProductConfig } = require('../src/modules/productConfigLoader');
- 
+const axios = require('axios');
+
+
 // Global state variables
 let monkeyProcess = null;
 let monkeyTimeout = 5; // Default timeout in minutes
@@ -57,13 +59,13 @@ const updateCurrentTestStatus = async (statusUpdate, dashboardStatus, dashboardD
             };
             
             if (!dataWithRunId.runId) {
-                console.error(`No runId available for test status update to ${dashboardStatus}`);
+                console.error(`[MonkeyController] No runId available for test status update to ${dashboardStatus}`);
                 return;
             }
             
             await updateTestStatus(dashboardStatus, dataWithRunId);
         } catch (error) {
-            console.error(`Failed to update test status to ${dashboardStatus}:`, error);
+            console.error(`[MonkeyController] Failed to update test status to ${dashboardStatus}:`, error);
         }
     }
 };
@@ -91,13 +93,13 @@ const updateCurrentMonkeyStatus = async (statusUpdate, dashboardStatus, dashboar
             };
             
             if (!dataWithRunId.runId) {
-                console.error(`No runId available for dashboard update to ${dashboardStatus}`);
+                console.error(`[MonkeyController] No runId available for dashboard update to ${dashboardStatus}`);
                 return;
             }
             
             await updateTestStatus(dashboardStatus, dataWithRunId);
         } catch (error) {
-            console.error(`Failed to update monkey status to ${dashboardStatus}:`, error);
+            console.error(`[MonkeyController] Failed to update monkey status to ${dashboardStatus}:`, error);
         }
     }
 };
@@ -111,11 +113,11 @@ async function updateTestStatus(status, crashInfo = null) {
         
         // If we still don't have a runId, log an error but continue
         if (!runId) {
-            console.error('WARNING: No runId available for status update. This may cause tracking issues.');
+            console.error('WARNING: [MonkeyController] No runId available for status update. This may cause tracking issues.');
             return; // Don't proceed without a runId
         }
         
-        console.log(`Using runId for status update: ${runId}`);
+        console.log(`[MonkeyController] Using runId for status update: ${runId}`);
         
         // Process crashInfo if it contains a recording path
         let processedCrashInfo = crashInfo ? {...crashInfo} : null;
@@ -139,13 +141,13 @@ async function updateTestStatus(status, crashInfo = null) {
         // Construct API URL from PORT environment variable or use default
         const port = process.env.PORT || 5002;
         const apiUrl = `http://localhost:${port}`;
-        console.log(`Updating test status to: ${status} for runId: ${runId} at ${apiUrl}`);
+        console.log(`[MonkeyController] Updating test status to: ${status} for runId: ${runId} at ${apiUrl}`);
 
         try {
             await axios.post(`${apiUrl}/api/test-status`, data);
-            console.log(`Test status updated to ${status} successfully`);
+            console.log(`[MonkeyController] Test status updated to ${status} successfully`);
         } catch (error) {
-            console.error(`Failed to post status update to ${apiUrl}/api/test-status:`, error.message);
+            console.error(`[MonkeyController] Failed to post status update to ${apiUrl}/api/test-status:`, error.message);
         }
         
         // Update runIdStore if we're completing a test
@@ -156,7 +158,7 @@ async function updateTestStatus(status, crashInfo = null) {
             });
         }
     } catch (error) {
-        console.error(`Failed to update test status:`, error.message);
+        console.error(`[MonkeyController]  Failed to update test status:`, error.message);
     }
 }
 
@@ -397,7 +399,7 @@ const runWdioTest = async (testData) => {
  */
 const configureAndStartMonkey = async (app, timeout, deviceId, testData, frontendRunId) => {
     let resolvedLogDir = path.resolve(__dirname, '../src/monkey_runner.js');
-    console.log(`Resolved Log Directory: ${resolvedLogDir}`);
+    console.log(`[MonkeyController] Resolved Mockey Src Directory: ${resolvedLogDir}`);
 
     // Frontend runId must be provided
     if (!frontendRunId) {
