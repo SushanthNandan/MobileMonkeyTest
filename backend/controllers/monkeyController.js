@@ -113,7 +113,7 @@ async function updateTestStatus(status, crashInfo = null) {
         
         // If we still don't have a runId, log an error but continue
         if (!runId) {
-            console.error('WARNING: [MonkeyController] No runId available for status update. This may cause tracking issues.');
+            console.error('[MonkeyController] WARNING:  No runId available for status update. This may cause tracking issues.');
             return; // Don't proceed without a runId
         }
         
@@ -126,7 +126,7 @@ async function updateTestStatus(status, crashInfo = null) {
             if (processedCrashInfo.recordingPath.startsWith('/')) {
                 // Get just the filename (screen_recording.mp4)
                 const filename = path.basename(processedCrashInfo.recordingPath);
-                console.log(`Converted absolute recording path to filename: ${filename}`);
+                console.log(`[MonkeyController] Converted absolute recording path to filename: ${filename}`);
                 processedCrashInfo.recordingPath = filename;
             }
         }
@@ -195,7 +195,7 @@ const runWdioTest = async (testData) => {
             // Load test metadata
             const testMetadataPath = path.join(__dirname, '../../tests/wdio/test-metadata.json');
             if (!fs.existsSync(testMetadataPath)) {
-                return reject(new Error('Test metadata file not found'));
+                return reject(new Error('[MonkeyController] Test metadata file not found'));
             }
             
             const testMetadata = JSON.parse(fs.readFileSync(testMetadataPath, 'utf8'));
@@ -203,16 +203,16 @@ const runWdioTest = async (testData) => {
             // Find the test
             const test = testMetadata.tests.find(t => t.id === testData.testId);
             if (!test) {
-                return reject(new Error(`Test with ID ${testData.testId} not found`));
+                return reject(new Error(`[MonkeyController] Test with ID ${testData.testId} not found`));
             }
             
             // Check if test file exists
             const testFilePath = path.join(__dirname, '../../', test.path);
             if (!fs.existsSync(testFilePath)) {
-                return reject(new Error(`Test file not found at ${test.path}`));
+                return reject(new Error(`[MonkeyController] Test file not found at ${test.path}`));
             }
             
-            console.log(`Running WebdriverIO test: ${test.name}`);
+            console.log(`[MonkeyController] Running WebdriverIO test: ${test.name}`);
             
             // Set up APK path if needed
             let env = { ...process.env };
@@ -247,7 +247,7 @@ const runWdioTest = async (testData) => {
             const wdioPath = path.join(__dirname, '../../node_modules/.bin/wdio');
             const configPath = path.join(__dirname, '../../tests/wdio/wdio.conf.js');
             
-            console.log(`Starting WebdriverIO with spec: ${testFilePath}`);
+            console.log(`[MonkeyController] Starting WebdriverIO with spec: ${testFilePath}`);
             
             // Add additional command line arguments if needed
             const wdioArgs = [configPath, '--spec', testFilePath];
@@ -268,17 +268,17 @@ const runWdioTest = async (testData) => {
             wdioProcess.stdout.on('data', (data) => {
                 const dataStr = data.toString();
                 output += dataStr;
-                console.log(`WebdriverIO: ${dataStr}`);
+                console.log(`[MonkeyController] WebdriverIO: ${dataStr}`);
             });
             
             wdioProcess.stderr.on('data', (data) => {
                 const dataStr = data.toString();
                 output += dataStr;
-                console.error(`WebdriverIO error: ${dataStr}`);
+                console.error(`[MonkeyController] WebdriverIO error: ${dataStr}`);
             });
             
             wdioProcess.on('close', (code) => {
-                console.log(`WebdriverIO test exited with code ${code}`);
+                console.log(`[MonkeyController] WebdriverIO test exited with code ${code}`);
                 
                 if (code === 0) {
                     updateCurrentTestStatus({
@@ -325,7 +325,7 @@ const runWdioTest = async (testData) => {
             });
             
             wdioProcess.on('error', (error) => {
-                console.error(`WebdriverIO process error: ${error.message}`);
+                console.error(`[MonkeyController] WebdriverIO process error: ${error.message}`);
                 updateCurrentTestStatus({
                     isRunning: false,
                     type: 'wdio',
@@ -358,7 +358,7 @@ const runWdioTest = async (testData) => {
             reject(error);
             });
         } catch (error) {
-            console.error('Error in test setup:', error);
+            console.error('[MonkeyController] Error in test setup:', error);
             updateCurrentTestStatus({
                 isRunning: false,
                 type: 'wdio',
@@ -403,12 +403,12 @@ const configureAndStartMonkey = async (app, timeout, deviceId, testData, fronten
 
     // Frontend runId must be provided
     if (!frontendRunId) {
-        console.error('ERROR: No frontend runId provided! Status tracking will not work correctly.');
-        throw new Error('Missing runId parameter from frontend');
+        console.error('[MonkeyController] ERROR: No frontend runId provided! Status tracking will not work correctly.');
+        throw new Error('[MonkeyController] Missing runId parameter from frontend');
     }
     
     const currentRunId = frontendRunId;
-    console.log(`Tracking runId for this monkey run: ${currentRunId}`);
+    console.log(`[MonkeyController] Tracking runId for this monkey run: ${currentRunId}`);
     
     // Set the runId in the persistent store
     runIdStore.setCurrentRunId(currentRunId);
@@ -425,9 +425,9 @@ const configureAndStartMonkey = async (app, timeout, deviceId, testData, fronten
     
     // Get product from environment variable or use default
     const product = process.env.PRODUCT || null;
-    console.log(`Using product for monkey config: ${product || 'default'}`);
+    console.log(`[MonkeyController] Using product for monkey config: ${product || 'default'}`);
     
-    console.log(`Using API URL for monkey process: ${apiUrl}`);
+    console.log(`[MonkeyController] Using API URL for monkey process: ${apiUrl}`);
 
     // Start the monkey process
     monkeyProcess = spawn('node', [
@@ -465,7 +465,7 @@ const configureAndStartMonkey = async (app, timeout, deviceId, testData, fronten
 
     // Handle process events
     monkeyProcess.stdout.on('data', (data) => {
-        console.log(`Monkey stdout: ${data}`);
+        console.log(`[MonkeyController] Monkey stdout: ${data}`);
         //check if 'No activities found to run'
         if (data.toString().includes('No activities found to run')
                 || data.toString().includes('Monkey aborted due to error')
@@ -475,7 +475,7 @@ const configureAndStartMonkey = async (app, timeout, deviceId, testData, fronten
     });
 
     monkeyProcess.stderr.on('data', (data) => {
-        console.error(`Monkey stderr: ${data}`);
+        console.error(`[MonkeyController] Monkey stderr: ${data}`);
     });
 
     setupMonkeyProcessListeners(app, deviceId);
@@ -489,11 +489,11 @@ const configureAndStartMonkey = async (app, timeout, deviceId, testData, fronten
  */
 const completeMonkeyTest = async (runId, status, exitCode, error = null) => {
     if (!runId) {
-        console.error('ERROR: completeMonkeyTest called without runId!');
+        console.error('[MonkeyController] ERROR: completeMonkeyTest called without runId!');
         return;
     }
     
-    console.log(`Completing monkey test for runId: ${runId} with status: ${status}`);
+    console.log(`[MonkeyController] Completing monkey test for runId: ${runId} with status: ${status}`);
     
     const endTime = new Date();
     const updateData = {
@@ -538,25 +538,25 @@ const completeMonkeyTest = async (runId, status, exitCode, error = null) => {
 const setupMonkeyProcessListeners = (app, deviceId) => {
     // Capture the runId at setup time to ensure it's always available for event handlers
     const capturedRunId = runIdStore.getCurrentRunId();
-    console.log(`Setting up monkey process listeners with captured runId: ${capturedRunId}`);
+    console.log(`[MonkeyController] Setting up monkey process listeners with captured runId: ${capturedRunId}`);
     
     if (!capturedRunId) {
-        console.error('ERROR: No runId available for process listener setup. Status updates may fail.');
+        console.error('[MonkeyController] ERROR: No runId available for process listener setup. Status updates may fail.');
     }
     
     monkeyProcess.on('close', async (code) => {
         // Use the captured runId first, fall back to getting it again if needed
         const currentRunId = capturedRunId || runIdStore.getCurrentRunId();
         if (!currentRunId) {
-            console.error('ERROR: No runId available during process exit. Status update will fail.');
+            console.error('[MonkeyController] ERROR: No runId available during process exit. Status update will fail.');
             monkeyProcess = null;
             return;
         }
         
-        console.log(`Monkey process exited with code ${code} for runId: ${currentRunId}`);
+        console.log(`[MonkeyController] Monkey process exited with code ${code} for runId: ${currentRunId}`);
         
         if (code !== 0) {
-            console.log(`Monkey process exited unexpectedly, performing cleanup...`);
+            console.log(`[MonkeyController] Monkey process exited unexpectedly, performing cleanup...`);
             await completeMonkeyTest(currentRunId, 'MONKEY_CRASHED', code);
         } else {
             await completeMonkeyTest(currentRunId, 'PASSED', code);
@@ -622,7 +622,7 @@ const startMonkey = async (req, res) => {
         if (runTest && testData && testData.testId) {
             try {
 
-                console.log(`Running test ${testData.testId} before starting Monkey`);
+                console.log(`[MonkeyController] Running test ${testData.testId} before starting Monkey`);
             
                 // Add device ID to test data
                 testData.deviceId = deviceId;
@@ -641,9 +641,9 @@ const startMonkey = async (req, res) => {
                 
                 // Run the test
                 const testResult = await runWdioTest(testData);
-                console.log('Test completed successfully:', testResult);
+                console.log('[MonkeyController] Test completed successfully:', testResult);
             } catch (error) {
-                console.error('Test failed:', error);
+                console.error('[MonkeyController] Test failed:', error);
                 await updateCurrentTestStatus(
                     {
                         isRunning: false,
@@ -672,7 +672,7 @@ const startMonkey = async (req, res) => {
             timeout: monkeyTimeout
         });
     } catch (error) {
-        console.error('Error starting monkey:', error);
+        console.error('[MonkeyController] Error starting monkey:', error);
         
         await updateCurrentMonkeyStatus(
             {
@@ -707,11 +707,11 @@ const getMonkeyStatus = (req, res) => {
     
     // If we have a runId in monkeyStatus, prefer that
     if (currentMonkeyStatus.runId) {
-        console.log(`Using runId from monkeyStatus: ${currentMonkeyStatus.runId}`);
+        console.log(`[MonkeyController] Using runId from monkeyStatus: ${currentMonkeyStatus.runId}`);
     } else if (currentRunId) {
-        console.log(`Using runId from store: ${currentRunId}`);
+        console.log(`[MonkeyController] Using runId from store: ${currentRunId}`);
     } else {
-        console.log('No runId available in status response');
+        console.log('[MonkeyController] No runId available in status response');
     }
     
     res.json({
@@ -739,7 +739,7 @@ const stopMonkey = async (req, res) => {
         // Capture runId before stopping for status updates
         const currentRunId = runIdStore.getCurrentRunId();
         if (!currentRunId) {
-            console.warn('No runId available when stopping monkey. Status updates may be incomplete.');
+            console.warn('[MonkeyController] No runId available when stopping monkey. Status updates may be incomplete.');
         }
 
         // Update status to stopping
@@ -761,13 +761,13 @@ const stopMonkey = async (req, res) => {
         resetStatusObjects();
 
         // Send SIGTERM signal to trigger the cleanup handler in monkey_runner.js
-        console.log(`Sending SIGTERM to monkey process ${monkeyProcess.pid}`);
+        console.log(`[MonkeyController] Sending SIGTERM to monkey process ${monkeyProcess.pid}`);
         await monkeyProcess.kill('SIGTERM');
         
         // Set a timeout for force kill
         const killTimeout = setTimeout(() => {
             if (monkeyProcess) {
-                console.log(`Forcefully killing monkey process ${monkeyProcess.pid}`);
+                console.log(`[MonkeyController] Forcefully killing monkey process ${monkeyProcess.pid}`);
                 monkeyProcess.kill('SIGKILL');
                 
                 if (currentRunId) {
@@ -784,7 +784,7 @@ const stopMonkey = async (req, res) => {
         
         // Listen for graceful exit
         monkeyProcess.once('exit', async () => {
-            console.log(`Monkey process exited gracefully`);
+            console.log(`[MonkeyController] Monkey process exited gracefully`);
             clearTimeout(killTimeout);
             
             if (currentRunId) {
@@ -805,13 +805,13 @@ const stopMonkey = async (req, res) => {
             });
         }
     } catch (error) {
-        console.error('Error stopping monkey:', error);
+        console.error('[MonkeyController] Error stopping monkey:', error);
         monkeyProcess = null;
         
         if (res) {
             res.status(500).json({
                 success: false,
-                error: 'Error stopping monkey'
+                error: '[MonkeyController] Error stopping monkey'
             });
         }
     }

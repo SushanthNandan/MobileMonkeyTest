@@ -22,7 +22,7 @@ const getProductConfig = (req, res) => {
       config: productConfig
     });
   } catch (error) {
-    console.error(`Error getting product config for ${req.params.product}:`, error);
+    console.error(`[ProductController] Error getting product config for ${req.params.product}:`, error);
     res.status(500).json({
       success: false,
       message: 'Failed to get product configuration',
@@ -75,7 +75,7 @@ const updateProductConfig = (req, res) => {
       config
     });
   } catch (error) {
-    console.error(`Error updating product config for ${req.params.product}:`, error);
+    console.error(`[ProductController] Error updating product config for ${req.params.product}:`, error);
     res.status(500).json({
       success: false,
       message: 'Failed to update product configuration',
@@ -122,7 +122,7 @@ const getAllProducts = (req, res) => {
       products
     });
   } catch (error) {
-    console.error('Error getting all products:', error);
+    console.error('[ProductController] Error getting all products:', error);
     res.status(500).json({
       success: false,
       message: 'Failed to get products',
