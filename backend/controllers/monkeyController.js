@@ -2,7 +2,7 @@ const { spawn, exec } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const runIdStore = require('../src/modules/runIdStore');
-const { loadAppConfig } = require('../src/modules/appConfigLoader');
+const { loadAppConfig,getAppConfig } = require('../src/modules/appConfigLoader');
 const { loadProductConfig } = require('../src/modules/productConfigLoader');
 const axios = require('axios');
 
@@ -466,12 +466,6 @@ const configureAndStartMonkey = async (app, timeout, deviceId, testData, fronten
     // Handle process events
     monkeyProcess.stdout.on('data', (data) => {
         console.log(`[MonkeyController] Monkey stdout: ${data}`);
-        //check if 'No activities found to run'
-        if (data.toString().includes('No activities found to run')
-                || data.toString().includes('Monkey aborted due to error')
-                ) {
-            stopMonkey();
-        }
     });
 
     monkeyProcess.stderr.on('data', (data) => {
@@ -570,6 +564,38 @@ const setupMonkeyProcessListeners = (app, deviceId) => {
     });
 };
 
+ /**
+     * Check if an app is installed on a device
+     * @param {string} packageName - The package name of the app to check
+     * @param {string} deviceId - The ID of the device to check
+     * @returns {Promise<boolean>} - True if app is installed, false otherwise
+     */
+ async function checkAppPresence(packageName, deviceId) {
+    try {
+        // Check if any packages match the exact name (not a substring)
+        const command = `adb -s ${deviceId} shell "pm list packages | grep '^package:${packageName}$'"`;
+        
+        const result = await new Promise((resolve) => {
+            exec(command, (error, stdout, stderr) => {
+                // grep returns exit code 1 if no matches were found
+                if (error && error.code === 1) {
+                    // No exact match found
+                    resolve(false);
+                    return;
+                }
+                
+                // Check if we got an exact match
+                resolve(stdout.trim() === `package:${packageName}`);
+            });
+        });
+        
+        return result;
+    } catch (error) {
+        console.error(`[DeviceUtils] Error checking exact package: ${error.message}`);
+        return false;
+    }
+}
+
 /**
  * Start the monkey testing process
  */
@@ -590,6 +616,23 @@ const startMonkey = async (req, res) => {
         return res.status(400).json({ success: false, message: 'Device ID is required' });
     }
     
+    const { appConfig  } = getAppConfig(app);
+    packageName = appConfig.packageName;
+
+    console.log(`[MonkeyController] Package name: ${packageName}`);
+
+    // Check if app is installed on device
+    const isAppPresent = await checkAppPresence(packageName, deviceId);
+    if (!isAppPresent) {
+        console.error(`[MonkeyController] App is not installed on the device: ${packageName}`);
+        return res.status(400).json({ success: false, message: 'App is not installed on the device' });
+    }else{
+        console.log(`[MonkeyController] App is installed on the device: ${packageName}`);
+    }
+
+   
+
+
     // Store the timeout for status reporting
     monkeyTimeout = parseInt(timeout) || 5;
     

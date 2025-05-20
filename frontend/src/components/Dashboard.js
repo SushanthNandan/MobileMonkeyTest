@@ -772,6 +772,7 @@ function Dashboard() {
         console.log(`Generated runId for test: ${runId}`);
         
         try {
+            // if return 400 ,show aleart   
             const response = await axios.post(`${config.apiUrl}/api/monkey/start`, {
                 app: selectedApp,
                 timeout: testDuration,
@@ -789,8 +790,10 @@ function Dashboard() {
                     setTimeout(fetchDirectories, 3000);
                 }
             }
+
         } catch (error) {
             console.error('Failed to start monkey on installed app:', error);
+            alert(`App '${selectedApp.toUpperCase()}' is not installed on the device, Please install the app first !!`);
         }
         
         // Reset manual version after starting
