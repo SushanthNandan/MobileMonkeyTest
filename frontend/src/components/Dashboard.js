@@ -74,7 +74,6 @@ function Dashboard() {
     const [loadingLogContent, setLoadingLogContent] = useState(false);
     const [showDeviceInfo, setShowDeviceInfo] = useState(false);
     const [showAppInfo, setShowAppInfo] = useState(false);
-    const [showMonkeyOptions, setShowMonkeyOptions] = useState(false); // New state for monkey options dropdown
 
     // Function to fetch directories and sort by newest first
     const fetchDirectories = async () => {
@@ -708,14 +707,6 @@ function Dashboard() {
             alert('Please select a device first');
             return;
         }
-        
-        // Show the monkey options dropdown instead of directly opening the test modal
-        setShowMonkeyOptions(true);
-    };
-
-    // Modified to open the version modal instead of starting directly
-    const handleInstalledAppButtonClick = () => {
-        setShowMonkeyOptions(false);
         setShowVersionModal(true);
     };
 
@@ -798,12 +789,6 @@ function Dashboard() {
         
         // Reset manual version after starting
         setManualApkVersion('');
-    };
-
-    // Function to open test selection and setup
-    const openTestSetup = () => {
-        setShowMonkeyOptions(false);
-        openTestModal();
     };
 
     // Function to start monkey with test
@@ -1979,62 +1964,22 @@ function Dashboard() {
                     </div>
                 )}
 
-                {showMonkeyOptions && (
-                    <div className="modal-overlay">
-                        <div className="modal-content" style={{ maxWidth: '500px' }}>
-                            <div className="modal-header">
-                                <h4>Start Monkey Options</h4>
-                                <button className="close-button" onClick={() => setShowMonkeyOptions(false)}>×</button>
-                            </div>
-                            <div className="modal-body">
-                                <div className="d-grid gap-3">
-                                    <button 
-                                        className="btn btn-lg btn-outline-primary btn-monkey-option"
-                                        onClick={handleInstalledAppButtonClick}
-                                    >
-                                        <div className="d-flex flex-column align-items-center">
-                                            <i className="bi bi-phone-fill mb-2 fs-2"></i>
-                                            <span>Run Monkey on already installed app</span>
-                                            <small className="text-muted mt-1">
-                                                Make sure your app is already installed on the device
-                                            </small>
-                                        </div>
-                                    </button>
-                                    
-                                    <button 
-                                        className="btn btn-lg btn-outline-primary btn-monkey-option"
-                                        onClick={openTestSetup}
-                                    >
-                                        <div className="d-flex flex-column align-items-center">
-                                            <i className="bi bi-file-earmark-code-fill mb-2 fs-2"></i>
-                                            <span>Run Monkey along with a test method</span>
-                                            <small className="text-muted mt-1">
-                                                Choose or upload APK and select a test method
-                                            </small>
-                                        </div>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                )}
-
                 {/* Add Version Modal - new separate modal for version input */}
                 {showVersionModal && (
                     <div className="modal-overlay">
                         <div className="modal-content" style={{ maxWidth: '500px' }}>
                             <div className="modal-header">
-                                <h4>Enter App Version</h4>
+                                <h4>Enter App Details</h4>
                                 <button className="close-button" onClick={() => setShowVersionModal(false)}>×</button>
                             </div>
                             <div className="modal-body">
                                 <div className="mb-4">
-                                    <label htmlFor="manualApkVersion" className="form-label">App Version (Optional)</label>
+                                    <label htmlFor="manualApkVersion" className="form-label">App Name or Version</label>
                                     <input
                                         id="manualApkVersion"
                                         type="text"
                                         className="form-control mb-3"
-                                        placeholder="Enter APK version (e.g. 1.2.3)"
+                                        placeholder="Enter APK version (e.g. 100.23)"
                                         value={manualApkVersion}
                                         onChange={(e) => setManualApkVersion(e.target.value)}
                                     />
