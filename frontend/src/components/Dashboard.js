@@ -74,6 +74,7 @@ function Dashboard() {
     const [loadingLogContent, setLoadingLogContent] = useState(false);
     const [showDeviceInfo, setShowDeviceInfo] = useState(false);
     const [showAppInfo, setShowAppInfo] = useState(false);
+    const [startTimes, setStartTimes] = useState(null);
 
     // Function to fetch directories and sort by newest first
     const fetchDirectories = async () => {
@@ -1479,6 +1480,20 @@ function Dashboard() {
         }
     }, [localStorage.getItem('productName'), appConfigs]); // Re-run when product or available apps change
 
+    // Fetch cold/warm start times when selectedDirectory changes
+    useEffect(() => {
+        if (selectedDirectory && selectedDirectory !== 'dynamic_path') {
+            axios.get(`${config.apiUrl}/api/start-times/${selectedDirectory}`)
+                .then(res => {
+                    if (res.data.success) setStartTimes(res.data.data);
+                    else setStartTimes(null);
+                })
+                .catch(() => setStartTimes(null));
+        } else {
+            setStartTimes(null);
+        }
+    }, [selectedDirectory]);
+
     return (
         <>
             <Navbar />
@@ -2566,6 +2581,39 @@ function Dashboard() {
                         ))}
                     </tbody>
                 </table>
+                            </div>
+                        </div>
+                    </div>
+                )}
+                {/* Cold/Warm Start Times Section */}
+                {startTimes && (
+                    <div className="card mb-4">
+                        <div className="card-header">
+                            <h5 className="mb-0">Cold & Warm Start Times</h5>
+                        </div>
+                        <div className="card-body">
+                            <div className="table-responsive">
+                                <table className="table table-bordered table-striped">
+                                    <thead className="table-dark">
+                                        <tr>
+                                            <th></th>
+                                            <th>Total Time (ms)</th>
+                                            <th>Wait Time (ms)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td><strong>Cold Start</strong></td>
+                                            <td>{startTimes.coldStartTime?.total ?? 'N/A'}</td>
+                                            <td>{startTimes.coldStartTime?.wait ?? 'N/A'}</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Warm Start</strong></td>
+                                            <td>{startTimes.warmStartTime?.total ?? 'N/A'}</td>
+                                            <td>{startTimes.warmStartTime?.wait ?? 'N/A'}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
                             </div>
                         </div>
                     </div>

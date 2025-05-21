@@ -1066,4 +1066,23 @@ router.get('/debug-crash-config', (req, res) => {
     }
 });
 
+// Endpoint to get cold/warm start times for a run
+router.get('/start-times/:runId', async (req, res) => {
+    try {
+        const { runId } = req.params;
+        if (!runId) {
+            return res.status(400).json({ success: false, error: 'Run ID is required.' });
+        }
+        const StartTimes = require('../models/StartTimes');
+        const doc = await StartTimes.findOne({ runId });
+        if (!doc) {
+            return res.status(404).json({ success: false, error: 'No start times found for this run ID.' });
+        }
+        res.json({ success: true, data: doc });
+    } catch (error) {
+        console.error('Error fetching start times:', error);
+        res.status(500).json({ success: false, error: 'Failed to fetch start times.' });
+    }
+});
+
 module.exports = router;

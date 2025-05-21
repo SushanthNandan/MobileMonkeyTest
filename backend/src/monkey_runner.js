@@ -7,7 +7,22 @@ const { loadAppConfig } = require('./modules/appConfigLoader');
 const { getScreenTimers, updateScreenTimer } = require('./modules/stateManager');
 const runIdStore = require('./modules/runIdStore');
 const screenRecorder = require('./modules/screenRecorder');
-const { runCommand } = require('./modules/systemUtils');
+const { runCommand } = require('./modules/adbUtils');
+
+// At the top of monkey_runner.js
+const mongoose = require('mongoose');
+const mongoUri = process.env.MONGO_URI || 'mongodb://localhost:27017/smart-monkey';
+
+const DB_NAME = process.env.DB_NAME ;
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017';
+
+
+// MongoDB connection - use different database for each instance
+mongoose.connect(`${MONGODB_URI}/${DB_NAME}`)
+    .then(() => console.log(`MongoDB connected to database: ${DB_NAME} ${MONGODB_URI}`))
+    .catch(err => console.error('MongoDB connection error:', err));
+
+
 
 class MonkeyRunner {
     constructor() {
@@ -39,15 +54,17 @@ class MonkeyRunner {
         let coldStart = { total: null, wait: null };
         let warmStart = { total: null, wait: null };
         try {
+            console.log('[MonkeyRunner] Collecting cold/warm start times...');
             // Cold start: force-stop then start -W
             await runCommand(`adb -s ${this.deviceId} shell am force-stop ${this.packageName}`, 'FORCE-STOP');
-            const coldOutput = await runCommand(`adb -s ${this.deviceId} shell am start -W ${this.packageName}/${this.activityName}`, 'COLD-START');
+            const coldOutput = await runCommand(`adb -s ${this.deviceId} shell am start -W ${this.activityName}`, 'COLD-START');
             const coldTotal = coldOutput.match(/TotalTime:\s*(\d+)/);
             const coldWait = coldOutput.match(/WaitTime:\s*(\d+)/);
             if (coldTotal) coldStart.total = parseInt(coldTotal[1], 10);
             if (coldWait) coldStart.wait = parseInt(coldWait[1], 10);
             // Warm start: just start -W
-            const warmOutput = await runCommand(`adb -s ${this.deviceId} shell am start -W ${this.packageName}/${this.activityName}`, 'WARM-START');
+            await runCommand(`adb -s ${this.deviceId} shell input keyevent 3`, 'WARM-START');
+            const warmOutput = await runCommand(`adb -s ${this.deviceId} shell am start -W ${this.activityName}`, 'WARM-START');
             const warmTotal = warmOutput.match(/TotalTime:\s*(\d+)/);
             const warmWait = warmOutput.match(/WaitTime:\s*(\d+)/);
             if (warmTotal) warmStart.total = parseInt(warmTotal[1], 10);
@@ -55,15 +72,23 @@ class MonkeyRunner {
         } catch (e) {
             console.warn('[MonkeyRunner] Could not collect cold/warm start times:', e.message);
         }
-        // Save to MongoDB (update run record)
+        // Save to MongoDB (update StartTimes record)
         try {
-            const Run = require('../models/run');
-            await Run.updateOne(
-                { runId: this.currentRunId },
-                { $set: { coldStartTime: coldStart, warmStartTime: warmStart } }
-            );
+            console.log('[MonkeyRunner] Saving cold/warm start times to MongoDB...');
+            console.log('[MonkeyRunner] Cold start:', coldStart);
+            console.log('[MonkeyRunner] Warm start:', warmStart);
+            const runId = this.currentRunId;
+            console.log('[MonkeyRunner]Cold/Start Times Run ID:', runId);
+            const StartTimes = require('../models/StartTimes');
+            const startTime = new StartTimes({
+                runId: runId,
+                coldStartTime: coldStart,
+                warmStartTime: warmStart
+            });
+            await startTime.save();
+           
         } catch (e) {
-            console.warn('[MonkeyRunner] Could not update run record with start times:', e.message);
+            console.warn('[MonkeyRunner] Could not update StartTimes record with start times:', e.message);
         }
         
         // Make sure logger is initialized with the current runId
