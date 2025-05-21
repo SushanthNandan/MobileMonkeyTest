@@ -235,12 +235,55 @@ async function collectMetrics(screenshotPath, deviceId,proccessName,packageName,
         const memory = extractMemory(output);
         const frameRate = extractFrameRate(output);
        
+        // Collect battery info
+        let batteryLevel = 'N/A';
+        let batteryTemp = 'N/A';
+        try {
+            const batteryOutput = await runCommand(`adb -s ${deviceId} shell dumpsys battery`, 'BATTERY');
+            console.log('[ScreenManager] Battery output:', batteryOutput);
+            const levelMatch = batteryOutput.match(/level:\s*(\d+)/);
+            const tempMatch = batteryOutput.match(/temperature:\s*(\d+)/);
+            console.log('[ScreenManager] Level match:', levelMatch);
+            console.log('[ScreenManager] Temp match:', tempMatch);
+            if (levelMatch) batteryLevel = parseInt(levelMatch[1], 10);
+            if (tempMatch) batteryTemp = parseInt(tempMatch[1], 10) / 10; // tenths of a degree C
+        } catch (e) {
+            console.warn('[ScreenManager] Could not collect battery info:', e.message);
+        }
+
+        // Collect network usage (wlan0)
+        let networkRx = 'N/A';
+        let networkTx = 'N/A';
+        try {
+            // Get PID of the app
+            const pidOutput = await runCommand(`adb -s ${deviceId} shell pidof ${packageName}`, 'PID');
+            const pid = pidOutput.trim();
+            if (pid) {
+                const netOutput = await runCommand(`adb -s ${deviceId} shell cat /proc/${pid}/net/dev | grep wlan0`, 'NET');
+                console.log('[ScreenManager] Net output:', netOutput);
+                // wlan0:  123456 0 0 0 0 0 0 0 654321 0 0 0 0 0 0 0
+                const netMatch = netOutput.match(/wlan0:\s*(\d+)\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s+(\d+)/);
+                if (netMatch) {
+                    networkRx = (parseInt(netMatch[1], 10) / 1024).toFixed(2) + ' KB';
+                    networkTx = (parseInt(netMatch[2], 10) / 1024).toFixed(2) + ' KB';
+                    console.log('[ScreenManager] Network Rx:', networkRx);
+                    console.log('[ScreenManager] Network Tx:', networkTx);
+                }
+            }
+        } catch (e) {
+            console.warn('[ScreenManager] Could not collect network info:', e.message);
+        }
+
         const metrics = {
             cpu: cpu,
             ...memory,
             frameRate: frameRate,
             screenshotPath: screenshotPath || 'no-screenshot-path',
-            runId: currentRunId
+            runId: currentRunId,
+            batteryLevel,
+            batteryTemp,
+            networkRx,
+            networkTx
         };
         
         await sendDataToBackend(metrics, currentRunId);
@@ -251,6 +294,10 @@ async function collectMetrics(screenshotPath, deviceId,proccessName,packageName,
             cpu: '0%',
             memory: 'N/A',
             frameRate: 'N/A',
+            batteryLevel: 'N/A',
+            batteryTemp: 'N/A',
+            networkRx: 'N/A',
+            networkTx: 'N/A',
             error: err.message
         };
     }

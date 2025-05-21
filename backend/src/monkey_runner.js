@@ -7,6 +7,7 @@ const { loadAppConfig } = require('./modules/appConfigLoader');
 const { getScreenTimers, updateScreenTimer } = require('./modules/stateManager');
 const runIdStore = require('./modules/runIdStore');
 const screenRecorder = require('./modules/screenRecorder');
+const { runCommand } = require('./modules/systemUtils');
 
 class MonkeyRunner {
     constructor() {
@@ -32,6 +33,37 @@ class MonkeyRunner {
         if (!this.currentRunId) {
             console.error('[MonkeyRunner] WARNING: No runId available. Test status updates may not work correctly.');
             return false;
+        }
+        
+        // Collect cold and warm start times before starting monkey
+        let coldStart = { total: null, wait: null };
+        let warmStart = { total: null, wait: null };
+        try {
+            // Cold start: force-stop then start -W
+            await runCommand(`adb -s ${this.deviceId} shell am force-stop ${this.packageName}`, 'FORCE-STOP');
+            const coldOutput = await runCommand(`adb -s ${this.deviceId} shell am start -W ${this.packageName}/${this.activityName}`, 'COLD-START');
+            const coldTotal = coldOutput.match(/TotalTime:\s*(\d+)/);
+            const coldWait = coldOutput.match(/WaitTime:\s*(\d+)/);
+            if (coldTotal) coldStart.total = parseInt(coldTotal[1], 10);
+            if (coldWait) coldStart.wait = parseInt(coldWait[1], 10);
+            // Warm start: just start -W
+            const warmOutput = await runCommand(`adb -s ${this.deviceId} shell am start -W ${this.packageName}/${this.activityName}`, 'WARM-START');
+            const warmTotal = warmOutput.match(/TotalTime:\s*(\d+)/);
+            const warmWait = warmOutput.match(/WaitTime:\s*(\d+)/);
+            if (warmTotal) warmStart.total = parseInt(warmTotal[1], 10);
+            if (warmWait) warmStart.wait = parseInt(warmWait[1], 10);
+        } catch (e) {
+            console.warn('[MonkeyRunner] Could not collect cold/warm start times:', e.message);
+        }
+        // Save to MongoDB (update run record)
+        try {
+            const Run = require('../models/run');
+            await Run.updateOne(
+                { runId: this.currentRunId },
+                { $set: { coldStartTime: coldStart, warmStartTime: warmStart } }
+            );
+        } catch (e) {
+            console.warn('[MonkeyRunner] Could not update run record with start times:', e.message);
         }
         
         // Make sure logger is initialized with the current runId

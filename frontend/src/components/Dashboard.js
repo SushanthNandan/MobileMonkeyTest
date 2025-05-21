@@ -581,8 +581,8 @@ function Dashboard() {
         return new Date(timestamp).toLocaleString('en-IN', options);
     };
 
-    // Reverse the data for the chart so oldest is on the left, latest on the right
-    const chartData = {
+    // Main chart: CPU, Memory, Frame Rate
+    const mainChartData = {
         labels: [...data].reverse().map((item) => getISTTimeForChart(item.timestamp)),
         datasets: [
             {
@@ -612,9 +612,66 @@ function Dashboard() {
         ],
     };
 
-    const chartOptions = {
+    const batteryChartData = {
+        labels: [...data].reverse().map((item) => getISTTimeForChart(item.timestamp)),
+        datasets: [
+            {
+                label: 'Battery Level (%)',
+                data: [...data].reverse().map((item) => item.batteryLevel !== 'N/A' ? parseFloat(item.batteryLevel) : null),
+                borderColor: 'rgba(255, 205, 86, 1)',
+                backgroundColor: 'rgba(255, 205, 86, 0.2)',
+                fill: true,
+                tension: 0.4,
+            },
+            {
+                label: 'Battery Temp (°C)',
+                data: [...data].reverse().map((item) => item.batteryTemp !== 'N/A' ? parseFloat(item.batteryTemp) : null),
+                borderColor: 'rgba(255, 159, 64, 1)',
+                backgroundColor: 'rgba(255, 159, 64, 0.2)',
+                fill: true,
+                tension: 0.4,
+            },
+        ],
+    };
+
+    const networkChartData = {
+        labels: [...data].reverse().map((item) => getISTTimeForChart(item.timestamp)),
+        datasets: [
+            {
+                label: 'Network Rx (KB)',
+                data: [...data].reverse().map((item) => {
+                    if (item.networkRx && item.networkRx !== 'N/A') {
+                        const val = parseFloat(item.networkRx.toString().replace(' KB', ''));
+                        return isNaN(val) ? null : val;
+                    }
+                    return null;
+                }),
+                borderColor: 'rgba(153, 102, 255, 1)',
+                backgroundColor: 'rgba(153, 102, 255, 0.2)',
+                fill: true,
+                tension: 0.4,
+            },
+            {
+                label: 'Network Tx (KB)',
+                data: [...data].reverse().map((item) => {
+                    if (item.networkTx && item.networkTx !== 'N/A') {
+                        const val = parseFloat(item.networkTx.toString().replace(' KB', ''));
+                        return isNaN(val) ? null : val;
+                    }
+                    return null;
+                }),
+                borderColor: 'rgba(201, 203, 207, 1)',
+                backgroundColor: 'rgba(201, 203, 207, 0.2)',
+                fill: true,
+                tension: 0.4,
+            },
+        ],
+    };
+
+    const mainChartOptions = {
         responsive: true,
         plugins: {
+            legend: { display: true },
             tooltip: {
                 mode: 'index',
                 intersect: false,
@@ -632,25 +689,11 @@ function Dashboard() {
             },
         },
         scales: {
-            x: {
-                title: {
-                    display: true,
-                    text: 'Time',
-                },
-            },
-            y: {
-                title: {
-                    display: true,
-                    text: 'Usage',
-                },
-            },
+            x: { title: { display: true, text: 'Time' } },
+            y: { title: { display: true, text: 'Usage' } },
         },
-        interaction: {
-            mode: 'index',
-            intersect: false,
-        },
+        interaction: { mode: 'index', intersect: false },
         onHover: (event, chartElements, chart) => {
-            // If hovering over the chart area
             if (chart && chart.tooltip && chart.tooltip.dataPoints && chart.tooltip.dataPoints.length > 0) {
                 const index = chart.tooltip.dataPoints[0].dataIndex;
                 let screenshotPath = data[index]?.screenshotPath;
@@ -664,6 +707,32 @@ function Dashboard() {
                 setHoveredScreenshot(null);
             }
         },
+    };
+
+    const batteryChartOptions = {
+        responsive: true,
+        plugins: {
+            legend: { display: true },
+            tooltip: { mode: 'index', intersect: false },
+        },
+        scales: {
+            x: { title: { display: true, text: 'Time' } },
+            y: { title: { display: true, text: 'Battery' } },
+        },
+        interaction: { mode: 'index', intersect: false },
+    };
+
+    const networkChartOptions = {
+        responsive: true,
+        plugins: {
+            legend: { display: true },
+            tooltip: { mode: 'index', intersect: false },
+        },
+        scales: {
+            x: { title: { display: true, text: 'Time' } },
+            y: { title: { display: true, text: 'Network (KB)' } },
+        },
+        interaction: { mode: 'index', intersect: false },
     };
 
     // Function to fetch available test methods
@@ -2349,7 +2418,19 @@ function Dashboard() {
                     )}
                 </div>
                 <div className="chart-container mb-2">
-                    <Line key={data.length} data={chartData} options={chartOptions} />
+                    <Line key={data.length + '-main'} data={mainChartData} options={mainChartOptions} />
+                </div>
+                <div className="mb-4">
+                    <h5>Battery Chart</h5>
+                    <div className="chart-container mb-2">
+                        <Line key={data.length + '-battery'} data={batteryChartData} options={batteryChartOptions} />
+                    </div>
+                </div>
+                <div className="mb-4">
+                    <h5>Network Chart</h5>
+                    <div className="chart-container mb-2">
+                        <Line key={data.length + '-network'} data={networkChartData} options={networkChartOptions} />
+                    </div>
                 </div>
                 <p className="text-muted text-center small mb-4">All timestamps are displayed in Indian Standard Time (UTC+5:30)</p>
                 {hoveredScreenshot && (
@@ -2418,6 +2499,30 @@ function Dashboard() {
                                                 {Math.max(...data.map(item => parseFloat(item.frameRate))).toFixed(2)}
                                             </td>
                                         </tr>
+                                        <tr>
+                                            <td><strong>Battery Level (%)</strong></td>
+                                            <td>{(() => { const vals = data.map(i => i.batteryLevel).filter(v => v !== 'N/A').map(Number); return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : 'N/A'; })()}</td>
+                                            <td>{(() => { const vals = data.map(i => i.batteryLevel).filter(v => v !== 'N/A').map(Number); return vals.length ? Math.min(...vals).toFixed(2) : 'N/A'; })()}</td>
+                                            <td>{(() => { const vals = data.map(i => i.batteryLevel).filter(v => v !== 'N/A').map(Number); return vals.length ? Math.max(...vals).toFixed(2) : 'N/A'; })()}</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Battery Temp (°C)</strong></td>
+                                            <td>{(() => { const vals = data.map(i => i.batteryTemp).filter(v => v !== 'N/A').map(Number); return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : 'N/A'; })()}</td>
+                                            <td>{(() => { const vals = data.map(i => i.batteryTemp).filter(v => v !== 'N/A').map(Number); return vals.length ? Math.min(...vals).toFixed(2) : 'N/A'; })()}</td>
+                                            <td>{(() => { const vals = data.map(i => i.batteryTemp).filter(v => v !== 'N/A').map(Number); return vals.length ? Math.max(...vals).toFixed(2) : 'N/A'; })()}</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Network Rx (KB)</strong></td>
+                                            <td>{(() => { const vals = data.map(i => i.networkRx).filter(v => v && v !== 'N/A').map(v => parseFloat(v.toString().replace(' KB', ''))); return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : 'N/A'; })()}</td>
+                                            <td>{(() => { const vals = data.map(i => i.networkRx).filter(v => v && v !== 'N/A').map(v => parseFloat(v.toString().replace(' KB', ''))); return vals.length ? Math.min(...vals).toFixed(2) : 'N/A'; })()}</td>
+                                            <td>{(() => { const vals = data.map(i => i.networkRx).filter(v => v && v !== 'N/A').map(v => parseFloat(v.toString().replace(' KB', ''))); return vals.length ? Math.max(...vals).toFixed(2) : 'N/A'; })()}</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Network Tx (KB)</strong></td>
+                                            <td>{(() => { const vals = data.map(i => i.networkTx).filter(v => v && v !== 'N/A').map(v => parseFloat(v.toString().replace(' KB', ''))); return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : 'N/A'; })()}</td>
+                                            <td>{(() => { const vals = data.map(i => i.networkTx).filter(v => v && v !== 'N/A').map(v => parseFloat(v.toString().replace(' KB', ''))); return vals.length ? Math.min(...vals).toFixed(2) : 'N/A'; })()}</td>
+                                            <td>{(() => { const vals = data.map(i => i.networkTx).filter(v => v && v !== 'N/A').map(v => parseFloat(v.toString().replace(' KB', ''))); return vals.length ? Math.max(...vals).toFixed(2) : 'N/A'; })()}</td>
+                                        </tr>
                                             </tbody>
                                         </table>
                             </div>
@@ -2440,6 +2545,10 @@ function Dashboard() {
                             <th>CPU</th>
                             <th>Memory</th>
                             <th>Frame Rate</th>
+                            <th>Battery Level</th>
+                            <th>Battery Temp</th>
+                            <th>Network Rx</th>
+                            <th>Network Tx</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -2449,6 +2558,10 @@ function Dashboard() {
                                 <td>{item.cpu}</td>
                                 <td>{item.memory}</td>
                                 <td>{item.frameRate}</td>
+                                <td>{item.batteryLevel}</td>
+                                <td>{item.batteryTemp}</td>
+                                <td>{item.networkRx}</td>
+                                <td>{item.networkTx}</td>
                             </tr>
                         ))}
                     </tbody>
