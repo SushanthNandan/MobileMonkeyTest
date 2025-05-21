@@ -581,12 +581,13 @@ function Dashboard() {
         return new Date(timestamp).toLocaleString('en-IN', options);
     };
 
+    // Reverse the data for the chart so oldest is on the left, latest on the right
     const chartData = {
-        labels: data.map((item) => getISTTimeForChart(item.timestamp)),
+        labels: [...data].reverse().map((item) => getISTTimeForChart(item.timestamp)),
         datasets: [
             {
                 label: 'CPU Usage',
-                data: data.map((item) => parseFloat(item.cpu)),
+                data: [...data].reverse().map((item) => parseFloat(item.cpu)),
                 borderColor: 'rgba(75, 192, 192, 1)',
                 backgroundColor: 'rgba(75, 192, 192, 0.2)',
                 fill: true,
@@ -594,7 +595,7 @@ function Dashboard() {
             },
             {
                 label: 'Memory Usage (MB)',
-                data: data.map((item) => parseFloat(item.memory)),
+                data: [...data].reverse().map((item) => parseFloat(item.memory)),
                 borderColor: 'rgba(255, 99, 132, 1)',
                 backgroundColor: 'rgba(255, 99, 132, 0.2)',
                 fill: true,
@@ -602,7 +603,7 @@ function Dashboard() {
             },
             {
                 label: 'Frame Rate (FPS)',
-                data: data.map((item) => parseFloat(item.frameRate)),
+                data: [...data].reverse().map((item) => parseFloat(item.frameRate)),
                 borderColor: 'rgba(54, 162, 235, 1)',
                 backgroundColor: 'rgba(54, 162, 235, 0.2)',
                 fill: true,
