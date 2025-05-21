@@ -31,6 +31,7 @@ ChartJS.register(
 function Dashboard() {
     const [data, setData] = useState([]);
     const [hoveredScreenshot, setHoveredScreenshot] = useState(null);
+    const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
     const [directories, setDirectories] = useState([]); // List of directories
     const [selectedDirectory, setSelectedDirectory] = useState('dynamic_path'); // Selected directory
     const [isLoading, setIsLoading] = useState(false); // Loading state for AI summary
@@ -669,6 +670,27 @@ function Dashboard() {
         ],
     };
 
+    const handleChartHover = (event, chartElements, chart) => {
+        if (chart && chart.tooltip && chart.tooltip.dataPoints && chart.tooltip.dataPoints.length > 0) {
+            const index = chart.tooltip.dataPoints[0].dataIndex;
+            let screenshotPath = data[index]?.screenshotPath;
+            if (screenshotPath) {
+                screenshotPath = screenshotPath.replace('dynamic_path', selectedDirectory);
+                setHoveredScreenshot(screenshotPath);
+                // Update mouse position
+                const rect = event.native.target.getBoundingClientRect();
+                setMousePos({
+                    x: event.native.clientX - rect.left,
+                    y: event.native.clientY - rect.top
+                });
+            } else {
+                setHoveredScreenshot(null);
+            }
+        } else {
+            setHoveredScreenshot(null);
+        }
+    };
+
     const mainChartOptions = {
         responsive: true,
         plugins: {
@@ -694,20 +716,7 @@ function Dashboard() {
             y: { title: { display: true, text: 'Usage' } },
         },
         interaction: { mode: 'index', intersect: false },
-        onHover: (event, chartElements, chart) => {
-            if (chart && chart.tooltip && chart.tooltip.dataPoints && chart.tooltip.dataPoints.length > 0) {
-                const index = chart.tooltip.dataPoints[0].dataIndex;
-                let screenshotPath = data[index]?.screenshotPath;
-                if (screenshotPath) {
-                    screenshotPath = screenshotPath.replace('dynamic_path', selectedDirectory);
-                    setHoveredScreenshot(screenshotPath);
-                } else {
-                    setHoveredScreenshot(null);
-                }
-            } else {
-                setHoveredScreenshot(null);
-            }
-        },
+        onHover: handleChartHover,
     };
 
     const batteryChartOptions = {
@@ -2074,7 +2083,7 @@ function Dashboard() {
                                 </div>
                                 
                                 <div className="d-flex justify-content-end mt-4">
-                                    <button
+                                    <button 
                                         className="btn btn-secondary me-2"
                                         onClick={() => setShowVersionModal(false)}
                                     >
@@ -2086,7 +2095,7 @@ function Dashboard() {
                                     >
                                         Continue
                                     </button>
-                                </div>
+                                        </div>
                             </div>
                         </div>
                     </div>
@@ -2100,7 +2109,7 @@ function Dashboard() {
                             <pre>{aiSummary || 'No summary available.'}</pre>
                             <button className="btn btn-secondary" onClick={handleCloseOverlay}>
                                 Close
-                            </button>
+                                    </button>
                         </div>
                     </div>
                 )}
@@ -2122,7 +2131,7 @@ function Dashboard() {
                             ) : (
                                 <>
                                     <div className="d-flex justify-content-end mb-3">
-                                        <button 
+                                    <button 
                                             className="btn btn-success btn-sm"
                                             onClick={downloadCompleteReport}
                                         >
@@ -2154,7 +2163,7 @@ function Dashboard() {
                                                         <td>
                                                             <small className="text-muted">
                                                                 {file.isRecording ? 'Video' : formatLogFilenameToIST(file.name)}
-                                                            </small>
+                                            </small>
                                                         </td>
                                                         <td>
                                                             <small className="text-muted">
@@ -2189,7 +2198,7 @@ function Dashboard() {
                                                                         <i className="bi bi-eye"></i> View
                                                                     </button>
                                                                 )}
-                                                            </div>
+                                        </div>
                                                         </td>
                                                     </tr>
                                                 ))}
@@ -2203,8 +2212,8 @@ function Dashboard() {
                             <div className="text-end mt-3">
                                 <button className="btn btn-secondary" onClick={handleCloseLogsOverlay}>
                                     Close
-                                </button>
-                            </div>
+                                    </button>
+                                </div>
                         </div>
                     </div>
                 )}
@@ -2239,7 +2248,7 @@ function Dashboard() {
                         </div>
                     </div>
                 )}
-                
+
                 {/* Crash Info Overlay */}
                 {showCrashInfo && selectedRunStatus && selectedRunStatus.crashInfo && (
                     <div className="overlay">
@@ -2434,6 +2443,21 @@ function Dashboard() {
                 </div>
                 <div className="chart-container mb-2">
                     <Line key={data.length + '-main'} data={mainChartData} options={mainChartOptions} />
+                    {hoveredScreenshot && (
+                        <div 
+                            className="hover-screenshot"
+                            style={{
+                                left: `${mousePos.x}px`,
+                                top: `${mousePos.y - 320}px` // Position above the cursor
+                            }}
+                        >
+                            <img
+                                src={hoveredScreenshot}
+                                alt="Screenshot"
+                                className="img-fluid rounded"
+                            />
+                        </div>
+                    )}
                 </div>
                 <div className="mb-4">
                     <h5>Battery Chart</h5>
@@ -2448,17 +2472,6 @@ function Dashboard() {
                     </div>
                 </div>
                 <p className="text-muted text-center small mb-4">All timestamps are displayed in Indian Standard Time (UTC+5:30)</p>
-                {hoveredScreenshot && (
-                    <div className="text-center mb-5">
-                        <h5>Hovered Screenshot</h5>
-                        <img
-                            src={hoveredScreenshot} // Updated screenshot path
-                            alt="Hovered Screenshot"
-                            className="img-fluid rounded shadow"
-                            style={{ maxWidth: '400px' }}
-                        />
-                    </div> 
-                )}
 
                 {/* Performance Statistics */}
                 {data.length > 0 && (

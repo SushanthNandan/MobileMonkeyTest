@@ -225,3 +225,23 @@ img {
     transform: translateY(-2px);
     border-color: #c2d9ff;
 }
+
+.chart-container {
+    position: relative;
+}
+
+.hover-screenshot {
+    position: absolute;
+    z-index: 1000;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    padding: 10px;
+    pointer-events: none;
+}
+
+.hover-screenshot img {
+    max-width: 300px;
+    max-height: 300px;
+    object-fit: contain;
+}
