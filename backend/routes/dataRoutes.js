@@ -569,6 +569,27 @@ router.get('/logs/:runId', (req, res) => {
                 path: `${runId}/${file}`,
                 size: fs.statSync(path.join(logDir, file)).size
             }));
+
+        // Always add screen recording entry (show view option always)
+        const recordingFile = 'screen_recording.mp4';
+        const recordingPath = path.join(logDir, recordingFile);
+        let recordingStats = null;
+        let recordingExists = false;
+        try {
+            if (fs.existsSync(recordingPath)) {
+                recordingStats = fs.statSync(recordingPath);
+                recordingExists = true;
+            }
+        } catch (e) {
+            // ignore
+        }
+        logFiles.push({
+            name: 'Screen Recording (MP4)',
+            path: `${runId}/${recordingFile}`,
+            size: recordingStats ? recordingStats.size : 0,
+            isRecording: true,
+            available: recordingExists
+        });
         
         res.json({ success: true, logFiles });
     } catch (error) {

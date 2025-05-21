@@ -2083,15 +2083,16 @@ function Dashboard() {
                                                                     className="btn btn-primary"
                                                                     onClick={() => downloadLogFile(file.path, file.isRecording)}
                                                                     title="Download file"
+                                                                    disabled={file.isRecording && !file.available}
                                                                 >
                                                                     <i className="bi bi-download"></i>
                                                                 </button>
-                                                                
                                                                 {file.isRecording ? (
                                                                     <button 
                                                                         className="btn btn-info"
                                                                         onClick={() => window.open(`${config.apiUrl}/api/recordings/view?runId=${encodeURIComponent(file.path.split('/')[0])}&filename=${encodeURIComponent(file.path.split('/')[1])}`, '_blank')}
-                                                                        title="View recording"
+                                                                        title={file.available ? "View recording" : "Recording not available"}
+                                                                        disabled={!file.available}
                                                                     >
                                                                         <i className="bi bi-play-fill"></i> View
                                                                     </button>
