@@ -930,6 +930,7 @@ router.get('/recordings/:runId/:filename', (req, res) => {
 router.get('/download-report/:runId', async (req, res) => {
     try {
         const { runId } = req.params;
+        const { product: productQuery } = req.query;
         
         if (!runId) {
             return res.status(400).json({ success: false, error: 'Run ID is required.' });
@@ -1011,6 +1012,19 @@ router.get('/download-report/:runId', async (req, res) => {
         if (runData.length > 0) {
             archive.append(JSON.stringify(runData, null, 2), { name: 'run_data.json' });
         }
+
+        // Add dashboard_data.json (the same as /api/runs?runId=...&product=...)
+        let product = productQuery;
+        if (!product && runData.length > 0) {
+            product = runData[0].product;
+        }
+        let dashboardData = [];
+        if (product) {
+            dashboardData = await Run.find({ runId, product: product.toLowerCase() }).sort({ timestamp: -1 }).lean();
+        } else {
+            dashboardData = await Run.find({ runId }).sort({ timestamp: -1 }).lean();
+        }
+        archive.append(JSON.stringify(dashboardData, null, 2), { name: 'dashboard_data.json' });
         
         // Finalize the archive
         archive.finalize();
