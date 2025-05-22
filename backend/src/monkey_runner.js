@@ -125,6 +125,8 @@ class MonkeyRunner {
             monkeyLogs(`[MonkeyRunner] Error starting screen recording: ${error.message}`);
             // Continue with test even if recording fails
         }
+        await delay(5000);
+
         return await startMonkey(this.packageName,this.product,this.deviceId);
     }
 

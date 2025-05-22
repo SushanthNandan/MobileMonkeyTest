@@ -48,7 +48,7 @@ const buildMonkeyCommand = (packageName, product,deviceId) => {
         })
         .join(' ');
     
-    return `adb -s ${deviceId} shell monkey -p ${packageName}  ${options} -v  -v ${eventCount}`;
+    return `adb -s ${deviceId} shell monkey -p ${packageName}  ${options} -v -v ${eventCount}`;
 };
 
 async function startMonkey(packageName, product,deviceId) {
@@ -69,7 +69,7 @@ async function startMonkey(packageName, product,deviceId) {
         
         // Build command with product-specific configuration
         const cmd = buildMonkeyCommand(packageName, product.toLowerCase(),deviceId);
-        log(`[MonkeyController] Running command: ${cmd}`);
+        monkeyLogs(`[MonkeyController] Running command: ${cmd}`);
         
         // Execute the monkey command
         await execCmd(cmd);
