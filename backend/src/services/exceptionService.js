@@ -4,14 +4,6 @@ const path = require('path');
 
 class ExceptionService {
     constructor() {
-        this.packagePatterns = [
-            'app.my11circle.com.stage',
-            'com.my11circle.stage',
-            'app.my11circle.com',
-            'com.my11circle',
-            'app.rummycircle.com',
-            'com.rummycircle'
-        ];
     }
 
     /**
@@ -22,19 +14,22 @@ class ExceptionService {
     processLogLine(line) {
         if (!line) return null;
 
-        // Check for different types of exceptions
+        // Check for specific exception types only
         let type = null;
-        if (line.match(/[Ee]xception/)) {
-            type = 'Exception';
-        } else if (line.match(/[Ff]atal/)) {
+        if (line.match(/FATAL EXCEPTION/i)) {  // Case-insensitive match for FATAL EXCEPTION
             type = 'Fatal';
-        } else if (line.match(/jsExceptionHandler/)) {
+        } else if (line.match(/jsExceptionHandler/)) {  // Exact match for jsExceptionHandler
             type = 'jsExceptionHandler';
+        } else if (line.match(/Exception:.*(?:RuntimeException|NullPointerException|IllegalStateException)/)) {
+            // Only catch specific important exceptions
+            type = 'Exception';
         }
 
-        if (!type) return null;
+        // If no specific exception type matched, return null
+        if (!type) {
+            return null;
+        }
 
-       
         // Find package name if presen
         return {
             log: line.trim(),
@@ -71,6 +66,7 @@ class ExceptionService {
                         exceptions.push(exceptionInfo);
                     }
                 }
+                
             }
 
             if (exceptions.length > 0) {

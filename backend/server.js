@@ -10,6 +10,7 @@ const apkRoutes = require('./routes/apkRoutes'); // Import APK routes
 const testRoutes = require('./routes/testRoutes'); // Import test routes
 const configRoutes = require('./routes/configRoutes'); // Import config routes
 const productRoutes = require('./routes/productRoutes'); // Import product routes
+const apiRoutes = require('./routes/api'); // Add this line
 
 // Define PORT variable at the top
 const PORT = process.env.PORT || 5001;
@@ -59,17 +60,23 @@ const productFilterMiddleware = (req, res, next) => {
 app.use('/api/monkey/devices', productFilterMiddleware);
 app.use('/api/config/apps', productFilterMiddleware);
 
+// Register routes
+app.use('/api/data', dataRoutes);
+app.use('/api/monkey', monkeyRoutes);
+app.use('/api/apk', apkRoutes);
+app.use('/api/tests', testRoutes);
+app.use('/api/config', configRoutes);
+app.use('/api/products', productRoutes);
+app.use('/api', apiRoutes);
+
+// Register test status routes directly
+app.use('/api', dataRoutes); // This will make /api/test-statuses accessible
+
 // Base routes
-app.use('/api', dataRoutes); // Use the routes under the "/api" prefix
 app.use('/screenshots', (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*'); // Allow all origins
     next();
 }, express.static(path.join(__dirname, 'screenshots')));
-app.use('/api/monkey', monkeyRoutes);
-app.use('/api/apk', apkRoutes); // Use APK routes under "/api/apk" prefix
-app.use('/api/tests', testRoutes); // Use test routes under "/api/tests" prefix
-app.use('/api/config', configRoutes); // Use config routes under "/api/config" prefix
-app.use('/api/products', productRoutes); // Use product routes under "/api/products" prefix
 
 // Make the apks directory accessible for downloads
 app.use('/apks', (req, res, next) => {

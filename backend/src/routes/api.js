@@ -30,6 +30,49 @@ router.get('/exceptions/:runId', async (req, res) => {
     }
 });
 
+// Get all exceptions (for overview)
+router.get('/exceptions', async (req, res) => {
+    try {
+        const allExceptionData = await ExceptionData.find({});
+        const exceptions = allExceptionData.reduce((acc, data) => {
+            return acc.concat(data.exceptions);
+        }, []);
+
+        res.json({
+            success: true,
+            exceptions
+        });
+    } catch (error) {
+        console.error('Error fetching all exceptions:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to fetch exceptions'
+        });
+    }
+});
+
+// Mark exception as reviewed
+router.post('/exceptions/:exceptionId/review', async (req, res) => {
+    try {
+        const { exceptionId } = req.params;
+        const result = await ExceptionData.updateOne(
+            { "exceptions._id": exceptionId },
+            { $set: { "exceptions.$.isNew": false } }
+        );
+
+        res.json({
+            success: true,
+            message: 'Exception marked as reviewed'
+        });
+    } catch (error) {
+        console.error('Error marking exception as reviewed:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to mark exception as reviewed'
+        });
+    }
+});
+
 // Get all exceptions with pagination and filtering
 router.get('/exceptions', async (req, res) => {
     try {

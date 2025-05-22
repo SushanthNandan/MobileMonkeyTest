@@ -34,8 +34,8 @@ const exceptionDataSchema = new mongoose.Schema({
     timestamps: true
 });
 
-// Create a compound index for efficient querying
-exceptionDataSchema.index({ runId: 1, 'exceptions.log': 1 });
+// Create compound index for efficient querying
+exceptionDataSchema.index({ runId: 1, 'exceptions.type': 1 });
 
 const ExceptionData = mongoose.model('ExceptionData', exceptionDataSchema);
 

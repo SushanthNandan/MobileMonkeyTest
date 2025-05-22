@@ -11,8 +11,12 @@ import {
     Title,
     Tooltip,
     Legend,
+    PieController,
+    ArcElement,
+    TimeScale,
+    TimeSeriesScale
 } from 'chart.js';
-import { Line } from 'react-chartjs-2';
+import { Line, Pie } from 'react-chartjs-2';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './Dashboard.css';
 import Navbar from './Navbar';
@@ -25,7 +29,11 @@ ChartJS.register(
     LineElement,
     Title,
     Tooltip,
-    Legend
+    Legend,
+    PieController,
+    ArcElement,
+    TimeScale,
+    TimeSeriesScale
 );
 
 function Dashboard() {
@@ -76,6 +84,10 @@ function Dashboard() {
     const [showDeviceInfo, setShowDeviceInfo] = useState(false);
     const [showAppInfo, setShowAppInfo] = useState(false);
     const [startTimes, setStartTimes] = useState(null);
+    const [exceptions, setExceptions] = useState([]);
+    const [hoveredException, setHoveredException] = useState(null);
+    const [showOnlyNew, setShowOnlyNew] = useState(false);
+    const [exceptionTypes, setExceptionTypes] = useState([]);
 
     // Function to fetch directories and sort by newest first
     const fetchDirectories = async () => {
@@ -1503,6 +1515,129 @@ function Dashboard() {
         }
     }, [selectedDirectory]);
 
+    // Function to fetch exceptions
+    const fetchExceptions = async () => {
+        try {
+            const response = await axios.get(`${config.apiUrl}/api/exceptions/${selectedDirectory}`);
+            if (response.data.success) {
+                setExceptions(response.data.exceptions);
+                // Extract unique exception types from the data
+                const types = [...new Set(response.data.exceptions.map(e => e.type))];
+                setExceptionTypes(types);
+            } else {
+                console.error('Failed to fetch exceptions:', response.data.error);
+            }
+        } catch (error) {
+            console.error('Error fetching exceptions:', error);
+        }
+    };
+
+    // Function to get exception distribution data
+    const getExceptionDistributionData = () => {
+        const colors = [
+            'rgba(255, 99, 132, 0.8)',   // red
+            'rgba(54, 162, 235, 0.8)',   // blue
+            'rgba(255, 206, 86, 0.8)',   // yellow
+            'rgba(75, 192, 192, 0.8)',   // green
+            'rgba(153, 102, 255, 0.8)',  // purple
+            'rgba(255, 159, 64, 0.8)'    // orange
+        ];
+
+        const counts = exceptionTypes.map(type => 
+            exceptions.filter(e => e.type === type).length
+        );
+
+        return {
+            labels: exceptionTypes,
+            datasets: [{
+                data: counts,
+                backgroundColor: colors.slice(0, exceptionTypes.length),
+                borderColor: colors.slice(0, exceptionTypes.length),
+                borderWidth: 1
+            }]
+        };
+    };
+
+    // Function to get exception trend data
+    const getExceptionTrendData = () => {
+        // Group exceptions by date
+        const groupedByDate = exceptions.reduce((acc, exception) => {
+            const date = new Date(exception.timestamp).toLocaleDateString();
+            if (!acc[date]) {
+                acc[date] = { total: 0, new: 0 };
+            }
+            acc[date].total++;
+            if (exception.isNew) {
+                acc[date].new++;
+            }
+            return acc;
+        }, {});
+
+        const dates = Object.keys(groupedByDate).sort();
+
+        return {
+            labels: dates,
+            datasets: [
+                {
+                    label: 'Total Exceptions',
+                    data: dates.map(date => groupedByDate[date].total),
+                    borderColor: 'rgba(255, 99, 132, 1)',
+                    backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                    fill: true
+                },
+                {
+                    label: 'New Exceptions',
+                    data: dates.map(date => groupedByDate[date].new),
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                    fill: true
+                }
+            ]
+        };
+    };
+
+    // Add useEffect to fetch exceptions when directory changes
+    useEffect(() => {
+        if (selectedDirectory && selectedDirectory !== 'dynamic_path') {
+            fetchExceptions();
+        }
+    }, [selectedDirectory]);
+
+    // Function to mark an exception as reviewed
+    const markExceptionAsReviewed = async (exceptionId) => {
+        try {
+            const response = await axios.post(`${config.apiUrl}/api/exceptions/${exceptionId}/review`);
+            if (response.data.success) {
+                // Update local state
+                setExceptions(prevExceptions => 
+                    prevExceptions.map(exception => 
+                        exception._id === exceptionId 
+                            ? { ...exception, isNew: false }
+                            : exception
+                    )
+                );
+            }
+        } catch (error) {
+            console.error('Error marking exception as reviewed:', error);
+        }
+    };
+
+    // Function to get exception type badge class
+    const getExceptionTypeBadgeClass = (type) => {
+        switch (type.toLowerCase()) {
+            case 'exception':
+                return 'bg-danger';
+            case 'error':
+                return 'bg-warning';
+            case 'fatal':
+                return 'bg-dark';
+            case 'jsexceptionhandler':
+                return 'bg-info';
+            default:
+                return 'bg-secondary';
+        }
+    };
+
     return (
         <>
             <Navbar />
@@ -2443,7 +2578,7 @@ function Dashboard() {
                 </div>
                 <div className="chart-container mb-2">
                     <Line key={data.length + '-main'} data={mainChartData} options={mainChartOptions} />
-                    {hoveredScreenshot && (
+                {hoveredScreenshot && (
                         <div 
                             className="hover-screenshot"
                             style={{
@@ -2451,26 +2586,26 @@ function Dashboard() {
                                 top: `${mousePos.y - 320}px` // Position above the cursor
                             }}
                         >
-                            <img
+                        <img
                                 src={hoveredScreenshot}
                                 alt="Screenshot"
                                 className="img-fluid rounded"
-                            />
+                        />
+                    </div> 
+                )}
                         </div>
-                    )}
-                </div>
                 <div className="mb-4">
                     <h5>Battery Chart</h5>
                     <div className="chart-container mb-2">
                         <Line key={data.length + '-battery'} data={batteryChartData} options={batteryChartOptions} />
                     </div>
-                </div>
+                            </div>
                 <div className="mb-4">
                     <h5>Network Chart</h5>
                     <div className="chart-container mb-2">
                         <Line key={data.length + '-network'} data={networkChartData} options={networkChartOptions} />
-                    </div>
-                </div>
+                                </div>
+                                    </div>
                 <p className="text-muted text-center small mb-4">All timestamps are displayed in Indian Standard Time (UTC+5:30)</p>
 
                 {/* Performance Statistics */}
@@ -2480,17 +2615,17 @@ function Dashboard() {
                             <h5 className="mb-0">Performance Statistics</h5>
                         </div>
                         <div className="card-body">
-                            <div className="table-responsive">
+                                    <div className="table-responsive">
                                 <table className="table table-bordered table-striped">
                                     <thead className="table-dark">
-                                        <tr>
+                                                <tr>
                                             <th>Metric</th>
                                             <th>Average</th>
                                             <th>Minimum</th>
                                             <th>Maximum</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
                                         <tr>
                                             <td><strong>CPU Usage (%)</strong></td>
                                                         <td>
@@ -2557,13 +2692,13 @@ function Dashboard() {
                         </div>
                     </div>
                 )}
-
+                
                 {/* Cold/Warm Start Times Section */}
                 {startTimes && (
                     <div className="card mb-4">
                         <div className="card-header">
                             <h5 className="mb-0">Cold & Warm Start Times</h5>
-                        </div>
+                            </div>
                         <div className="card-body">
                             <div className="table-responsive">
                                 <table className="table table-bordered table-striped">
@@ -2587,51 +2722,242 @@ function Dashboard() {
                                         </tr>
                                     </tbody>
                                 </table>
-                            </div>
+                                    </div>
                         </div>
                     </div>
                 )}
-
+                
                 {/* Real-Time Data */}
                 {data.length > 0 && (
                     <div className="card mb-4">
                         <div className="card-header">
                             <h5 className="mb-0">Real-Time Data</h5>
-                        </div>
+                                </div>
                         <div className="card-body">
                             <div className="table-responsive">
                                 <table className="table table-bordered table-striped">
                                     <thead className="table-dark">
-                                        <tr>
-                                            <th>Timestamp (IST)</th>
-                                            <th>CPU</th>
-                                            <th>Memory</th>
-                                            <th>Frame Rate</th>
+                        <tr>
+                            <th>Timestamp (IST)</th>
+                            <th>CPU</th>
+                            <th>Memory</th>
+                            <th>Frame Rate</th>
                                             <th>Battery Level</th>
                                             <th>Battery Temp</th>
                                             <th>Network Rx</th>
                                             <th>Network Tx</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {data.map((item, index) => (
-                                            <tr key={index}>
-                                                <td>{formatDateToIST(item.timestamp)}</td>
-                                                <td>{item.cpu}</td>
-                                                <td>{item.memory}</td>
-                                                <td>{item.frameRate}</td>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {data.map((item, index) => (
+                            <tr key={index}>
+                                <td>{formatDateToIST(item.timestamp)}</td>
+                                <td>{item.cpu}</td>
+                                <td>{item.memory}</td>
+                                <td>{item.frameRate}</td>
                                                 <td>{item.batteryLevel}</td>
                                                 <td>{item.batteryTemp}</td>
                                                 <td>{item.networkRx}</td>
                                                 <td>{item.networkTx}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
                             </div>
                         </div>
                     </div>
                 )}
+
+                {/* Exceptions Overview Section */}
+                <div className="card mb-4">
+                    <div className="card-header d-flex justify-content-between align-items-center">
+                        <h5 className="mb-0">Exceptions Overview</h5>
+                        <div>
+                            <button 
+                                className="btn btn-sm btn-outline-secondary me-2"
+                                onClick={() => fetchExceptions()}
+                                disabled={selectedDirectory === 'dynamic_path'}
+                            >
+                                <i className="bi bi-arrow-clockwise"></i> Refresh
+                            </button>
+                            <div className="btn-group">
+                                <button 
+                                    className={`btn btn-sm ${showOnlyNew ? 'btn-primary' : 'btn-outline-primary'}`}
+                                    onClick={() => setShowOnlyNew(!showOnlyNew)}
+                                >
+                                    {showOnlyNew ? 'Showing New Only' : 'Show All'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="card-body">
+                        {/* Exception Type Summary Cards */}
+                        <div className="row mb-4">
+                            {exceptionTypes.map(type => (
+                                <div key={type} className="col-md-4 mb-3">
+                                    <div className="card h-100">
+                                        <div className="card-body">
+                                            <h6 className="card-title d-flex justify-content-between">
+                                                <span>{type}</span>
+                                                <span className="badge bg-primary">{exceptions.filter(e => e.type === type).length}</span>
+                                            </h6>
+                                            <div className="small text-muted">
+                                                New: <span className="text-primary">{exceptions.filter(e => e.isNew && e.type === type).length}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Exceptions Timeline */}
+                        <div className="mb-4">
+                            <h6 className="border-bottom pb-2">Exceptions Timeline</h6>
+                            <div className="timeline-container" style={{ maxHeight: '400px', overflowY: 'auto' }}>
+                                {exceptions.filter(e => !showOnlyNew || e.isNew).map((exception, index) => (
+                                    <div 
+                                        key={index} 
+                                        className="position-relative mb-3 p-3 border rounded exception-item"
+                                        onMouseEnter={() => setHoveredException(exception)}
+                                        onMouseLeave={() => setHoveredException(null)}
+                                    >
+                                        <div className="d-flex justify-content-between align-items-start">
+                                            <div>
+                                                <span className={`badge ${getExceptionTypeBadgeClass(exception.type)} me-2`}>
+                                                    {exception.type}
+                                                </span>
+                                                {exception.isNew && (
+                                                    <span className="badge bg-warning text-dark me-2">New</span>
+                                                )}
+                                                <small className="text-muted">
+                                                    {new Date(exception.timestamp).toLocaleString()}
+                                                </small>
+                                            </div>
+                                            <button 
+                                                className="btn btn-sm btn-outline-secondary"
+                                                onClick={() => markExceptionAsReviewed(exception._id)}
+                                                disabled={!exception.isNew}
+                                            >
+                                                {exception.isNew ? 'Mark as Reviewed' : 'Reviewed'}
+                                            </button>
+                                        </div>
+                                        <div className="mt-2 text-truncate" style={{ maxWidth: '100%' }}>
+                                            {exception.log}
+                                        </div>
+                                        
+                                        {/* Exception Details Tooltip */}
+                                        {hoveredException === exception && (
+                                            <div 
+                                                className="position-absolute bg-dark text-white p-3 rounded shadow-lg"
+                                                style={{ 
+                                                    zIndex: 1000,
+                                                    top: '-100%',
+                                                    left: '50%',
+                                                    transform: 'translateX(-50%)',
+                                                    minWidth: '300px',
+                                                    maxWidth: '500px'
+                                                }}
+                                            >
+                                                <pre className="mb-0" style={{ whiteSpace: 'pre-wrap', fontSize: '0.875rem' }}>
+                                                    {exception.log}
+                                                </pre>
+                                                {exception.packageName && (
+                                                    <div className="mt-2 pt-2 border-top">
+                                                        <strong>Package:</strong> {exception.packageName}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Exception Stats */}
+                        <div className="row">
+                            <div className="col-md-6">
+                                <div className="card">
+                                    <div className="card-body">
+                                        <h6 className="card-title">Exception Distribution</h6>
+                                        <div style={{ height: '200px' }}>
+                                            {exceptions.length > 0 ? (
+                                                <Pie 
+                                                    key={`pie-${exceptions.length}`}
+                                                    data={getExceptionDistributionData()}
+                                                    options={{
+                                                        responsive: true,
+                                                        maintainAspectRatio: false,
+                                                        plugins: {
+                                                            legend: {
+                                                                position: 'right'
+                                                            },
+                                                            tooltip: {
+                                                                callbacks: {
+                                                                    label: (context) => {
+                                                                        const label = context.label || '';
+                                                                        const value = context.raw || 0;
+                                                                        const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                                                        const percentage = ((value / total) * 100).toFixed(1);
+                                                                        return `${label}: ${value} (${percentage}%)`;
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }}
+                                                />
+                                            ) : (
+                                                <div className="text-center text-muted pt-5">
+                                                    No exceptions found
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="col-md-6">
+                                <div className="card">
+                                    <div className="card-body">
+                                        <h6 className="card-title">Exception Trend</h6>
+                                        <div style={{ height: '200px' }}>
+                                            {exceptions.length > 0 ? (
+                                                <Line 
+                                                    key={`trend-${exceptions.length}`}
+                                                    data={getExceptionTrendData()}
+                                                    options={{
+                                                        responsive: true,
+                                                        maintainAspectRatio: false,
+                                                        scales: {
+                                                            y: {
+                                                                beginAtZero: true,
+                                                                title: {
+                                                                    display: true,
+                                                                    text: 'Number of Exceptions'
+                                                                }
+                                                            }
+                                                        },
+                                                        plugins: {
+                                                            legend: {
+                                                                position: 'top'
+                                                            },
+                                                            tooltip: {
+                                                                mode: 'index',
+                                                                intersect: false
+                                                            }
+                                                        }
+                                                    }}
+                                                />
+                                            ) : (
+                                                <div className="text-center text-muted pt-5">
+                                                    No exceptions found
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </>
     );
