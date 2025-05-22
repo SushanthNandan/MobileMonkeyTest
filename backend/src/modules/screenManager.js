@@ -57,13 +57,13 @@ const getScreenshotPath = (specifiedRunId = null) => {
     return ssPath;
 };
 
-async function attemptRecovery(currentScreen, deviceId,appName) {
+async function attemptRecovery(currentScreen, deviceId,appName,activityName, packageName,product) {
     monkeyLogs('[ScreenManager] Attempting recovery...');
     monkeyLogs('[ScreenManager] Screen stuck. Resetting app...');
     console.warn('[ScreenManager] Screen stuck. Resetting app...');
     setScreenTimers({}); // Reset the screenTimers
 
-    await stopMonkey();
+    await stopMonkey(deviceId);
     //await pauseMonkey();
 
     const deeplinks = deeplinkConfig[appName]?.deeplinks || [];
@@ -80,14 +80,14 @@ async function attemptRecovery(currentScreen, deviceId,appName) {
         visitedDeeplinks.add(deeplink); // Mark the deep link as visited
         console.warn(`[ScreenManager] Launching deep link: ${deeplink}`);
         monkeyLogs(`[ScreenManager] Launching deep link: ${deeplink}`);
-        await execCmd(`adb -s ${deviceId} shell am start -n "${ACTIVITY_NAME}" -a android.intent.action.VIEW -d "${deeplink}"`);
+        await execCmd(`adb -s ${deviceId} shell am start -n "${activityName}" -a android.intent.action.VIEW -d "${deeplink}"`);
         console.warn('[ScreenManager] Waiting for the app to load...');
         await delay(10000);
     }
 
 
    //await resumeMonkey();
-   await startMonkey(PACKAGE_NAME);
+   await startMonkey(packageName,product,deviceId);
 
 }
 
@@ -307,8 +307,7 @@ async function collectMetrics(screenshotPath, deviceId,proccessName,packageName,
 async function getCurrentScreen(deviceId, currentRunId,proccessName,packageName,appName) {
     try {
         monkeyLogs('[ScreenManager] Getting current screen...');
-      
-
+    
         
         if(!proccessName || !packageName || !appName || !deviceId || !currentRunId){
             console.error('[ScreenManager] ERROR: No proccessName, packageName, appName, deviceId or currentRunId available for getCurrentScreen. Cannot analyze screen.');
@@ -337,8 +336,6 @@ async function getCurrentScreen(deviceId, currentRunId,proccessName,packageName,
     const detectedText = result.data.text; // Extract the detected text
     
     const crashKeywords = crashConfig[appName] || []; // Get crash keywords for the product
-    console.log('[ScreenManager] Crash Keywords:', crashKeywords);
-
     // Check if detected text contains any crash keywords
     if (crashKeywords.some(keyword => detectedText.includes(keyword))) {
         console.warn('⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔⛔ Crash detected. ❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌❌');
@@ -353,7 +350,8 @@ async function getCurrentScreen(deviceId, currentRunId,proccessName,packageName,
             screen: 'Crash Screen',
             crashText: detectedText,
             detectedKeywords: crashKeywords.filter(keyword => detectedText.includes(keyword)),
-            screenshotPath: crashScreenshotPath
+            screenshotPath: crashScreenshotPath,
+            runId: currentRunId
         };
         await updateTestStatus('FAILED', crashInfo);
        

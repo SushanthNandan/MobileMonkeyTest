@@ -13,7 +13,6 @@ const path = require('path');
 
 // At the top of monkey_runner.js
 const mongoose = require('mongoose');
-const mongoUri = process.env.MONGO_URI || 'mongodb://localhost:27017/smart-monkey';
 
 const DB_NAME = process.env.DB_NAME ;
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017';
@@ -58,15 +57,15 @@ class MonkeyRunner {
         try {
             console.log('[MonkeyRunner] Collecting cold/warm start times...');
             // Cold start: force-stop then start -W
-            await runCommand(`adb -s ${this.deviceId} shell am force-stop ${this.packageName}`, 'FORCE-STOP');
-            const coldOutput = await runCommand(`adb -s ${this.deviceId} shell am start -W ${this.activityName}`, 'COLD-START');
+            await runCommand(`gtimeout 10 adb -s ${this.deviceId} shell am force-stop ${this.packageName}`, 'FORCE-STOP');
+            const coldOutput = await runCommand(`gtimeout 10 adb -s ${this.deviceId} shell am start -W ${this.activityName}`, 'COLD-START');
             const coldTotal = coldOutput.match(/TotalTime:\s*(\d+)/);
             const coldWait = coldOutput.match(/WaitTime:\s*(\d+)/);
             if (coldTotal) coldStart.total = parseInt(coldTotal[1], 10);
             if (coldWait) coldStart.wait = parseInt(coldWait[1], 10);
             // Warm start: just start -W
-            await runCommand(`adb -s ${this.deviceId} shell input keyevent 3`, 'WARM-START');
-            const warmOutput = await runCommand(`adb -s ${this.deviceId} shell am start -W ${this.activityName}`, 'WARM-START');
+            await runCommand(`gtimeout 10 adb -s ${this.deviceId} shell input keyevent 3`, 'WARM-START');
+            const warmOutput = await runCommand(`gtimeout 10 adb -s ${this.deviceId} shell am start -W ${this.activityName}`, 'WARM-START');
             const warmTotal = warmOutput.match(/TotalTime:\s*(\d+)/);
             const warmWait = warmOutput.match(/WaitTime:\s*(\d+)/);
             if (warmTotal) warmStart.total = parseInt(warmTotal[1], 10);
@@ -170,7 +169,7 @@ class MonkeyRunner {
             monkeyLogs(`[MonkeyRunner] Screen: ${currentScreen} | Time: ${Math.floor(elapsed)}s out of ${limit}s`);
 
             if (limit > 0 && elapsed > limit) {
-                await attemptRecovery(currentScreen, this.deviceId, this.appName);
+                await attemptRecovery(currentScreen, this.deviceId, this.appName,this.activityName,this.packageName,this.product);
                 updateScreenTimer(currentScreen, Date.now() / 1000);
             }
         } catch (err) {
@@ -254,7 +253,7 @@ class MonkeyRunner {
             this.intervalIds.forEach(id => clearInterval(id));
         
             await stopMonkey(this.deviceId);
-            await stopLogcat();
+            stopLogcat();
             
             // Clean up logger
             const { cleanup: cleanupLogger } = require('./modules/logger');
