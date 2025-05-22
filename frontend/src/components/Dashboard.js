@@ -2480,17 +2480,17 @@ function Dashboard() {
                             <h5 className="mb-0">Performance Statistics</h5>
                         </div>
                         <div className="card-body">
-                                    <div className="table-responsive">
+                            <div className="table-responsive">
                                 <table className="table table-bordered table-striped">
                                     <thead className="table-dark">
-                                                <tr>
+                                        <tr>
                                             <th>Metric</th>
                                             <th>Average</th>
                                             <th>Minimum</th>
                                             <th>Maximum</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
                                         <tr>
                                             <td><strong>CPU Usage (%)</strong></td>
                                                         <td>
@@ -2557,47 +2557,7 @@ function Dashboard() {
                         </div>
                     </div>
                 )}
-                
-                {/* Real-Time Data - Updated to match Performance Statistics styling */}
-                {data.length > 0 && (
-                    <div className="card mb-4">
-                        <div className="card-header">
-                            <h5 className="mb-0">Real-Time Data</h5>
-                            </div>
-                        <div className="card-body">
-                            <div className="table-responsive">
-                                <table className="table table-bordered table-striped">
-                                    <thead className="table-dark">
-                        <tr>
-                            <th>Timestamp (IST)</th>
-                            <th>CPU</th>
-                            <th>Memory</th>
-                            <th>Frame Rate</th>
-                            <th>Battery Level</th>
-                            <th>Battery Temp</th>
-                            <th>Network Rx</th>
-                            <th>Network Tx</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {data.map((item, index) => (
-                            <tr key={index}>
-                                <td>{formatDateToIST(item.timestamp)}</td>
-                                <td>{item.cpu}</td>
-                                <td>{item.memory}</td>
-                                <td>{item.frameRate}</td>
-                                <td>{item.batteryLevel}</td>
-                                <td>{item.batteryTemp}</td>
-                                <td>{item.networkRx}</td>
-                                <td>{item.networkTx}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-                            </div>
-                        </div>
-                    </div>
-                )}
+
                 {/* Cold/Warm Start Times Section */}
                 {startTimes && (
                     <div className="card mb-4">
@@ -2625,6 +2585,47 @@ function Dashboard() {
                                             <td>{startTimes.warmStartTime?.total ?? 'N/A'}</td>
                                             <td>{startTimes.warmStartTime?.wait ?? 'N/A'}</td>
                                         </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Real-Time Data */}
+                {data.length > 0 && (
+                    <div className="card mb-4">
+                        <div className="card-header">
+                            <h5 className="mb-0">Real-Time Data</h5>
+                        </div>
+                        <div className="card-body">
+                            <div className="table-responsive">
+                                <table className="table table-bordered table-striped">
+                                    <thead className="table-dark">
+                                        <tr>
+                                            <th>Timestamp (IST)</th>
+                                            <th>CPU</th>
+                                            <th>Memory</th>
+                                            <th>Frame Rate</th>
+                                            <th>Battery Level</th>
+                                            <th>Battery Temp</th>
+                                            <th>Network Rx</th>
+                                            <th>Network Tx</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {data.map((item, index) => (
+                                            <tr key={index}>
+                                                <td>{formatDateToIST(item.timestamp)}</td>
+                                                <td>{item.cpu}</td>
+                                                <td>{item.memory}</td>
+                                                <td>{item.frameRate}</td>
+                                                <td>{item.batteryLevel}</td>
+                                                <td>{item.batteryTemp}</td>
+                                                <td>{item.networkRx}</td>
+                                                <td>{item.networkTx}</td>
+                                            </tr>
+                                        ))}
                                     </tbody>
                                 </table>
                             </div>

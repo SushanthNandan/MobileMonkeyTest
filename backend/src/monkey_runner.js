@@ -8,6 +8,8 @@ const { getScreenTimers, updateScreenTimer } = require('./modules/stateManager')
 const runIdStore = require('./modules/runIdStore');
 const screenRecorder = require('./modules/screenRecorder');
 const { runCommand } = require('./modules/adbUtils');
+const exceptionService = require('./services/exceptionService');
+const path = require('path');
 
 // At the top of monkey_runner.js
 const mongoose = require('mongoose');
@@ -228,6 +230,24 @@ class MonkeyRunner {
                 }
             } else {
                 await updateTestStatus(exitStatus, { runId: this.currentRunId });
+            }
+
+            // Process device logs for exceptions
+            try {
+                const { appConfig } = loadAppConfig();
+                const logsPath = path.join(process.cwd(), 'logs', this.currentRunId);
+                
+                monkeyLogs(`[MonkeyRunner] Processing device logs for exceptions from ${logsPath}`);
+                await exceptionService.processDeviceLogs(
+                    this.currentRunId,
+                    appConfig.appVersion || 'unknown',
+                    logsPath
+                );
+                monkeyLogs('[MonkeyRunner] Exception processing completed');
+            } catch (error) {
+                console.error('[MonkeyRunner] Error processing exceptions:', error);
+                monkeyLogs(`[MonkeyRunner] Error processing exceptions: ${error.message}`);
+                // Continue cleanup even if exception processing fails
             }
 
             // Clear intervals
