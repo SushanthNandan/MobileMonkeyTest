@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import config from '../config'; // Add this import
 
@@ -96,38 +96,13 @@ function Dashboard() {
     // Function to fetch directories and sort by newest first
     const fetchDirectories = async () => {
         try {
-            // Get product name from localStorage
             const productName = localStorage.getItem('productName');
-            
             const response = await axios.get(`${config.apiUrl}/api/directories`, {
-                params: { 
-                    product: productName?.toLowerCase() // Add product to query params
-                }
+                params: { product: productName }
             });
-            console.log('Fetched directories:', response.data);
-            
-            // Sort directories by timestamp in directory name, newest first
-            const sortedDirectories = [...response.data].sort((a, b) => {
-                // Extract timestamps if possible and compare
-                // This handles directory names with dates/times in them
-                return b.localeCompare(a);
-            });
-            
-            console.log('Sorted directories (newest first):', sortedDirectories);
-            setDirectories(sortedDirectories);
-            
-            // If monkey is running and we have directories, select the newest one
-            if (monkeyStatus.isRunning && sortedDirectories.length > 0) {
-                const newestDir = sortedDirectories[0];
-                
-                // Only update if needed to avoid unnecessary re-renders
-                if (selectedDirectory !== newestDir) {
-                    console.log(`Auto-selecting newest directory: ${newestDir}`);
-                    setSelectedDirectory(newestDir);
-                }
-            }
-        } catch (error) {
-            console.error('Failed to fetch directories:', error);
+            setDirectories(response.data);
+        } catch (err) {
+            console.error('Error fetching directories:', err);
         }
     };
 
@@ -467,12 +442,34 @@ function Dashboard() {
         setShowLogsOverlay(false);
     };
 
-    const handleDirectoryChange = (event) => {
-        setSelectedDirectory(event.target.value);
-        // Clear log files when directory changes
-        setLogFiles([]);
+    // Add a function to format directory display name
+    const formatDirectoryDisplay = (directory) => {
+        let displayName = directory.runId;
+        if (directory.isPermanent && directory.permanentInfo) {
+            displayName += ` 📌 ${directory.permanentInfo.label}`;
+        }
+        if (testStatuses[directory.runId]) {
+            displayName += ` [${testStatuses[directory.runId].status}]`;
+        }
+        if (directories.indexOf(directory) === 0 && monkeyStatus.isRunning) {
+            displayName += ' [ACTIVE]';
+        }
+        return displayName;
+    };
 
-        fetchData(event.target.value);
+    // Update the directory selection handler
+    const handleDirectoryChange = (event) => {
+        const selectedDir = directories.find(dir => dir.runId === event.target.value);
+        if (selectedDir) {
+            setSelectedDirectory(selectedDir.runId);
+            fetchData(selectedDir.runId);
+            fetchLogFiles();
+            
+            // Update selected run status if available
+            if (testStatuses[selectedDir.runId]) {
+                setSelectedRunStatus(testStatuses[selectedDir.runId]);
+            }
+        }
     };
 
     // Function to fetch log files
@@ -953,9 +950,12 @@ function Dashboard() {
     }, []);
 
     // Filter directories based on search term
-    const filteredDirectories = directories.filter(dir => 
-        dir.toLowerCase().includes(directorySearchTerm.toLowerCase())
-    );
+    const filteredDirectories = useMemo(() => {
+        return directories.filter(dir => 
+            dir.runId.toLowerCase().includes(directorySearchTerm.toLowerCase()) ||
+            (dir.isPermanent && dir.permanentInfo?.label.toLowerCase().includes(directorySearchTerm.toLowerCase()))
+        );
+    }, [directories, directorySearchTerm]);
 
    
     
@@ -2522,9 +2522,12 @@ function Dashboard() {
                         Select a directory
                     </option>
                     {filteredDirectories.map((dir, index) => (
-                        <option key={index} value={dir}>
-                            {dir} {testStatuses[dir] ? `[${testStatuses[dir].status}]` : ''}
-                            {index === 0 && monkeyStatus.isRunning ? ' [ACTIVE]' : ''}
+                        <option 
+                            key={index} 
+                            value={dir.runId}
+                            className={dir.isPermanent ? 'text-success fw-bold' : ''}
+                        >
+                            {formatDirectoryDisplay(dir)}
                         </option>
                     ))}
                 </select>

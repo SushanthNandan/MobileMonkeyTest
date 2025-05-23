@@ -116,9 +116,21 @@ router.get('/directories', async (req, res) => {
             .filter((dirent) => dirent.isDirectory())
             .map((dirent) => dirent.name);
             
-        // If no product specified, return all directories
+        // Get all permanent runs
+        const permanentRuns = await PermanentRun.find({}).lean();
+        const permanentRunsMap = permanentRuns.reduce((acc, run) => {
+            acc[run.runId] = run;
+            return acc;
+        }, {});
+
+        // If no product specified, return all directories with permanent info
         if (!product) {
-            return res.json(allDirectories);
+            const directoriesWithInfo = allDirectories.map(dir => ({
+                runId: dir,
+                isPermanent: !!permanentRunsMap[dir],
+                permanentInfo: permanentRunsMap[dir] || null
+            }));
+            return res.json(directoriesWithInfo);
         }
         
         // If product is specified, filter directories by checking run data
@@ -132,7 +144,11 @@ router.get('/directories', async (req, res) => {
                 });
                 
                 if (run) {
-                    productDirs.push(dir);
+                    productDirs.push({
+                        runId: dir,
+                        isPermanent: !!permanentRunsMap[dir],
+                        permanentInfo: permanentRunsMap[dir] || null
+                    });
                 }
             } catch (err) {
                 console.error(`Error checking run data for directory ${dir}:`, err);
