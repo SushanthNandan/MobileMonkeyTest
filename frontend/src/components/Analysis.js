@@ -428,7 +428,23 @@ function Analysis() {
 
             // Fetch all runs
             const runsResponse = await axios.get(`${config.apiUrl}/api/runs`);
-            setAllRuns(runsResponse.data);
+            if (runsResponse.data) {
+                // Create a Map to store unique runs with the latest timestamp
+                const runsMap = new Map();
+                
+                runsResponse.data.forEach(run => {
+                    const existingRun = runsMap.get(run.runId);
+                    if (!existingRun || new Date(run.timestamp) > new Date(existingRun.timestamp)) {
+                        runsMap.set(run.runId, run);
+                    }
+                });
+
+                // Convert Map back to array and sort by timestamp (newest first)
+                const uniqueRuns = Array.from(runsMap.values())
+                    .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+                setAllRuns(uniqueRuns);
+            }
         } catch (error) {
             console.error('Error fetching runs:', error);
             setError('Failed to fetch runs');
@@ -621,16 +637,18 @@ function Analysis() {
                                             <optgroup label="Permanent Runs">
                                                 {permanentRuns.map(run => (
                                                     <option key={`perm1-${run.runId}`} value={run.runId}>
-                                                        📌 {run.label} ({run.runId})
+                                                        📌 {run.label} ({formatDateToIST(run.savedAt)})
                                                     </option>
                                                 ))}
                                             </optgroup>
                                             <optgroup label="All Runs">
-                                                {allRuns.filter(run => !permanentRuns.some(pRun => pRun.runId === run.runId)).map(run => (
-                                                    <option key={`reg1-${run.runId}`} value={run.runId}>
-                                                        {run.runId}
-                                                    </option>
-                                                ))}
+                                                {allRuns
+                                                    .filter(run => !permanentRuns.some(pRun => pRun.runId === run.runId))
+                                                    .map(run => (
+                                                        <option key={`reg1-${run.runId}`} value={run.runId}>
+                                                            {run.runId} ({formatDateToIST(run.timestamp)})
+                                                        </option>
+                                                    ))}
                                             </optgroup>
                                         </select>
                                         <div className="mb-3">
@@ -665,16 +683,18 @@ function Analysis() {
                                             <optgroup label="Permanent Runs">
                                                 {permanentRuns.map(run => (
                                                     <option key={`perm2-${run.runId}`} value={run.runId}>
-                                                        📌 {run.label} ({run.runId})
+                                                        📌 {run.label} ({formatDateToIST(run.savedAt)})
                                                     </option>
                                                 ))}
                                             </optgroup>
                                             <optgroup label="All Runs">
-                                                {allRuns.filter(run => !permanentRuns.some(pRun => pRun.runId === run.runId)).map(run => (
-                                                    <option key={`reg2-${run.runId}`} value={run.runId}>
-                                                        {run.runId}
-                                                    </option>
-                                                ))}
+                                                {allRuns
+                                                    .filter(run => !permanentRuns.some(pRun => pRun.runId === run.runId))
+                                                    .map(run => (
+                                                        <option key={`reg2-${run.runId}`} value={run.runId}>
+                                                            {run.runId} ({formatDateToIST(run.timestamp)})
+                                                        </option>
+                                                    ))}
                                             </optgroup>
                                         </select>
                                         <div className="mb-3">
