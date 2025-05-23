@@ -63,6 +63,8 @@ function Analysis() {
     const [hoveredScreenshots, setHoveredScreenshots] = useState({ run1: null, run2: null });
     const [selectedFileName1, setSelectedFileName1] = useState('');
     const [selectedFileName2, setSelectedFileName2] = useState('');
+    const [selectedScreenshot, setSelectedScreenshot] = useState(null);
+    const [showModal, setShowModal] = useState(false);
 
     // Define consistent colors for each run
     const run1Colors = {
@@ -548,6 +550,53 @@ function Analysis() {
         }
     };
 
+    // Add modal styles
+    const modalStyles = {
+        modal: {
+            display: showModal ? 'block' : 'none',
+            position: 'fixed',
+            zIndex: 1050,
+            left: 0,
+            top: 0,
+            width: '100%',
+            height: '100%',
+            backgroundColor: 'rgba(0,0,0,0.7)',
+            overflow: 'auto'
+        },
+        modalContent: {
+            position: 'relative',
+            margin: '50px auto',
+            padding: '20px',
+            maxWidth: '90%',
+            maxHeight: '90vh',
+            backgroundColor: '#fff',
+            borderRadius: '8px',
+            textAlign: 'center'
+        },
+        closeButton: {
+            position: 'absolute',
+            right: '15px',
+            top: '10px',
+            fontSize: '24px',
+            fontWeight: 'bold',
+            cursor: 'pointer',
+            color: '#666',
+            border: 'none',
+            background: 'none',
+            padding: '5px 10px'
+        },
+        modalImage: {
+            maxWidth: '100%',
+            maxHeight: 'calc(90vh - 100px)',
+            objectFit: 'contain'
+        },
+        timestamp: {
+            marginTop: '10px',
+            color: '#666',
+            fontSize: '14px'
+        }
+    };
+
     return (
         <>
             <Navbar />
@@ -699,6 +748,14 @@ function Analysis() {
                                                                 className={`screenshot-thumbnail ${hoveredChartIndex1 === index ? 'active' : ''}`}
                                                                 onMouseEnter={() => handleScreenshotHover(index, true)}
                                                                 onMouseLeave={() => handleScreenshotHover(null, true)}
+                                                                onClick={() => {
+                                                                    setSelectedScreenshot({
+                                                                        url: screenshotPath,
+                                                                        timestamp: item.timestamp
+                                                                    });
+                                                                    setShowModal(true);
+                                                                }}
+                                                                style={{ cursor: 'pointer' }}
                                                             >
                                                                 <img 
                                                                     src={screenshotPath}
@@ -736,6 +793,14 @@ function Analysis() {
                                                                 className={`screenshot-thumbnail ${hoveredChartIndex2 === index ? 'active' : ''}`}
                                                                 onMouseEnter={() => handleScreenshotHover(index, false)}
                                                                 onMouseLeave={() => handleScreenshotHover(null, false)}
+                                                                onClick={() => {
+                                                                    setSelectedScreenshot({
+                                                                        url: screenshotPath,
+                                                                        timestamp: item.timestamp
+                                                                    });
+                                                                    setShowModal(true);
+                                                                }}
+                                                                style={{ cursor: 'pointer' }}
                                                             >
                                                                 <img 
                                                                     src={screenshotPath}
@@ -1081,6 +1146,31 @@ function Analysis() {
                                 />
                             </div>
                         )}
+                    </div>
+                )}
+
+                {showModal && (
+                    <div style={modalStyles.modal} onClick={() => setShowModal(false)}>
+                        <div style={modalStyles.modalContent} onClick={e => e.stopPropagation()}>
+                            <button 
+                                style={modalStyles.closeButton} 
+                                onClick={() => setShowModal(false)}
+                            >
+                                ×
+                            </button>
+                            {selectedScreenshot && (
+                                <>
+                                    <img 
+                                        src={selectedScreenshot.url} 
+                                        alt="Screenshot Full Size" 
+                                        style={modalStyles.modalImage}
+                                    />
+                                    <div style={modalStyles.timestamp}>
+                                        {formatDateToIST(selectedScreenshot.timestamp)}
+                                    </div>
+                                </>
+                            )}
+                        </div>
                     </div>
                 )}
             </div>
