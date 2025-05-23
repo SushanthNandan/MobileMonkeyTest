@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const Run = require('../models/run');
 const Screenshot = require('../models/Screenshot');
+const PermanentRun = require('../models/PermanentRun');
 const { summarizeAppFromFile, getLatestLogFile } = require('../ai-summary');
 const { updateTestStatus, getTestStatus, getAllTestStatuses } = require('../controllers/testStatusController');
 const { cleanupOldData } = require('../cron/cleanupJob');
@@ -503,8 +504,8 @@ router.get('/get-crash-config', (req, res) => {
         // If we get here, we have found and read the file
         try {
             const configData = JSON.parse(configContent);
-            // Return the product-specific crash configuration or an empty array if not found
-            const productConfig = configData[product] || [];
+        // Return the product-specific crash configuration or an empty array if not found
+        const productConfig = configData[product] || [];
             return res.json({ success: true, config: productConfig });
         } catch (err) {
             console.error(`Error parsing crash config JSON: ${err.message}`);
@@ -650,18 +651,132 @@ router.get('/logs/view/:runId/:filename', (req, res) => {
     }
 });
 
-// Add endpoint to delete a specific run and its data
+// Add endpoint to save a run permanently
+router.post('/runs/:runId/save-permanent', async (req, res) => {
+    try {
+        const { runId } = req.params;
+        const { label, savedBy } = req.body;
+
+        if (!runId || !label || !savedBy) {
+            return res.status(400).json({ 
+                success: false, 
+                error: 'Run ID, label, and savedBy are required.' 
+            });
+        }
+
+        // Check if run exists
+        const run = await Run.findOne({ runId });
+        if (!run) {
+            return res.status(404).json({ 
+                success: false, 
+                error: 'Run not found.' 
+            });
+        }
+
+        // Check if already saved permanently
+        const existingPermanentRun = await PermanentRun.findOne({ runId });
+        if (existingPermanentRun) {
+            return res.status(400).json({ 
+                success: false, 
+                error: 'Run is already saved permanently.' 
+            });
+        }
+
+        // Save run permanently
+        const permanentRun = new PermanentRun({
+            runId,
+            label,
+            savedBy,
+            product: run.product
+        });
+        await permanentRun.save();
+
+        res.json({ 
+            success: true, 
+            message: 'Run saved permanently.',
+            data: permanentRun 
+        });
+    } catch (error) {
+        console.error('Error saving run permanently:', error);
+        res.status(500).json({ 
+            success: false, 
+            error: 'Failed to save run permanently.' 
+        });
+    }
+});
+
+// Add endpoint to check if a run is saved permanently
+router.get('/runs/:runId/permanent-status', async (req, res) => {
+    try {
+        const { runId } = req.params;
+        const permanentRun = await PermanentRun.findOne({ runId });
+        
+        res.json({ 
+            success: true, 
+            isPermanent: !!permanentRun,
+            data: permanentRun 
+        });
+    } catch (error) {
+        console.error('Error checking permanent status:', error);
+        res.status(500).json({ 
+            success: false, 
+            error: 'Failed to check permanent status.' 
+        });
+    }
+});
+
+// Add endpoint to get all permanent runs
+router.get('/permanent-runs', async (req, res) => {
+    try {
+        const { product } = req.query;
+        let query = {};
+        if (product) {
+            query.product = product.toLowerCase();
+        }
+        
+        const permanentRuns = await PermanentRun.find(query).sort({ savedAt: -1 });
+        res.json({ 
+            success: true, 
+            data: permanentRuns 
+        });
+    } catch (error) {
+        console.error('Error fetching permanent runs:', error);
+        res.status(500).json({ 
+            success: false, 
+            error: 'Failed to fetch permanent runs.' 
+        });
+    }
+});
+
+// Modify the delete endpoint to check for permanent status
 router.delete('/run/:runId', async (req, res) => {
     try {
         const { runId } = req.params;
+        const { override } = req.query; // Add admin override option
         
         if (!runId) {
             return res.status(400).json({ success: false, error: 'Run ID is required.' });
         }
+
+        // Check if run is permanent
+        const permanentRun = await PermanentRun.findOne({ runId });
+        if (permanentRun && !override) {
+            return res.status(403).json({ 
+                success: false, 
+                error: 'This run is saved permanently and cannot be deleted without admin permission.',
+                isPermanent: true,
+                permanentData: permanentRun
+            });
+        }
         
         console.log(`Deleting run data for: ${runId}`);
         
-        // Delete MongoDB records
+        // If admin override, delete permanent run record first
+        if (permanentRun && override) {
+            await PermanentRun.deleteOne({ runId });
+        }
+
+        // Rest of your existing delete logic
         const deleteRunsResult = await Run.deleteMany({ runId });
         const deleteScreenshotsResult = await Screenshot.deleteMany({ runId });
         
@@ -695,7 +810,7 @@ router.delete('/run/:runId', async (req, res) => {
     }
 });
 
-// Add endpoint to delete ALL runs and their data
+// Modify the delete all endpoint to respect permanent runs
 router.delete('/runs/all', async (req, res) => {
     try {
         const { product } = req.query;
@@ -704,91 +819,66 @@ router.delete('/runs/all', async (req, res) => {
         }
 
         console.log(`Deleting ALL run data for product: ${product}`);
-        
-        const imagesPath = path.resolve(process.cwd(), 'frontend/public/images');
 
-        const allDirectories = [];
-        
-        try {
-            const directories = fs.readdirSync(imagesPath, { withFileTypes: true })
-                .filter((dirent) => dirent.isDirectory())
-                .map((dirent) => dirent.name);
-            
-            allDirectories.push(...directories);
-        } catch (err) {
-            console.error('Error reading directories:', err);
-            // Continue with deletion even if directory listing fails
-        }
-        
-        // Delete MongoDB records for specific product
-        const deleteRunsResult = await Run.deleteMany({ product: product.toLowerCase() });
-        const deleteScreenshotsResult = await Screenshot.deleteMany({ product: product.toLowerCase() });
-        
-        // Delete screenshot directories only for runs of this product
-        let deletedScreenshotDirs = 0;
-        for (const dir of allDirectories) {
-            try {
-                // Check if this directory belongs to the product
-                const run = await Run.findOne({ 
-                    runId: dir, 
-                    product: product.toLowerCase() 
-                });
+        // Get permanent runs for this product to exclude them
+        const permanentRuns = await PermanentRun.find({ 
+            product: product.toLowerCase() 
+        });
+        const permanentRunIds = permanentRuns.map(run => run.runId);
 
-                if (run) {
-                    const screenshotDir = path.resolve(process.cwd(), 'frontend/public/images', dir);
-                    if (fs.existsSync(screenshotDir)) {
-                        fs.rmSync(screenshotDir, { recursive: true });
-                        console.log(`Deleted screenshot directory: ${screenshotDir}`);
-                        deletedScreenshotDirs++;
-                    }
-                }
-            } catch (err) {
-                console.error(`Failed to process directory: ${dir}`, err);
-            }
-        }
-        
+        // Delete MongoDB records for specific product, excluding permanent runs
+        const deleteRunsResult = await Run.deleteMany({ 
+            product: product.toLowerCase(),
+            runId: { $nin: permanentRunIds }
+        });
+        const deleteScreenshotsResult = await Screenshot.deleteMany({ 
+            product: product.toLowerCase(),
+            runId: { $nin: permanentRunIds }
+        });
+
+        // Get all runs for this product that should be deleted
+        const runsToDelete = await Run.find({
+            product: product.toLowerCase(),
+            runId: { $nin: permanentRunIds }
+        });
+
         const parentDirectory = path.resolve(process.cwd());
-        // Delete log directories only for runs of this product
+        let deletedScreenshotDirs = 0;
         let deletedLogDirs = 0;
-        const logsPath = path.join(parentDirectory, 'logs');
-        console.log(`Deleting log directories from: ${logsPath}`);
-        if (fs.existsSync(logsPath)) {
-            try {
-                const logDirs = fs.readdirSync(logsPath, { withFileTypes: true })
-                    .filter(dirent => dirent.isDirectory())
-                    .map(dirent => dirent.name);
-                
-                for (const dir of logDirs) {
-                    try {
-                        // Check if this directory belongs to the product
-                        const run = await Run.findOne({ 
-                            runId: dir, 
-                            product: product.toLowerCase() 
-                        });
 
-                        if (run) {
-                            const logDir = path.join(logsPath, dir);
-                            fs.rmSync(logDir, { recursive: true });
-                            console.log(`Deleted log directory: ${logDir}`);
-                            deletedLogDirs++;
-                        }
-                    } catch (err) {
-                        console.error(`Failed to process log directory: ${dir}`, err);
-                    }
+        // Delete directories for each non-permanent run
+        for (const run of runsToDelete) {
+            try {
+                // Delete screenshot directory
+                const screenshotDir = path.join(parentDirectory, 'frontend/public/images', run.runId);
+                if (fs.existsSync(screenshotDir)) {
+                    fs.rmSync(screenshotDir, { recursive: true });
+                    console.log(`Deleted screenshot directory: ${screenshotDir}`);
+                    deletedScreenshotDirs++;
+                }
+
+                // Delete log directory
+                const logDir = path.join(parentDirectory, 'logs', run.runId);
+                if (fs.existsSync(logDir)) {
+                    fs.rmSync(logDir, { recursive: true });
+                    console.log(`Deleted log directory: ${logDir}`);
+                    deletedLogDirs++;
                 }
             } catch (err) {
-                console.error('Error deleting log directories:', err);
+                console.error(`Error deleting directories for run ${run.runId}:`, err);
+                // Continue with other runs even if one fails
             }
         }
-        
+
         res.json({ 
             success: true, 
-            message: `All runs for product ${product} deleted successfully`,
+            message: `All non-permanent runs for product ${product} deleted successfully`,
             deletedData: {
                 runs: deleteRunsResult.deletedCount,
                 screenshots: deleteScreenshotsResult.deletedCount,
-                screenshotDirs: deletedScreenshotDirs,
-                logDirs: deletedLogDirs
+                screenshotDirectories: deletedScreenshotDirs,
+                logDirectories: deletedLogDirs,
+                permanentRunsSkipped: permanentRunIds.length
             }
         });
     } catch (error) {

@@ -392,7 +392,7 @@ const ConfigPanel = ({ isOpen, onClose, selectedApp, productName }) => {
             // Check product match first
             const appToUse = ensureProductAppMatch();
             if (appToUse) {
-                fetchCurrentConfig();
+            fetchCurrentConfig();
             }
         }
     }, [activeConfigType, selectedApp, productName, isOpen]);

@@ -88,6 +88,10 @@ function Dashboard() {
     const [hoveredException, setHoveredException] = useState(null);
     const [showOnlyNew, setShowOnlyNew] = useState(false);
     const [exceptionTypes, setExceptionTypes] = useState([]);
+    const [showSavePermanentModal, setShowSavePermanentModal] = useState(false);
+    const [permanentLabel, setPermanentLabel] = useState('');
+    const [isPermanentRun, setIsPermanentRun] = useState(false);
+    const [permanentRunData, setPermanentRunData] = useState(null);
 
     // Function to fetch directories and sort by newest first
     const fetchDirectories = async () => {
@@ -1318,33 +1322,86 @@ function Dashboard() {
         }
     };
 
-    // Add this function to the Dashboard component
-    const deleteRun = async (runId) => {
-        // Show confirmation dialog
-        if (!window.confirm(`Are you sure you want to delete all data for run "${runId}"? This action cannot be undone.`)) {
-            return; // User cancelled
-        }
-        
+    // Function to check if a run is saved permanently
+    const checkPermanentStatus = async (runId) => {
         try {
-            setIsLoading(true);
-            const response = await axios.delete(`${config.apiUrl}/api/run/${runId}`);
+            const response = await axios.get(`${config.apiUrl}/api/runs/${runId}/permanent-status`);
             if (response.data.success) {
-                // Show success message
+                setIsPermanentRun(response.data.isPermanent);
+                setPermanentRunData(response.data.data);
+            }
+        } catch (error) {
+            console.error('Error checking permanent status:', error);
+        }
+    };
+
+    // Function to save run permanently
+    const savePermanently = async () => {
+        try {
+            const response = await axios.post(`${config.apiUrl}/api/runs/${selectedDirectory}/save-permanent`, {
+                label: permanentLabel,
+                savedBy: localStorage.getItem('userName') || 'Unknown User'
+            });
+
+            if (response.data.success) {
+                alert('Run saved permanently!');
+                setShowSavePermanentModal(false);
+                setPermanentLabel('');
+                checkPermanentStatus(selectedDirectory);
+            } else {
+                alert('Failed to save run: ' + response.data.error);
+            }
+        } catch (error) {
+            console.error('Error saving run permanently:', error);
+            alert('Error saving run: ' + error.message);
+        }
+    };
+
+    // Add to useEffect for directory change
+    useEffect(() => {
+        if (selectedDirectory && selectedDirectory !== 'dynamic_path') {
+            checkPermanentStatus(selectedDirectory);
+        }
+    }, [selectedDirectory]);
+
+    // Modify the delete function to handle permanent runs
+    const deleteRun = async (runId) => {
+        try {
+            // First check if the run is permanent
+            const response = await axios.get(`${config.apiUrl}/api/runs/${runId}/permanent-status`);
+            if (response.data.isPermanent) {
+                const isAdmin = localStorage.getItem('isAdmin') === 'true';
+                if (!isAdmin) {
+                    alert(`This run is saved permanently as "${response.data.data.label}" and cannot be deleted without admin permission.`);
+                    return;
+                }
+                
+                // If admin, ask for confirmation with permanent run details
+                if (!window.confirm(`WARNING: You are about to delete a permanently saved run:\n\nLabel: ${response.data.data.label}\nSaved by: ${response.data.data.savedBy}\nSaved on: ${new Date(response.data.data.savedAt).toLocaleString()}\n\nAre you sure?`)) {
+                    return;
+                }
+            } else {
+                // Normal delete confirmation
+                if (!window.confirm(`Are you sure you want to delete all data for run "${runId}"? This action cannot be undone.`)) {
+                    return;
+                }
+            }
+            
+            setIsLoading(true);
+            const deleteResponse = await axios.delete(`${config.apiUrl}/api/run/${runId}`, {
+                params: { override: localStorage.getItem('isAdmin') === 'true' }
+            });
+            
+            if (deleteResponse.data.success) {
                 alert(`Run ${runId} deleted successfully`);
-                
-                // Refresh directories
                 await fetchDirectories();
-                
-                // If the deleted directory was selected, select another one
                 if (selectedDirectory === runId) {
                     setSelectedDirectory(directories.length > 1 ? directories[0] : 'dynamic_path');
                     setData([]);
                 }
-                
-                // Refresh test statuses
                 await fetchTestStatuses();
             } else {
-                alert(`Failed to delete run: ${response.data.error}`);
+                alert(`Failed to delete run: ${deleteResponse.data.error}`);
             }
         } catch (error) {
             console.error('Error deleting run:', error);
@@ -2488,14 +2545,29 @@ function Dashboard() {
                                     </span>
                                 )}
                                 {!monkeyStatus.isRunning && (
-                                    <button
-                                        className="btn btn-sm btn-danger"
-                                        onClick={() => deleteRun(selectedDirectory)}
-                                        disabled={isLoading}
-                                        title="Delete all data for this run"
-                                    >
-                                        <i className="bi bi-trash"></i> Delete
-                                    </button>
+                                    <>
+                                        {isPermanentRun ? (
+                                            <span className="badge bg-success me-2" title={`Saved by ${permanentRunData?.savedBy} on ${new Date(permanentRunData?.savedAt).toLocaleString()}`}>
+                                                <i className="bi bi-pin-fill"></i> {permanentRunData?.label}
+                                            </span>
+                                        ) : (
+                                            <button
+                                                className="btn btn-sm btn-success me-2"
+                                                onClick={() => setShowSavePermanentModal(true)}
+                                                title="Save this run permanently"
+                                            >
+                                                <i className="bi bi-pin"></i> Save Permanently
+                                            </button>
+                                        )}
+                                        <button
+                                            className="btn btn-sm btn-danger"
+                                            onClick={() => deleteRun(selectedDirectory)}
+                                            disabled={isLoading}
+                                            title={isPermanentRun ? "This run is saved permanently" : "Delete all data for this run"}
+                                        >
+                                            <i className="bi bi-trash"></i> Delete
+                                        </button>
+                                    </>
                                 )}
                             </div>
                         </div>
@@ -2959,6 +3031,49 @@ function Dashboard() {
                     </div>
                 </div>
             </div>
+
+            {/* Add Save Permanently Modal */}
+            {showSavePermanentModal && (
+                <div className="modal-overlay">
+                    <div className="modal-content" style={{ maxWidth: '500px' }}>
+                        <div className="modal-header">
+                            <h4>Save Run Permanently</h4>
+                            <button className="close-button" onClick={() => setShowSavePermanentModal(false)}>×</button>
+                        </div>
+                        <div className="modal-body">
+                            <div className="mb-3">
+                                <label htmlFor="permanentLabel" className="form-label">Label</label>
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    id="permanentLabel"
+                                    placeholder="e.g., my11circle-release-88"
+                                    value={permanentLabel}
+                                    onChange={(e) => setPermanentLabel(e.target.value)}
+                                />
+                                <small className="text-muted">
+                                    Enter a descriptive label for this run. This run cannot be deleted without admin permission.
+                                </small>
+                            </div>
+                        </div>
+                        <div className="modal-footer">
+                            <button 
+                                className="btn btn-secondary"
+                                onClick={() => setShowSavePermanentModal(false)}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                className="btn btn-primary"
+                                onClick={savePermanently}
+                                disabled={!permanentLabel.trim()}
+                            >
+                                Save Permanently
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </>
     );
 }
