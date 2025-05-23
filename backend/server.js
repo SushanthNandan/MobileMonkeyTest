@@ -78,6 +78,12 @@ app.use('/screenshots', (req, res, next) => {
     next();
 }, express.static(path.join(__dirname, 'screenshots')));
 
+// Add route to serve files from temp directory
+app.use('/temp', (req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*'); // Allow all origins
+    next();
+}, express.static(path.join(process.cwd(), 'temp')));
+
 // Make the apks directory accessible for downloads
 app.use('/apks', (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*'); // Allow all origins

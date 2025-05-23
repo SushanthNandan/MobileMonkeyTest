@@ -43,6 +43,8 @@ function Analysis() {
     const [run2Data, setRun2Data] = useState(null);
     const [uploadedZip1, setUploadedZip1] = useState(null);
     const [uploadedZip2, setUploadedZip2] = useState(null);
+    const [uploadedZipSession1, setUploadedZipSession1] = useState(null);
+    const [uploadedZipSession2, setUploadedZipSession2] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
     const [screenshots1, setScreenshots1] = useState([]);
@@ -248,6 +250,7 @@ function Analysis() {
                 setRun1Data(response.data);
                 setSelectedRun1(runId);
                 setUploadedZip1(null);
+                setUploadedZipSession1(null);
                 setStartTimes1(startTimesResponse.data.data);
                 setExceptions1(exceptionsResponse.data);
                 setScreenshots1(screenshotsResponse.data);
@@ -255,6 +258,7 @@ function Analysis() {
                 setRun2Data(response.data);
                 setSelectedRun2(runId);
                 setUploadedZip2(null);
+                setUploadedZipSession2(null);
                 setStartTimes2(startTimesResponse.data.data);
                 setExceptions2(exceptionsResponse.data);
                 setScreenshots2(screenshotsResponse.data);
@@ -297,22 +301,22 @@ function Analysis() {
             });
 
             if (response.data.success) {
-                const { runData, startTimes, exceptions } = response.data;
+                const { runData, startTimes, exceptions, sessionId } = response.data;
                 
                 if (isFirstRun) {
-                    setUploadedZip1(response.data);
                     setRun1Data(runData);
                     setSelectedRun1('');
-                    setStartTimes1(startTimes.data);
+                    setUploadedZip1(true);
+                    setUploadedZipSession1(sessionId);
+                    setStartTimes1(startTimes);
                     setExceptions1(exceptions);
-                    setScreenshots1(response.data.screenshots);
                 } else {
-                    setUploadedZip2(response.data);
                     setRun2Data(runData);
                     setSelectedRun2('');
-                    setStartTimes2(startTimes.data);
+                    setUploadedZip2(true);
+                    setUploadedZipSession2(sessionId);
+                    setStartTimes2(startTimes);
                     setExceptions2(exceptions);
-                    setScreenshots2(response.data.screenshots);
                 }
                 event.target.value = ''; // Reset file input
             } else {
@@ -320,7 +324,7 @@ function Analysis() {
             }
         } catch (error) {
             console.error('Error uploading zip:', error);
-            const errorMessage = error.response?.data?.details || error.response?.data?.error || error.message;
+            const errorMessage = error.response?.data?.error || error.message;
             setError(`Failed to upload and process ZIP file: ${errorMessage}`);
             event.target.value = ''; // Reset file input
         } finally {
@@ -472,14 +476,14 @@ function Analysis() {
                                             <option value="">Select a run...</option>
                                             <optgroup label="Permanent Runs">
                                                 {permanentRuns.map(run => (
-                                                    <option key={run.runId} value={run.runId}>
+                                                    <option key={`perm1-${run.runId}`} value={run.runId}>
                                                         📌 {run.label} ({run.runId})
                                                     </option>
                                                 ))}
                                             </optgroup>
                                             <optgroup label="All Runs">
-                                                {allRuns.map(run => (
-                                                    <option key={run.runId} value={run.runId}>
+                                                {allRuns.filter(run => !permanentRuns.some(pRun => pRun.runId === run.runId)).map(run => (
+                                                    <option key={`reg1-${run.runId}`} value={run.runId}>
                                                         {run.runId}
                                                     </option>
                                                 ))}
@@ -507,14 +511,14 @@ function Analysis() {
                                             <option value="">Select a run...</option>
                                             <optgroup label="Permanent Runs">
                                                 {permanentRuns.map(run => (
-                                                    <option key={run.runId} value={run.runId}>
+                                                    <option key={`perm2-${run.runId}`} value={run.runId}>
                                                         📌 {run.label} ({run.runId})
                                                     </option>
                                                 ))}
                                             </optgroup>
                                             <optgroup label="All Runs">
-                                                {allRuns.map(run => (
-                                                    <option key={run.runId} value={run.runId}>
+                                                {allRuns.filter(run => !permanentRuns.some(pRun => pRun.runId === run.runId)).map(run => (
+                                                    <option key={`reg2-${run.runId}`} value={run.runId}>
                                                         {run.runId}
                                                     </option>
                                                 ))}
@@ -567,8 +571,15 @@ function Analysis() {
                                             <h6 className="text-center mb-3">Run 1 Screenshots</h6>
                                             <div className="screenshot-timeline">
                                                 {run1Data && run1Data.map((item, index) => {
-                                                    // Use the screenshotPath from the item, replacing dynamic_path with runId
-                                                    const screenshotPath = item.screenshotPath.replace('dynamic_path', selectedRun1);
+                                                    let screenshotPath;
+                                                    if (uploadedZip1) {
+                                                        // For uploaded ZIP, screenshots are now in frontend/public/images/[sessionId]
+                                                        screenshotPath = `${config.staticUrl}/${item.screenshotPath}`;
+                                                    } else {
+                                                        // For selected runs, construct the full URL with config.staticUrl
+                                                        const filename = item.screenshotPath.split('/').pop();
+                                                        screenshotPath = `${config.staticUrl}/images/${selectedRun1}/${filename}`;
+                                                    }
                                                     return (
                                                         <div 
                                                             key={`ss1-${index}`}
@@ -577,13 +588,15 @@ function Analysis() {
                                                             onMouseLeave={() => handleScreenshotHover(null, true)}
                                                         >
                                                             <img 
-                                                                src={`${config.staticUrl}/${screenshotPath}`}
+                                                                src={screenshotPath}
                                                                 alt={`Screenshot ${index + 1}`}
                                                                 className="img-fluid"
+                                                                onError={(e) => {
+                                                                    console.error('Failed to load image:', screenshotPath);
+                                                                    e.target.style.display = 'none';
+                                                                }}
                                                             />
-                                                            <div className="screenshot-timestamp">
-                                                                {formatDateToIST(item.timestamp)}
-                                                            </div>
+                                                            <div className="timestamp">{new Date(item.timestamp).toLocaleTimeString()}</div>
                                                         </div>
                                                     );
                                                 })}
@@ -595,8 +608,15 @@ function Analysis() {
                                             <h6 className="text-center mb-3">Run 2 Screenshots</h6>
                                             <div className="screenshot-timeline">
                                                 {run2Data && run2Data.map((item, index) => {
-                                                    // Use the screenshotPath from the item, replacing dynamic_path with runId
-                                                    const screenshotPath = item.screenshotPath.replace('dynamic_path', selectedRun2);
+                                                    let screenshotPath;
+                                                    if (uploadedZip2) {
+                                                        // For uploaded ZIP, screenshots are now in frontend/public/images/[sessionId]
+                                                        screenshotPath = `${config.staticUrl}/${item.screenshotPath}`;
+                                                    } else {
+                                                        // For selected runs, construct the full URL with config.staticUrl
+                                                        const filename = item.screenshotPath.split('/').pop();
+                                                        screenshotPath = `${config.staticUrl}/images/${selectedRun2}/${filename}`;
+                                                    }
                                                     return (
                                                         <div 
                                                             key={`ss2-${index}`}
@@ -605,13 +625,15 @@ function Analysis() {
                                                             onMouseLeave={() => handleScreenshotHover(null, false)}
                                                         >
                                                             <img 
-                                                                src={`${config.staticUrl}/${screenshotPath}`}
+                                                                src={screenshotPath}
                                                                 alt={`Screenshot ${index + 1}`}
                                                                 className="img-fluid"
+                                                                onError={(e) => {
+                                                                    console.error('Failed to load image:', screenshotPath);
+                                                                    e.target.style.display = 'none';
+                                                                }}
                                                             />
-                                                            <div className="screenshot-timestamp">
-                                                                {formatDateToIST(item.timestamp)}
-                                                            </div>
+                                                            <div className="timestamp">{new Date(item.timestamp).toLocaleTimeString()}</div>
                                                         </div>
                                                     );
                                                 })}

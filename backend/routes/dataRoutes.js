@@ -49,19 +49,42 @@ router.post('/analysis/upload-zip', upload.single('zipFile'), async (req, res) =
 
         console.log('File uploaded successfully:', req.file);
         const zipFile = req.file;
-        const extractPath = path.join(process.cwd(), 'temp', 'extracts', path.basename(zipFile.path, '.zip'));
-
-        // Create extract directory
-        fs.mkdirSync(extractPath, { recursive: true });
-        console.log('Created extract directory:', extractPath);
+        const sessionId = Date.now().toString(); // Use timestamp as session ID
+        
+        // Create temp extract directory for initial extraction
+        const tempExtractPath = path.join(process.cwd(), 'temp', 'extracts', sessionId);
+        fs.mkdirSync(tempExtractPath, { recursive: true });
+        console.log('Created temp extract directory:', tempExtractPath);
 
         try {
-            // Extract the ZIP file
-            await extract(zipFile.path, { dir: extractPath });
-            console.log('ZIP file extracted successfully');
+            // Extract the ZIP file to temp location first
+            await extract(zipFile.path, { dir: tempExtractPath });
+            console.log('ZIP file extracted successfully to temp location');
 
-            // Read the mongo_data/all_data.json file
-            const dataPath = path.join(extractPath, 'mongo_data', 'all_data.json');
+            // Set up final paths for screenshots and logs
+            const screenshotsPath = path.join(process.cwd(), 'frontend/public/images', sessionId);
+            const logsPath = path.join(process.cwd(), 'logs', sessionId);
+
+            // Create directories
+            fs.mkdirSync(screenshotsPath, { recursive: true });
+            fs.mkdirSync(logsPath, { recursive: true });
+
+            // Move screenshots to frontend/public/images
+            const tempScreenshotsPath = path.join(tempExtractPath, 'screenshots');
+            if (fs.existsSync(tempScreenshotsPath)) {
+                fs.cpSync(tempScreenshotsPath, screenshotsPath, { recursive: true });
+                console.log('Screenshots moved to frontend public directory');
+            }
+
+            // Move logs and other data to logs directory
+            const tempMongoDataPath = path.join(tempExtractPath, 'mongo_data');
+            if (fs.existsSync(tempMongoDataPath)) {
+                fs.cpSync(tempMongoDataPath, path.join(logsPath, 'mongo_data'), { recursive: true });
+                console.log('Mongo data moved to logs directory');
+            }
+
+            // Read the mongo_data/all_data.json file from its new location
+            const dataPath = path.join(logsPath, 'mongo_data', 'all_data.json');
             console.log('Looking for data file at:', dataPath);
 
             if (!fs.existsSync(dataPath)) {
@@ -84,20 +107,41 @@ router.post('/analysis/upload-zip', upload.single('zipFile'), async (req, res) =
                 throw new Error('Invalid data format: missing runs array');
             }
 
-            // Clean up
-            try {
-                fs.unlinkSync(zipFile.path);
-                fs.rmSync(extractPath, { recursive: true });
-                console.log('Cleaned up temporary files');
-            } catch (cleanupError) {
-                console.error('Error during cleanup:', cleanupError);
-                // Continue despite cleanup errors
+            // Update screenshot paths to point to the new location
+            if (allData.runs) {
+                allData.runs = allData.runs.map(run => ({
+                    ...run,
+                    screenshotPath: `images/${sessionId}/${path.basename(run.screenshotPath)}`
+                }));
             }
+
+            // Clean up temporary files
+            fs.unlinkSync(zipFile.path);
+            fs.rmSync(tempExtractPath, { recursive: true });
+            console.log('Cleaned up temporary files');
+
+            // Set up a cleanup timeout (e.g., 1 hour)
+            setTimeout(() => {
+                try {
+                    if (fs.existsSync(screenshotsPath)) {
+                        fs.rmSync(screenshotsPath, { recursive: true });
+                    }
+                    if (fs.existsSync(logsPath)) {
+                        fs.rmSync(logsPath, { recursive: true });
+                    }
+                    console.log(`Cleaned up session files for ${sessionId}`);
+                } catch (cleanupError) {
+                    console.error('Error during delayed cleanup:', cleanupError);
+                }
+            }, 3600000); // 1 hour in milliseconds
 
             res.json({
                 success: true,
+                sessionId,
                 runId: allData.runs[0]?.runId || 'Unknown Run',
-                runData: allData.runs || []
+                runData: allData.runs || [],
+                startTimes: allData.startTimes || { coldStartTime: {}, warmStartTime: {} },
+                exceptions: allData.exceptions || []
             });
         } catch (processingError) {
             // Clean up on processing error
@@ -105,8 +149,8 @@ router.post('/analysis/upload-zip', upload.single('zipFile'), async (req, res) =
                 if (fs.existsSync(zipFile.path)) {
                     fs.unlinkSync(zipFile.path);
                 }
-                if (fs.existsSync(extractPath)) {
-                    fs.rmSync(extractPath, { recursive: true });
+                if (fs.existsSync(tempExtractPath)) {
+                    fs.rmSync(tempExtractPath, { recursive: true });
                 }
             } catch (cleanupError) {
                 console.error('Error during error cleanup:', cleanupError);
@@ -1324,5 +1368,8 @@ router.get('/start-times/:runId', async (req, res) => {
         res.status(500).json({ success: false, error: 'Failed to fetch start times.' });
     }
 });
+
+// Add route to serve extracted files
+router.use('/temp', express.static(path.join(process.cwd(), 'temp')));
 
 module.exports = router;
