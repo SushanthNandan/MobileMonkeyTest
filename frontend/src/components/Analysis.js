@@ -61,6 +61,8 @@ function Analysis() {
     const [exceptions1, setExceptions1] = useState([]);
     const [exceptions2, setExceptions2] = useState([]);
     const [hoveredScreenshots, setHoveredScreenshots] = useState({ run1: null, run2: null });
+    const [selectedFileName1, setSelectedFileName1] = useState('');
+    const [selectedFileName2, setSelectedFileName2] = useState('');
 
     // Define consistent colors for each run
     const run1Colors = {
@@ -280,12 +282,25 @@ function Analysis() {
 
     const handleZipUpload = async (event, isFirstRun) => {
         const file = event.target.files[0];
-        if (!file) return;
+        if (!file) {
+            // Clear filename if no file selected
+            if (isFirstRun) {
+                setSelectedFileName1('');
+            } else {
+                setSelectedFileName2('');
+            }
+            return;
+        }
 
         // Validate file type
         if (!file.name.toLowerCase().endsWith('.zip')) {
             setError('Please upload a ZIP file');
             event.target.value = ''; // Reset file input
+            if (isFirstRun) {
+                setSelectedFileName1('');
+            } else {
+                setSelectedFileName2('');
+            }
             return;
         }
 
@@ -293,7 +308,19 @@ function Analysis() {
         if (file.size > 50 * 1024 * 1024) {
             setError('File size exceeds 50MB limit');
             event.target.value = ''; // Reset file input
+            if (isFirstRun) {
+                setSelectedFileName1('');
+            } else {
+                setSelectedFileName2('');
+            }
             return;
+        }
+
+        // Set the selected file name
+        if (isFirstRun) {
+            setSelectedFileName1(file.name);
+        } else {
+            setSelectedFileName2(file.name);
         }
 
         try {
@@ -325,7 +352,6 @@ function Analysis() {
                     setStartTimes2(startTimes);
                     setExceptions2(exceptions);
                 }
-                event.target.value = ''; // Reset file input
             } else {
                 throw new Error(response.data.error || 'Failed to process ZIP file');
             }
@@ -333,6 +359,12 @@ function Analysis() {
             console.error('Error uploading zip:', error);
             const errorMessage = error.response?.data?.error || error.message;
             setError(`Failed to upload and process ZIP file: ${errorMessage}`);
+            // Clear filename on error
+            if (isFirstRun) {
+                setSelectedFileName1('');
+            } else {
+                setSelectedFileName2('');
+            }
             event.target.value = ''; // Reset file input
         } finally {
             setIsLoading(false);
@@ -506,6 +538,16 @@ function Analysis() {
         pointerEvents: 'none'
     };
 
+    const styles = {
+        selectedFile: {
+            fontSize: '0.9rem',
+            padding: '4px 8px',
+            borderRadius: '4px',
+            backgroundColor: '#e9ecef',
+            display: 'inline-block'
+        }
+    };
+
     return (
         <>
             <Navbar />
@@ -544,13 +586,22 @@ function Analysis() {
                                         </select>
                                         <div className="mb-3">
                                             <div className="divider">OR</div>
-                                            <input 
-                                                type="file" 
-                                                accept=".zip"
-                                                onChange={(e) => handleZipUpload(e, true)}
-                                                className="form-control"
-                                                disabled={selectedRun1}
-                                            />
+                                            <div className="upload-container">
+                                                <input 
+                                                    type="file" 
+                                                    accept=".zip"
+                                                    onChange={(e) => handleZipUpload(e, true)}
+                                                    className="form-control"
+                                                    disabled={selectedRun1}
+                                                />
+                                                {selectedFileName1 && (
+                                                    <div className="selected-file mt-2">
+                                                        <span className="badge bg-info text-dark">
+                                                            <i className="bi bi-file-earmark-zip"></i> {selectedFileName1}
+                                                        </span>
+                                                    </div>
+                                                )}
+                                            </div>
                                         </div>
                                     </div>
                                     <div className="col-md-6">
@@ -579,13 +630,22 @@ function Analysis() {
                                         </select>
                                         <div className="mb-3">
                                             <div className="divider">OR</div>
-                                            <input 
-                                                type="file" 
-                                                accept=".zip"
-                                                onChange={(e) => handleZipUpload(e, false)}
-                                                className="form-control"
-                                                disabled={selectedRun2}
-                                            />
+                                            <div className="upload-container">
+                                                <input 
+                                                    type="file" 
+                                                    accept=".zip"
+                                                    onChange={(e) => handleZipUpload(e, false)}
+                                                    className="form-control"
+                                                    disabled={selectedRun2}
+                                                />
+                                                {selectedFileName2 && (
+                                                    <div className="selected-file mt-2">
+                                                        <span className="badge bg-info text-dark">
+                                                            <i className="bi bi-file-earmark-zip"></i> {selectedFileName2}
+                                                        </span>
+                                                    </div>
+                                                )}
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
