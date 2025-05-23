@@ -1854,6 +1854,14 @@ function Dashboard() {
                                             >
                                                 <i className="bi bi-gear me-1"></i> Configurations
                                             </button>
+                                            <a 
+                                                href="/analysis" 
+                                                target="_blank" 
+                                                rel="noopener noreferrer" 
+                                                className="btn btn-info text-white"
+                                            >
+                                                <i className="bi bi-graph-up me-1"></i> Analysis
+                                            </a>
                                         </div>
                                     </div>
                                 </div>

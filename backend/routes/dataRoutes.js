@@ -9,6 +9,120 @@ const { summarizeAppFromFile, getLatestLogFile } = require('../ai-summary');
 const { updateTestStatus, getTestStatus, getAllTestStatuses } = require('../controllers/testStatusController');
 const { cleanupOldData } = require('../cron/cleanupJob');
 
+const multer = require('multer');
+const extract = require('extract-zip');
+
+// Configure multer for ZIP file uploads
+const storage = multer.diskStorage({
+    destination: function (req, file, cb) {
+        const uploadDir = path.join(process.cwd(), 'temp', 'uploads');
+        // Ensure the directory exists
+        fs.mkdirSync(uploadDir, { recursive: true });
+        cb(null, uploadDir);
+    },
+    filename: function (req, file, cb) {
+        cb(null, `${Date.now()}-${file.originalname}`);
+    }
+});
+
+const upload = multer({ 
+    storage: storage,
+    fileFilter: (req, file, cb) => {
+        if (file.mimetype === 'application/zip' || file.originalname.endsWith('.zip')) {
+            cb(null, true);
+        } else {
+            cb(new Error('Only ZIP files are allowed'));
+        }
+    },
+    limits: {
+        fileSize: 50 * 1024 * 1024 // 50MB limit
+    }
+});
+
+// Add endpoint for uploading and processing ZIP files
+router.post('/analysis/upload-zip', upload.single('zipFile'), async (req, res) => {
+    try {
+        if (!req.file) {
+            console.error('No file uploaded');
+            return res.status(400).json({ success: false, error: 'No file uploaded' });
+        }
+
+        console.log('File uploaded successfully:', req.file);
+        const zipFile = req.file;
+        const extractPath = path.join(process.cwd(), 'temp', 'extracts', path.basename(zipFile.path, '.zip'));
+
+        // Create extract directory
+        fs.mkdirSync(extractPath, { recursive: true });
+        console.log('Created extract directory:', extractPath);
+
+        try {
+            // Extract the ZIP file
+            await extract(zipFile.path, { dir: extractPath });
+            console.log('ZIP file extracted successfully');
+
+            // Read the mongo_data/all_data.json file
+            const dataPath = path.join(extractPath, 'mongo_data', 'all_data.json');
+            console.log('Looking for data file at:', dataPath);
+
+            if (!fs.existsSync(dataPath)) {
+                throw new Error(`Data file not found at ${dataPath}`);
+            }
+
+            const fileContent = fs.readFileSync(dataPath, 'utf8');
+            console.log('Read data file successfully');
+
+            let allData;
+            try {
+                allData = JSON.parse(fileContent);
+                console.log('Parsed JSON data successfully');
+            } catch (parseError) {
+                console.error('Error parsing JSON:', parseError);
+                throw new Error('Invalid JSON format in data file');
+            }
+
+            if (!allData.runs || !Array.isArray(allData.runs)) {
+                throw new Error('Invalid data format: missing runs array');
+            }
+
+            // Clean up
+            try {
+                fs.unlinkSync(zipFile.path);
+                fs.rmSync(extractPath, { recursive: true });
+                console.log('Cleaned up temporary files');
+            } catch (cleanupError) {
+                console.error('Error during cleanup:', cleanupError);
+                // Continue despite cleanup errors
+            }
+
+            res.json({
+                success: true,
+                runId: allData.runs[0]?.runId || 'Unknown Run',
+                runData: allData.runs || []
+            });
+        } catch (processingError) {
+            // Clean up on processing error
+            try {
+                if (fs.existsSync(zipFile.path)) {
+                    fs.unlinkSync(zipFile.path);
+                }
+                if (fs.existsSync(extractPath)) {
+                    fs.rmSync(extractPath, { recursive: true });
+                }
+            } catch (cleanupError) {
+                console.error('Error during error cleanup:', cleanupError);
+            }
+            throw processingError;
+        }
+    } catch (error) {
+        console.error('Error processing ZIP file:', error);
+        res.status(500).json({ 
+            success: false, 
+            error: 'Failed to process ZIP file',
+            details: error.message
+        });
+    }
+});
+
 // Test Status routes
 router.post('/test-status', updateTestStatus);
 router.get('/test-status/:runId', getTestStatus);
@@ -851,7 +965,7 @@ router.delete('/runs/all', async (req, res) => {
             product: product.toLowerCase(),
             runId: { $nin: permanentRunIds }
         });
-
+        
         // Get all runs for this product that should be deleted
         const runsToDelete = await Run.find({
             product: product.toLowerCase(),
@@ -867,12 +981,12 @@ router.delete('/runs/all', async (req, res) => {
             try {
                 // Delete screenshot directory
                 const screenshotDir = path.join(parentDirectory, 'frontend/public/images', run.runId);
-                if (fs.existsSync(screenshotDir)) {
+            if (fs.existsSync(screenshotDir)) {
                     fs.rmSync(screenshotDir, { recursive: true });
                     console.log(`Deleted screenshot directory: ${screenshotDir}`);
                     deletedScreenshotDirs++;
-                }
-
+        }
+        
                 // Delete log directory
                 const logDir = path.join(parentDirectory, 'logs', run.runId);
                 if (fs.existsSync(logDir)) {
@@ -885,7 +999,7 @@ router.delete('/runs/all', async (req, res) => {
                 // Continue with other runs even if one fails
             }
         }
-
+        
         res.json({ 
             success: true, 
             message: `All non-permanent runs for product ${product} deleted successfully`,
