@@ -942,14 +942,8 @@ router.get('/download-report/:runId', async (req, res) => {
         const parentDirectory = path.resolve(process.cwd());
         const screenshotDir = path.join(parentDirectory, 'frontend/public/images', runId);
         const logDir = path.join(parentDirectory, 'logs', runId);
-        console.log(`Downlaod-report : logDir directory: ${logDir}`);
-        console.log(`Downlaod-report : Screenshot directory: ${screenshotDir}`);
-        if (!fs.existsSync(screenshotDir) && !fs.existsSync(logDir)) {
-            return res.status(404).json({ 
-                success: false, 
-                error: 'No data found for this run ID.' 
-            });
-        }
+        console.log(`Download-report : logDir directory: ${logDir}`);
+        console.log(`Download-report : Screenshot directory: ${screenshotDir}`);
         
         // Create a temporary zip file
         const archiver = require('archiver');
@@ -1007,24 +1001,50 @@ router.get('/download-report/:runId', async (req, res) => {
             archive.directory(logDir, 'logs');
         }
         
-        // Add run data from MongoDB as JSON
+        // Create a data directory in the zip for all MongoDB data
+        const mongoData = {};
+        
+        // Add run data from MongoDB
         const runData = await Run.find({ runId }).lean();
         if (runData.length > 0) {
-            archive.append(JSON.stringify(runData, null, 2), { name: 'run_data.json' });
+            mongoData.runs = runData;
         }
 
-        // Add dashboard_data.json (the same as /api/runs?runId=...&product=...)
-        let product = productQuery;
-        if (!product && runData.length > 0) {
-            product = runData[0].product;
+        // Add exceptions data
+        const ExceptionData = require('../models/ExceptionData');
+        const exceptionData = await ExceptionData.findOne({ runId }).lean();
+        if (exceptionData) {
+            mongoData.exceptions = exceptionData;
         }
-        let dashboardData = [];
-        if (product) {
-            dashboardData = await Run.find({ runId, product: product.toLowerCase() }).sort({ timestamp: -1 }).lean();
-        } else {
-            dashboardData = await Run.find({ runId }).sort({ timestamp: -1 }).lean();
+
+        // Add start times data
+        const StartTimes = require('../models/StartTimes');
+        const startTimesData = await StartTimes.findOne({ runId }).lean();
+        if (startTimesData) {
+            mongoData.startTimes = startTimesData;
         }
-        archive.append(JSON.stringify(dashboardData, null, 2), { name: 'dashboard_data.json' });
+
+        // Add test status data
+        const TestStatus = require('../models/TestStatus');
+        const testStatusData = await TestStatus.findOne({ runId }).lean();
+        if (testStatusData) {
+            mongoData.testStatus = testStatusData;
+        }
+
+        // Add screenshots data
+        const Screenshot = require('../models/Screenshot');
+        const screenshotsData = await Screenshot.find({ runId }).lean();
+        if (screenshotsData.length > 0) {
+            mongoData.screenshots = screenshotsData;
+        }
+
+        // Add all MongoDB data as a single JSON file
+        archive.append(JSON.stringify(mongoData, null, 2), { name: 'mongo_data/all_data.json' });
+
+        // Also add individual JSON files for each data type for easier access
+        Object.entries(mongoData).forEach(([key, value]) => {
+            archive.append(JSON.stringify(value, null, 2), { name: `mongo_data/${key}.json` });
+        });
         
         // Finalize the archive
         archive.finalize();
