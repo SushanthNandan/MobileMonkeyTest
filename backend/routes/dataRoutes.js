@@ -107,12 +107,15 @@ router.post('/analysis/upload-zip', upload.single('zipFile'), async (req, res) =
                 throw new Error('Invalid data format: missing runs array');
             }
 
-            // Update screenshot paths to point to the new location
+            // Update screenshot paths and ensure consistent ordering
             if (allData.runs) {
-                allData.runs = allData.runs.map(run => ({
-                    ...run,
-                    screenshotPath: `images/${sessionId}/${path.basename(run.screenshotPath)}`
-                }));
+                // Sort runs by timestamp in ascending order (oldest to newest)
+                allData.runs = allData.runs
+                    .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
+                    .map(run => ({
+                        ...run,
+                        screenshotPath: `images/${sessionId}/${path.basename(run.screenshotPath)}`
+                    }));
             }
 
             // Clean up temporary files

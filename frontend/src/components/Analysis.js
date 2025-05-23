@@ -60,6 +60,7 @@ function Analysis() {
     const [startTimes2, setStartTimes2] = useState(null);
     const [exceptions1, setExceptions1] = useState([]);
     const [exceptions2, setExceptions2] = useState([]);
+    const [hoveredScreenshots, setHoveredScreenshots] = useState({ run1: null, run2: null });
 
     // Define consistent colors for each run
     const run1Colors = {
@@ -108,12 +109,14 @@ function Analysis() {
     // Main chart data for both runs
     const getMainChartData = (data, label) => {
         const colors = label === 'Run 1' ? run1Colors : run2Colors;
+        // Ensure data is in chronological order (oldest to newest)
+        const sortedData = [...data].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
         return {
-            labels: [...data].reverse().map((item) => getISTTimeForChart(item.timestamp)),
+            labels: sortedData.map((item) => getISTTimeForChart(item.timestamp)),
             datasets: [
                 {
                     label: `${label} - CPU Usage`,
-                    data: [...data].reverse().map((item) => parseFloat(item.cpu)),
+                    data: sortedData.map((item) => parseFloat(item.cpu)),
                     borderColor: colors.primary,
                     backgroundColor: colors.primary.replace('1)', '0.2)'),
                     fill: true,
@@ -121,7 +124,7 @@ function Analysis() {
                 },
                 {
                     label: `${label} - Memory Usage (MB)`,
-                    data: [...data].reverse().map((item) => parseFloat(item.memory)),
+                    data: sortedData.map((item) => parseFloat(item.memory)),
                     borderColor: colors.secondary,
                     backgroundColor: colors.secondary.replace('0.7)', '0.2)'),
                     fill: true,
@@ -129,7 +132,7 @@ function Analysis() {
                 },
                 {
                     label: `${label} - Frame Rate (FPS)`,
-                    data: [...data].reverse().map((item) => parseFloat(item.frameRate)),
+                    data: sortedData.map((item) => parseFloat(item.frameRate)),
                     borderColor: colors.tertiary,
                     backgroundColor: colors.tertiary.replace('0.4)', '0.2)'),
                     fill: true,
@@ -142,12 +145,14 @@ function Analysis() {
     // Network chart data for both runs
     const getNetworkChartData = (data, label) => {
         const colors = label === 'Run 1' ? run1Colors : run2Colors;
+        // Ensure data is in chronological order (oldest to newest)
+        const sortedData = [...data].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
         return {
-            labels: [...data].reverse().map((item) => getISTTimeForChart(item.timestamp)),
+            labels: sortedData.map((item) => getISTTimeForChart(item.timestamp)),
             datasets: [
                 {
                     label: `${label} - Network Rx (KB)`,
-                    data: [...data].reverse().map((item) => {
+                    data: sortedData.map((item) => {
                         if (item.networkRx && item.networkRx !== 'N/A') {
                             const val = parseFloat(item.networkRx.toString().replace(' KB', ''));
                             return isNaN(val) ? null : val;
@@ -161,7 +166,7 @@ function Analysis() {
                 },
                 {
                     label: `${label} - Network Tx (KB)`,
-                    data: [...data].reverse().map((item) => {
+                    data: sortedData.map((item) => {
                         if (item.networkTx && item.networkTx !== 'N/A') {
                             const val = parseFloat(item.networkTx.toString().replace(' KB', ''));
                             return isNaN(val) ? null : val;
@@ -180,12 +185,14 @@ function Analysis() {
     // Battery chart data for both runs
     const getBatteryChartData = (data, label) => {
         const colors = label === 'Run 1' ? run1Colors : run2Colors;
+        // Ensure data is in chronological order (oldest to newest)
+        const sortedData = [...data].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
         return {
-            labels: [...data].reverse().map((item) => getISTTimeForChart(item.timestamp)),
+            labels: sortedData.map((item) => getISTTimeForChart(item.timestamp)),
             datasets: [
                 {
                     label: `${label} - Battery Level (%)`,
-                    data: [...data].reverse().map((item) => parseFloat(item.batteryLevel)),
+                    data: sortedData.map((item) => parseFloat(item.batteryLevel)),
                     borderColor: colors.primary,
                     backgroundColor: colors.primary.replace('1)', '0.2)'),
                     fill: true,
@@ -193,7 +200,7 @@ function Analysis() {
                 },
                 {
                     label: `${label} - Battery Temp (°C)`,
-                    data: [...data].reverse().map((item) => parseFloat(item.batteryTemp)),
+                    data: sortedData.map((item) => parseFloat(item.batteryTemp)),
                     borderColor: colors.secondary,
                     backgroundColor: colors.secondary.replace('0.7)', '0.2)'),
                     fill: true,
@@ -413,12 +420,36 @@ function Analysis() {
                 callbacks: {
                     label: function(context) {
                         const index = context.dataIndex;
-                        // Update hovered chart index based on the run
-                        if (context.dataset.label.startsWith('Run 1')) {
-                            handleChartHover(index, true);
-                        } else if (context.dataset.label.startsWith('Run 2')) {
-                            handleChartHover(index, false);
+                        // Get sorted data for both runs
+                        const sortedRun1 = run1Data ? [...run1Data].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)) : null;
+                        const sortedRun2 = run2Data ? [...run2Data].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)) : null;
+
+                        // Update both screenshots based on the hovered index
+                        let run1Screenshot = null;
+                        let run2Screenshot = null;
+
+                        if (sortedRun1 && index < sortedRun1.length) {
+                            const item = sortedRun1[index];
+                            run1Screenshot = uploadedZip1 
+                                ? `${config.staticUrl}/${item.screenshotPath}`
+                                : `${config.staticUrl}/images/${selectedRun1}/${item.screenshotPath.split('/').pop()}`;
                         }
+
+                        if (sortedRun2 && index < sortedRun2.length) {
+                            const item = sortedRun2[index];
+                            run2Screenshot = uploadedZip2
+                                ? `${config.staticUrl}/${item.screenshotPath}`
+                                : `${config.staticUrl}/images/${selectedRun2}/${item.screenshotPath.split('/').pop()}`;
+                        }
+
+                        setHoveredScreenshots({
+                            run1: run1Screenshot,
+                            run2: run2Screenshot
+                        });
+
+                        // Update chart indices for timeline highlighting
+                        handleChartHover(index, context.dataset.label.startsWith('Run 1'));
+
                         let label = context.dataset.label || '';
                         if (label) {
                             label += ': ';
@@ -450,7 +481,29 @@ function Analysis() {
             mode: 'nearest',
             axis: 'x',
             intersect: false
+        },
+        onHover: (event, elements, chart) => {
+            if (!elements.length) {
+                setHoveredScreenshots({ run1: null, run2: null });
+                setHoveredChartIndex1(null);
+                setHoveredChartIndex2(null);
+            }
         }
+    };
+
+    // Add CSS for hover preview
+    const hoverPreviewStyle = {
+        position: 'fixed',
+        top: '50%',
+        transform: 'translateY(-50%)',
+        zIndex: 1000,
+        display: 'flex',
+        gap: '20px',
+        padding: '10px',
+        backgroundColor: 'rgba(255, 255, 255, 0.95)',
+        boxShadow: '0 0 10px rgba(0, 0, 0, 0.2)',
+        borderRadius: '8px',
+        pointerEvents: 'none'
     };
 
     return (
@@ -570,36 +623,36 @@ function Analysis() {
                                         <div className="mb-4">
                                             <h6 className="text-center mb-3">Run 1 Screenshots</h6>
                                             <div className="screenshot-timeline">
-                                                {run1Data && run1Data.map((item, index) => {
-                                                    let screenshotPath;
-                                                    if (uploadedZip1) {
-                                                        // For uploaded ZIP, screenshots are now in frontend/public/images/[sessionId]
-                                                        screenshotPath = `${config.staticUrl}/${item.screenshotPath}`;
-                                                    } else {
-                                                        // For selected runs, construct the full URL with config.staticUrl
-                                                        const filename = item.screenshotPath.split('/').pop();
-                                                        screenshotPath = `${config.staticUrl}/images/${selectedRun1}/${filename}`;
-                                                    }
-                                                    return (
-                                                        <div 
-                                                            key={`ss1-${index}`}
-                                                            className={`screenshot-thumbnail ${hoveredChartIndex1 === index ? 'active' : ''}`}
-                                                            onMouseEnter={() => handleScreenshotHover(index, true)}
-                                                            onMouseLeave={() => handleScreenshotHover(null, true)}
-                                                        >
-                                                            <img 
-                                                                src={screenshotPath}
-                                                                alt={`Screenshot ${index + 1}`}
-                                                                className="img-fluid"
-                                                                onError={(e) => {
-                                                                    console.error('Failed to load image:', screenshotPath);
-                                                                    e.target.style.display = 'none';
-                                                                }}
-                                                            />
-                                                            <div className="timestamp">{new Date(item.timestamp).toLocaleTimeString()}</div>
-                                                        </div>
-                                                    );
-                                                })}
+                                                {run1Data && [...run1Data]
+                                                    .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
+                                                    .map((item, index) => {
+                                                        let screenshotPath;
+                                                        if (uploadedZip1) {
+                                                            screenshotPath = `${config.staticUrl}/${item.screenshotPath}`;
+                                                        } else {
+                                                            const filename = item.screenshotPath.split('/').pop();
+                                                            screenshotPath = `${config.staticUrl}/images/${selectedRun1}/${filename}`;
+                                                        }
+                                                        return (
+                                                            <div 
+                                                                key={`ss1-${index}`}
+                                                                className={`screenshot-thumbnail ${hoveredChartIndex1 === index ? 'active' : ''}`}
+                                                                onMouseEnter={() => handleScreenshotHover(index, true)}
+                                                                onMouseLeave={() => handleScreenshotHover(null, true)}
+                                                            >
+                                                                <img 
+                                                                    src={screenshotPath}
+                                                                    alt={`Screenshot ${index + 1}`}
+                                                                    className="img-fluid"
+                                                                    onError={(e) => {
+                                                                        console.error('Failed to load image:', screenshotPath);
+                                                                        e.target.style.display = 'none';
+                                                                    }}
+                                                                />
+                                                                <div className="timestamp">{new Date(item.timestamp).toLocaleTimeString()}</div>
+                                                            </div>
+                                                        );
+                                                    })}
                                             </div>
                                         </div>
 
@@ -607,36 +660,36 @@ function Analysis() {
                                         <div>
                                             <h6 className="text-center mb-3">Run 2 Screenshots</h6>
                                             <div className="screenshot-timeline">
-                                                {run2Data && run2Data.map((item, index) => {
-                                                    let screenshotPath;
-                                                    if (uploadedZip2) {
-                                                        // For uploaded ZIP, screenshots are now in frontend/public/images/[sessionId]
-                                                        screenshotPath = `${config.staticUrl}/${item.screenshotPath}`;
-                                                    } else {
-                                                        // For selected runs, construct the full URL with config.staticUrl
-                                                        const filename = item.screenshotPath.split('/').pop();
-                                                        screenshotPath = `${config.staticUrl}/images/${selectedRun2}/${filename}`;
-                                                    }
-                                                    return (
-                                                        <div 
-                                                            key={`ss2-${index}`}
-                                                            className={`screenshot-thumbnail ${hoveredChartIndex2 === index ? 'active' : ''}`}
-                                                            onMouseEnter={() => handleScreenshotHover(index, false)}
-                                                            onMouseLeave={() => handleScreenshotHover(null, false)}
-                                                        >
-                                                            <img 
-                                                                src={screenshotPath}
-                                                                alt={`Screenshot ${index + 1}`}
-                                                                className="img-fluid"
-                                                                onError={(e) => {
-                                                                    console.error('Failed to load image:', screenshotPath);
-                                                                    e.target.style.display = 'none';
-                                                                }}
-                                                            />
-                                                            <div className="timestamp">{new Date(item.timestamp).toLocaleTimeString()}</div>
-                                                        </div>
-                                                    );
-                                                })}
+                                                {run2Data && [...run2Data]
+                                                    .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
+                                                    .map((item, index) => {
+                                                        let screenshotPath;
+                                                        if (uploadedZip2) {
+                                                            screenshotPath = `${config.staticUrl}/${item.screenshotPath}`;
+                                                        } else {
+                                                            const filename = item.screenshotPath.split('/').pop();
+                                                            screenshotPath = `${config.staticUrl}/images/${selectedRun2}/${filename}`;
+                                                        }
+                                                        return (
+                                                            <div 
+                                                                key={`ss2-${index}`}
+                                                                className={`screenshot-thumbnail ${hoveredChartIndex2 === index ? 'active' : ''}`}
+                                                                onMouseEnter={() => handleScreenshotHover(index, false)}
+                                                                onMouseLeave={() => handleScreenshotHover(null, false)}
+                                                            >
+                                                                <img 
+                                                                    src={screenshotPath}
+                                                                    alt={`Screenshot ${index + 1}`}
+                                                                    className="img-fluid"
+                                                                    onError={(e) => {
+                                                                        console.error('Failed to load image:', screenshotPath);
+                                                                        e.target.style.display = 'none';
+                                                                    }}
+                                                                />
+                                                                <div className="timestamp">{new Date(item.timestamp).toLocaleTimeString()}</div>
+                                                            </div>
+                                                        );
+                                                    })}
                                             </div>
                                         </div>
                                     </div>
@@ -647,7 +700,14 @@ function Analysis() {
                         <div className="row mb-4">
                             <div className="col-12">
                                 <h3>Performance Charts</h3>
-                                <div className="chart-container mb-4">
+                                <div 
+                                    className="chart-container mb-4" 
+                                    onMouseLeave={() => {
+                                        setHoveredScreenshots({ run1: null, run2: null });
+                                        setHoveredChartIndex1(null);
+                                        setHoveredChartIndex2(null);
+                                    }}
+                                >
                                     <h5>CPU, Memory & Frame Rate</h5>
                                     <Line 
                                         data={{
@@ -661,7 +721,14 @@ function Analysis() {
                                     />
                                 </div>
 
-                                <div className="chart-container mb-4">
+                                <div 
+                                    className="chart-container mb-4"
+                                    onMouseLeave={() => {
+                                        setHoveredScreenshots({ run1: null, run2: null });
+                                        setHoveredChartIndex1(null);
+                                        setHoveredChartIndex2(null);
+                                    }}
+                                >
                                     <h5>Battery Metrics</h5>
                                     <Line 
                                         data={{
@@ -675,7 +742,14 @@ function Analysis() {
                                     />
                                 </div>
 
-                                <div className="chart-container mb-4">
+                                <div 
+                                    className="chart-container mb-4"
+                                    onMouseLeave={() => {
+                                        setHoveredScreenshots({ run1: null, run2: null });
+                                        setHoveredChartIndex1(null);
+                                        setHoveredChartIndex2(null);
+                                    }}
+                                >
                                     <h5>Network Usage</h5>
                                     <Line 
                                         data={{
@@ -919,6 +993,35 @@ function Analysis() {
                             </div>
                         </div>
                     </>
+                )}
+
+                {(hoveredScreenshots.run1 || hoveredScreenshots.run2) && (
+                    <div style={{
+                        ...hoverPreviewStyle,
+                        left: '50%',
+                        transform: 'translate(-50%, -50%)'
+                    }}>
+                        {hoveredScreenshots.run1 && (
+                            <div>
+                                <h6 className="text-center mb-2" style={{ color: run1Colors.primary }}>Run 1</h6>
+                                <img 
+                                    src={hoveredScreenshots.run1}
+                                    alt="Run 1 Preview"
+                                    style={{ maxHeight: '300px', maxWidth: '300px', objectFit: 'contain' }}
+                                />
+                            </div>
+                        )}
+                        {hoveredScreenshots.run2 && (
+                            <div>
+                                <h6 className="text-center mb-2" style={{ color: run2Colors.primary }}>Run 2</h6>
+                                <img 
+                                    src={hoveredScreenshots.run2}
+                                    alt="Run 2 Preview"
+                                    style={{ maxHeight: '300px', maxWidth: '300px', objectFit: 'contain' }}
+                                />
+                            </div>
+                        )}
+                    </div>
                 )}
             </div>
         </>
