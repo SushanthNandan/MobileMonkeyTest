@@ -1,4 +1,4 @@
-const { execCmd } = require('./adbUtils');
+const { execCmd,spawnCmd } = require('./adbUtils');
 const { log, monkeyLogs } = require('./logger');
 const { delay } = require('./systemUtils');
 const fs = require('fs');
@@ -34,21 +34,35 @@ const buildMonkeyCommand = (packageName, product,deviceId) => {
     // Get the configuration for the specified product or default
     const config = getMonkeyConfig(product || 'default');
     
-    const eventCount = config['event-count'];
-    // Build command options from configuration
-    const options = Object.entries(config)
-        .map(([key, value]) => {
-            if(key === 'seed'){
-                return `-s ${value}`;
-            }else if(key === 'event-count'){
-                return ;
-            }else{
-                return `--${key} ${value}`;
-            }
-        })
-        .join(' ');
+ 
+    const args = ['-s', deviceId, 'shell', 'monkey'];
+
+    if (packageName) {
+        args.push('-p', packageName);
+    }
+
+
+    if (config['seed']) {
+        args.push('-s', config['seed']);
+    }
+
+
+    if (config['throttle']) {
+        args.push('--throttle', config['throttle']);
+    }
+
     
-    return `adb -s ${deviceId} shell monkey -p ${packageName}  ${options} -v -v ${eventCount}`;
+    for (const [key, value] of Object.entries(config)) {
+        if (key.startsWith('pct-')) {
+            args.push(`--${key}`, value);
+        }
+    }
+
+    if (config['event-count']) {
+        args.push('-v -v', config['event-count']);
+    }
+
+    return args;
 };
 
 async function startMonkey(packageName, product,deviceId) {
@@ -71,8 +85,9 @@ async function startMonkey(packageName, product,deviceId) {
         const cmd = buildMonkeyCommand(packageName, product.toLowerCase(),deviceId);
         monkeyLogs(`[MonkeyController] Running command: ${cmd}`);
         
-        // Execute the monkey command
-        await execCmd(cmd);
+        // Execute the monkey comman
+        monkeyProcess = spawnCmd('adb', cmd);
+        monkeyProcess.stdout.on('data', data => monkeyLogs(`[Monkey] ${data}`));
         
         isRunning = true;
         log('[MonkeyController] Monkey started.');
@@ -88,6 +103,7 @@ async function stopMonkey(deviceId) {
     log('[MonkeyController] Stopping Monkey...');
     monkeyLogs('[MonkeyController] Stopping Monkey...');
     await execCmd(`adb -s ${deviceId} shell kill $(adb -s ${deviceId} shell ps -ef | grep monkey | awk '{print $2}')`);
+    isRunning = false;
    // if (monkeyProcess) monkeyProcess.kill();
     await delay(30000);
 }

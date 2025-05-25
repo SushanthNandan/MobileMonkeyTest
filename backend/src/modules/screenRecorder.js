@@ -83,7 +83,7 @@ async function startRecording(deviceId, runId, timeLimit = 3) {
         // Return the path where the recording will be saved
         return outputFilename;
     } catch (error) {
-        console.error(`Failed to start screen recording: ${error.message}`);
+        console.error(`[ScreenRecorder] Failed to start screen recording: ${error.message}`);
         throw error;
     }
 }
