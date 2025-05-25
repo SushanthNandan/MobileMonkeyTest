@@ -1695,6 +1695,14 @@ function Dashboard() {
         }
     };
 
+    // Add helper function to format milliseconds
+    const formatMilliseconds = (ms) => {
+        if (!ms || ms === 'N/A') return 'N/A';
+        const seconds = Math.floor(ms / 1000);
+        const milliseconds = ms % 1000;
+        return `${seconds}.${milliseconds.toString().padStart(3, '0')}s`;
+    };
+
     return (
         <>
             <Navbar />

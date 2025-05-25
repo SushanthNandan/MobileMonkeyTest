@@ -613,6 +613,14 @@ function Analysis() {
         }
     };
 
+    // Add helper function to format milliseconds
+    const formatMilliseconds = (ms) => {
+        if (!ms || ms === 'N/A') return 'N/A';
+        const seconds = Math.floor(ms / 1000);
+        const milliseconds = ms % 1000;
+        return `${seconds}.${milliseconds.toString().padStart(3, '0')}s`;
+    };
+
     return (
         <>
             <Navbar />
@@ -1011,20 +1019,20 @@ function Analysis() {
                                                 <thead className="table-dark">
                                                     <tr>
                                                         <th></th>
-                                                        <th>Total Time (ms)</th>
-                                                        <th>Wait Time (ms)</th>
+                                                        <th>Total Time</th>
+                                                        <th>Wait Time</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody>
                                                     <tr>
                                                         <td><strong>Cold Start</strong></td>
-                                                        <td>{startTimes1?.coldStartTime?.total || 'N/A'}</td>
-                                                        <td>{startTimes1?.coldStartTime?.wait || 'N/A'}</td>
+                                                        <td>{formatMilliseconds(startTimes1?.coldStartTime?.total)}</td>
+                                                        <td>{formatMilliseconds(startTimes1?.coldStartTime?.wait)}</td>
                                                     </tr>
                                                     <tr>
                                                         <td><strong>Warm Start</strong></td>
-                                                        <td>{startTimes1?.warmStartTime?.total || 'N/A'}</td>
-                                                        <td>{startTimes1?.warmStartTime?.wait || 'N/A'}</td>
+                                                        <td>{formatMilliseconds(startTimes1?.warmStartTime?.total)}</td>
+                                                        <td>{formatMilliseconds(startTimes1?.warmStartTime?.wait)}</td>
                                                     </tr>
                                                 </tbody>
                                             </table>
@@ -1043,20 +1051,20 @@ function Analysis() {
                                                 <thead className="table-dark">
                                                     <tr>
                                                         <th></th>
-                                                        <th>Total Time (ms)</th>
-                                                        <th>Wait Time (ms)</th>
+                                                        <th>Total Time</th>
+                                                        <th>Wait Time</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody>
                                                     <tr>
                                                         <td><strong>Cold Start</strong></td>
-                                                        <td>{startTimes2?.coldStartTime?.total || 'N/A'}</td>
-                                                        <td>{startTimes2?.coldStartTime?.wait || 'N/A'}</td>
+                                                        <td>{formatMilliseconds(startTimes2?.coldStartTime?.total)}</td>
+                                                        <td>{formatMilliseconds(startTimes2?.coldStartTime?.wait)}</td>
                                                     </tr>
                                                     <tr>
                                                         <td><strong>Warm Start</strong></td>
-                                                        <td>{startTimes2?.warmStartTime?.total || 'N/A'}</td>
-                                                        <td>{startTimes2?.warmStartTime?.wait || 'N/A'}</td>
+                                                        <td>{formatMilliseconds(startTimes2?.warmStartTime?.total)}</td>
+                                                        <td>{formatMilliseconds(startTimes2?.warmStartTime?.wait)}</td>
                                                     </tr>
                                                 </tbody>
                                             </table>
