@@ -36,6 +36,7 @@ function loadAppConfig() {
     const appFlag = args.find(arg => arg.startsWith('--app=')) || '--app=my11circle-prod';
     const selectedApp = appFlag.split('=')[1];
 
+    console.log('[AppConfigLoader] Selected App: ',selectedApp);
     // Validate the selected app
     if (!appConfigs[selectedApp]) {
         console.error(`[AppConfigLoader] Invalid app flag: ${selectedApp}. Available options are: ${Object.keys(appConfigs).join(', ')}`);
@@ -46,12 +47,12 @@ function loadAppConfig() {
     const deviceFlag = args.find(arg => arg.startsWith('--device-id='));
     const deviceId = deviceFlag ? deviceFlag.split('=')[1] : null;
 
+    console.log('[AppConfigLoader] Device ID: ',deviceId);
     // Get APK name from command line
     const apkArg = args.find(arg => arg.startsWith('--APK_NAME='));
     const apk = apkArg ? apkArg.split('=')[1] : null;
-    if (apk) {
-        console.log(`[AppConfigLoader] Using APK: ${apk}`);
-    }
+    console.log(`[AppConfigLoader] Using APK: ${apk}`);
+
 
     // Get API URL from command line or use default
     const apiUrlArg = args.find(arg => arg.startsWith('--api-url='));
@@ -63,10 +64,10 @@ function loadAppConfig() {
             // Validate URL format
             new URL(urlValue);
             API_URL = urlValue;
-            console.log(`Using provided API URL: ${API_URL}`);
+            console.log(`[AppConfigLoader] Using provided API URL: ${API_URL}`);
         } catch (error) {
-            console.error(`Invalid API URL format: ${urlValue}`);
-            console.warn(`Falling back to default URL: ${API_URL}`);
+            console.error(`[AppConfigLoader] Invalid API URL format: ${urlValue}`);
+            console.warn(`[AppConfigLoader] Falling back to default URL: ${API_URL}`);
         }
     } else {
         console.log(`[AppConfigLoader] No API URL provided, using default: ${API_URL}`);
