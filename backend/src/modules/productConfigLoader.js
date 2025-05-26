@@ -9,7 +9,7 @@ const path = require('path');
 function loadProductConfig(product) {
   const configPath = path.join(__dirname, '../config/products', `${product}.json`);
   
-  console.log(`[ProductConfigLoader] Looking for product config at: ${configPath}  product : ${product}`);
+  //console.log(`[ProductConfigLoader] Looking for product config at: ${configPath}  product : ${product}`);
   
   try {
     if (!fs.existsSync(configPath)) {
@@ -22,10 +22,10 @@ function loadProductConfig(product) {
       };
     }
     
-    console.log(`[ProductConfigLoader] Found product config for ${product}`);
+    //console.log(`[ProductConfigLoader] Found product config for ${product}`);
     const configFile = fs.readFileSync(configPath, 'utf8');
     const config = JSON.parse(configFile);
-    console.log(`[ProductConfigLoader] Loaded config: ${JSON.stringify(config)}`);
+   // console.log(`[ProductConfigLoader] Loaded config: ${JSON.stringify(config)}`);
     return config;
   } catch (error) {
     console.error(`[ProductConfigLoader] Error loading product config for ${product}:`, error);

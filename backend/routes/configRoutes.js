@@ -8,9 +8,11 @@ const PRODUCT = process.env.PRODUCT || null;
 // Product-specific middleware for config routes
 const productFilterMiddleware = (req, res, next) => {
     if (PRODUCT) {
-        console.log(`[ConfigRoutes] Setting product filter: ${PRODUCT}`);
+        //console.log(`[ConfigRoutes] Setting product filter: ${PRODUCT}`);
         req.query.product = PRODUCT;
-        console.log(`[ConfigRoutes] Updated query:`, req.query);
+        //console.log(`[ConfigRoutes] Updated query:`, req.query);
+    }else{
+        console.log(`[ConfigRoutes] No product filter`);
     }
     next();
 };

@@ -8,9 +8,11 @@ const PRODUCT = process.env.PRODUCT || null;
 // Product-specific middleware for monkey routes
 const productFilterMiddleware = (req, res, next) => {
     if (PRODUCT) {
-        console.log(`[MonkeyRoutes] Setting product filter: ${PRODUCT}`);
+        //console.log(`[MonkeyRoutes] Setting product filter: ${PRODUCT}`);
         req.query.product = PRODUCT;
-        console.log(`[MonkeyRoutes] Updated query:`, req.query);
+        //console.log(`[MonkeyRoutes] Updated query:`, req.query);
+    }else{
+        console.log(`[MonkeyRoutes] No product filter`);
     }
     next();
 };

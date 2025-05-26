@@ -186,213 +186,6 @@ const resetStatusObjects = () => {
     };
 };
 
-/**
- * Run WebdriverIO test before starting Monkey
- */
-const runWdioTest = async (testData) => {
-    return new Promise((resolve, reject) => {
-        try {
-            // Load test metadata
-            const testMetadataPath = path.join(__dirname, '../../tests/wdio/test-metadata.json');
-            if (!fs.existsSync(testMetadataPath)) {
-                return reject(new Error('[MonkeyController] Test metadata file not found'));
-            }
-            
-            const testMetadata = JSON.parse(fs.readFileSync(testMetadataPath, 'utf8'));
-            
-            // Find the test
-            const test = testMetadata.tests.find(t => t.id === testData.testId);
-            if (!test) {
-                return reject(new Error(`[MonkeyController] Test with ID ${testData.testId} not found`));
-            }
-            
-            // Check if test file exists
-            const testFilePath = path.join(__dirname, '../../', test.path);
-            if (!fs.existsSync(testFilePath)) {
-                return reject(new Error(`[MonkeyController] Test file not found at ${test.path}`));
-            }
-            
-            console.log(`[MonkeyController] Running WebdriverIO test: ${test.name}`);
-            
-            // Set up APK path if needed
-            let env = { ...process.env };
-            let apkPath = null;
-            
-            if (testData.apkId) {
-                // Find APK file path
-                const apkDbPath = path.join(__dirname, '../../apks/apk_database.json');
-                if (fs.existsSync(apkDbPath)) {
-                    const apkDb = JSON.parse(fs.readFileSync(apkDbPath, 'utf8'));
-                    const apk = apkDb.find(a => a.id === testData.apkId);
-                    
-                    if (apk) {
-                        apkPath = apk.path;
-                        env.APK_PATH = apkPath;
-                        console.log(`Using APK for test: ${apk.name} (${apkPath})`);
-                    }
-                }
-            }
-            
-            // Get package name from app config
-            if (packageName) {
-                env.PACKAGE_NAME = packageName;
-            }
-            
-            // Set device ID if provided
-            if (testData.deviceId) {
-                env.DEVICE_ID = testData.deviceId;
-            }
-            
-            // Run the test using WebdriverIO directly
-            const wdioPath = path.join(__dirname, '../../node_modules/.bin/wdio');
-            const configPath = path.join(__dirname, '../../tests/wdio/wdio.conf.js');
-            
-            console.log(`[MonkeyController] Starting WebdriverIO with spec: ${testFilePath}`);
-            
-            // Add additional command line arguments if needed
-            const wdioArgs = [configPath, '--spec', testFilePath];
-            
-            // Log environment variables for debugging
-            console.log('Test environment variables:');
-            if (env.APK_PATH) console.log(`- APK_PATH: ${env.APK_PATH}`);
-            if (env.PACKAGE_NAME) console.log(`- PACKAGE_NAME: ${env.PACKAGE_NAME}`);
-            if (env.DEVICE_ID) console.log(`- DEVICE_ID: ${env.DEVICE_ID}`);
-            
-            const wdioProcess = spawn(wdioPath, wdioArgs, { 
-                env,
-                stdio: 'pipe'
-            });
-            
-            let output = '';
-            
-            wdioProcess.stdout.on('data', (data) => {
-                const dataStr = data.toString();
-                output += dataStr;
-                console.log(`[MonkeyController] WebdriverIO: ${dataStr}`);
-            });
-            
-            wdioProcess.stderr.on('data', (data) => {
-                const dataStr = data.toString();
-                output += dataStr;
-                console.error(`[MonkeyController] WebdriverIO error: ${dataStr}`);
-            });
-            
-            wdioProcess.on('close', (code) => {
-                console.log(`[MonkeyController] WebdriverIO test exited with code ${code}`);
-                
-                if (code === 0) {
-                    updateCurrentTestStatus({
-                        isRunning: false,
-                        type: 'wdio',
-                        testId: testData.testId,
-                        testName: test.name,
-                        endTime: new Date(),
-                        status: 'PASSED'
-                    });
-
-                    resolve({
-                        success: true,
-                        message: `Test "${test.name}" completed successfully`,
-                        test
-                    });
-                } else {
-                    updateCurrentTestStatus({
-                        isRunning: false,
-                        type: 'wdio',
-                        testId: testData.testId,
-                        testName: test.name,
-                        status: 'FAILED',
-                        endTime: new Date(),
-                        error: `WebdriverIO test failed with exit code ${code}`
-                    });
-
-                    updateCurrentMonkeyStatus({
-                        isRunning: false,
-                        status: 'FAILED',
-                        endTime: new Date(),
-                        error: `WebdriverIO test failed with exit code ${code}`
-                    });
-                    
-                    const crashInfo = {
-                        screen: 'WebdriverIO Test',
-                        crashText: `WebdriverIO test failed with exit code ${code}`,
-                        detectedKeywords: `WebdriverIO test failed with exit code ${code}`,
-                        screenshotPath: `WebdriverIO test failed with exit code ${code}`
-                    };
-
-                    updateTestStatus( 'FAILED', crashInfo);
-                }
-            });
-            
-            wdioProcess.on('error', (error) => {
-                console.error(`[MonkeyController] WebdriverIO process error: ${error.message}`);
-                updateCurrentTestStatus({
-                    isRunning: false,
-                    type: 'wdio',
-                    testId: testData.testId,
-                    testName: testData.testName || "Unknown Test",
-                    status: 'FAILED',
-                    error: error.message,
-                    endTime: new Date()
-                }
-            );
-                
-
-            updateCurrentMonkeyStatus({
-                isRunning: false,
-                status: 'FAILED',
-                error: `WebdriverIO test failed with exit code ${code}`,
-                endTime: new Date()
-            });
-
-           
-            const crashInfo = {
-                screen: 'WebdriverIO Test',
-                crashText: `WebdriverIO test failed with exit code ${code}`,
-                detectedKeywords: `WebdriverIO test failed with exit code ${code}`,
-                screenshotPath: `WebdriverIO test failed with exit code ${code}`
-            };
-
-            updateTestStatus( 'FAILED', crashInfo);
-
-            reject(error);
-            });
-        } catch (error) {
-            console.error('[MonkeyController] Error in test setup:', error);
-            updateCurrentTestStatus({
-                isRunning: false,
-                type: 'wdio',
-                testId: testData.testId,
-                testName: testData.testName || "Unknown Test",
-                status: 'FAILED',
-                error: error.message,
-                endTime: new Date()
-                }
-            );
-
-            updateCurrentMonkeyStatus({
-                isRunning: false,
-                status: 'FAILED',
-                error: `WebdriverIO test failed with exit code ${code}`,
-                endTime: new Date()
-            });
-
-             
-           
-            const crashInfo = {
-                screen: 'WebdriverIO Test',
-                crashText: `WebdriverIO test failed with exit code ${code}`,
-                detectedKeywords: `WebdriverIO test failed with exit code ${code}`,
-                screenshotPath: `WebdriverIO test failed with exit code ${code}`
-            };
-
-            updateTestStatus( 'FAILED', crashInfo);
-
-            
-            reject(error);
-        }
-    });
-};
 
 /**
  * Configure and start the monkey process
@@ -661,50 +454,6 @@ const startMonkey = async (req, res) => {
     );
 
     try {
-        // Run test if requested
-        if (runTest && testData && testData.testId) {
-            try {
-
-                console.log(`[MonkeyController] Running test ${testData.testId} before starting Monkey`);
-            
-                // Add device ID to test data
-                testData.deviceId = deviceId;
-                
-                // Update test status to running
-                await updateCurrentTestStatus(
-                    {
-                        isRunning: true,
-                        type: 'wdio',
-                        testId: testData.testId,
-                        testName: `WebDriverIO Test (${app})`,
-                        startTime: new Date(),
-                        status: 'RUNNING'
-                    }
-                );
-                
-                // Run the test
-                const testResult = await runWdioTest(testData);
-                console.log('[MonkeyController] Test completed successfully:', testResult);
-            } catch (error) {
-                console.error('[MonkeyController] Test failed:', error);
-                await updateCurrentTestStatus(
-                    {
-                        isRunning: false,
-                        type: 'wdio',
-                        testId: testData.testId,
-                        testName: `WebDriverIO Test (${app})`,
-                        status: 'WebdriverIO_FAILED'
-                    }
-                );
-                
-                return res.status(500).json({
-                    success: false,
-                    message: 'Test failed, Monkey not started',
-                    error: error.message
-                });
-            }
-        }
-        
         // Start the monkey process
         await configureAndStartMonkey(app, monkeyTimeout, deviceId, testData, frontendRunId);
         
@@ -754,7 +503,7 @@ const getMonkeyStatus = (req, res) => {
     } else if (currentRunId) {
         console.log(`[MonkeyController] Using runId from store: ${currentRunId}`);
     } else {
-        console.log('[MonkeyController] No runId available in status response');
+        //console.log('[MonkeyController] No runId available in status response');
     }
     
     res.json({
@@ -864,11 +613,11 @@ const stopMonkey = async (req, res) => {
  * List all connected Android devices
  */
 const listDevices = (req, res) => {
-    console.log(`[MonkeyController] Listing devices with query params:`, req.query);
+    //console.log(`[MonkeyController] Listing devices with query params:`, req.query);
     
     // Access the product property directly from the environment variable
     const product = process.env.PRODUCT || req.query.product;
-    console.log(`[MonkeyController] Using product: ${product || 'none'}`);
+    //console.log(`[MonkeyController] Using product: ${product || 'none'}`);
     
     exec('adb devices', (error, stdout, stderr) => {
         if (error) {
@@ -905,25 +654,25 @@ const listDevices = (req, res) => {
             }
         }
         
-        console.log(`[MonkeyController] All available devices: ${devices.join(', ') || 'none'}`);
+        //console.log(`[MonkeyController] All available devices: ${devices.join(', ') || 'none'}`);
 
         // Apply product filtering if a product is specified in query params
         if (product) {
-            console.log(`[MonkeyController] Filtering devices for product: ${product}`);
+            //console.log(`[MonkeyController] Filtering devices for product: ${product}`);
             
             try {
                 const productConfig = loadProductConfig(product);
-                console.log(`[MonkeyController] Product config loaded: ${JSON.stringify(productConfig)}`);
+                //console.log(`[MonkeyController] Product config loaded: ${JSON.stringify(productConfig)}`);
                 
                 // If there are allowed devices specified, filter the list
                 if (productConfig.allowedDevices && productConfig.allowedDevices.length > 0) {
-                    console.log(`[MonkeyController] Allowed devices for ${product}: ${productConfig.allowedDevices.join(', ')}`);
+                    //console.log(`[MonkeyController] Allowed devices for ${product}: ${productConfig.allowedDevices.join(', ')}`);
                     
                     const filteredDevices = devices.filter(deviceId => 
                         productConfig.allowedDevices.includes(deviceId)
                     );
                     
-                    console.log(`[MonkeyController] Filtered devices for ${product}: ${filteredDevices.join(', ') || 'none'}`);
+                    //console.log(`[MonkeyController] Filtered devices for ${product}: ${filteredDevices.join(', ') || 'none'}`);
                     
                     return res.json({ 
                         success: true, 

@@ -42,14 +42,14 @@ app.use(bodyParser.json()); // Parse JSON request bodies
 // Product filter middleware for certain routes
 const productFilterMiddleware = (req, res, next) => {
     if (PRODUCT) {
-        console.log(`[ProductFilter] Applying product filter: ${PRODUCT} to ${req.originalUrl}`);
+        //console.log(`[ProductFilter] Applying product filter: ${PRODUCT} to ${req.originalUrl}`);
         // Ensure req.query is initialized
         if (!req.query) {
             req.query = {};
         }
         // Set the product parameter
         req.query.product = PRODUCT;
-        console.log(`[ProductFilter] Updated request query: ${JSON.stringify(req.query)}`);
+        //console.log(`[ProductFilter] Updated request query: ${JSON.stringify(req.query)}`);
     } else {
         console.log(`[ProductFilter] No product filter for ${req.originalUrl}`);
     }

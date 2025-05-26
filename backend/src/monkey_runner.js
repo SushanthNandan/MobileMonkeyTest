@@ -346,7 +346,7 @@ class MonkeyRunner {
         // Main monitoring loop
         while (!this.testShouldEnd) {            
             await this.monitorScreen();
-            await delay(1000);
+            //await delay(1000);
         }
     }
 }

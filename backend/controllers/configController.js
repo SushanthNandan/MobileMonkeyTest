@@ -8,15 +8,15 @@ const getAppConfigs = (req, res) => {
     const configPath = path.join(__dirname, '../src/config/apps');
     
     // Debug the raw request object
-    console.log(`[ConfigController] Raw req.query keys:`, Object.keys(req.query));
-    console.log(`[ConfigController] Raw req.query values:`, Object.values(req.query));
+    //console.log(`[ConfigController] Raw req.query keys:`, Object.keys(req.query));
+    //console.log(`[ConfigController] Raw req.query values:`, Object.values(req.query));
     
     // Access the product property directly from the environment variable
     const product = process.env.PRODUCT || req.query.product;
     
-    console.log(`[ConfigController] Getting app configs, product filter: ${product || 'none'}`);
-    console.log(`[ConfigController] Request query object:`, req.query);
-    console.log(`[ConfigController] Apps config path: ${configPath}`);
+    //console.log(`[ConfigController] Getting app configs, product filter: ${product || 'none'}`);
+    //console.log(`[ConfigController] Request query object:`, req.query);
+    //console.log(`[ConfigController] Apps config path: ${configPath}`);
     
     // Check if the directory exists
     if (!fs.existsSync(configPath)) {
@@ -29,7 +29,7 @@ const getAppConfigs = (req, res) => {
     
     // Read all configuration files
     const files = fs.readdirSync(configPath);
-    console.log(`[ConfigController] Found app config files: ${files.join(', ')}`);
+    //console.log(`[ConfigController] Found app config files: ${files.join(', ')}`);
     
     const configs = {};
     
@@ -41,29 +41,29 @@ const getAppConfigs = (req, res) => {
       }
     });
     
-    console.log(`[ConfigController] All apps available: ${Object.keys(configs).join(', ')}`);
+    //console.log(`[ConfigController] All apps available: ${Object.keys(configs).join(', ')}`);
     
     // If product is specified, filter by allowed apps for that product
     if (product) {
-      console.log(`[ConfigController] Loading product config for: ${product}`);
+      //console.log(`[ConfigController] Loading product config for: ${product}`);
       const productConfig = loadProductConfig(product);
-      console.log(`[ConfigController] Product config: ${JSON.stringify(productConfig)}`);
+      //console.log(`[ConfigController] Product config: ${JSON.stringify(productConfig)}`);
       
       if (productConfig.allowedApps && productConfig.allowedApps.length > 0) {
-        console.log(`[ConfigController] Allowed apps for ${product}: ${productConfig.allowedApps.join(', ')}`);
+        //console.log(`[ConfigController] Allowed apps for ${product}: ${productConfig.allowedApps.join(', ')}`);
         
         const filteredConfigs = {};
         
         productConfig.allowedApps.forEach(appName => {
           if (configs[appName]) {
-            console.log(`[ConfigController] Including app: ${appName}`);
+            //console.log(`[ConfigController] Including app: ${appName}`);
             filteredConfigs[appName] = configs[appName];
           } else {
-            console.log(`[ConfigController] App not found: ${appName}`);
+            //console.log(`[ConfigController] App not found: ${appName}`);
           }
         });
         
-        console.log(`[ConfigController] Filtered apps: ${Object.keys(filteredConfigs).join(', ')}`);
+        //console.log(`[ConfigController] Filtered apps: ${Object.keys(filteredConfigs).join(', ')}`);
         
         return res.json({
           success: true,
