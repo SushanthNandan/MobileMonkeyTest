@@ -100,7 +100,24 @@ function Dashboard() {
             const response = await axios.get(`${config.apiUrl}/api/directories`, {
                 params: { product: productName }
             });
-            setDirectories(response.data);
+            // Sort directories by newest first based on runId timestamp
+            const sortedDirectories = response.data.sort((a, b) => {
+                // Extract timestamps from runId (format: monkey_run_MM-DD-YYYY--HH-mm-SS...)
+                const getTimestamp = (runId) => {
+                    const match = runId.match(/monkey_run_(\d{2}-\d{2}-\d{4}--\d{2}-\d{2}-\d{2})/);
+                    if (match) {
+                        // Convert to Date object for comparison
+                        const [month, day, year, hour, minute, second] = match[1].split(/[-]+/);
+                        return new Date(`${year}-${month}-${day}T${hour}:${minute}:${second}`);
+                    }
+                    return new Date(0); // fallback for invalid format
+                };
+
+                const timeA = getTimestamp(a.runId);
+                const timeB = getTimestamp(b.runId);
+                return timeB - timeA; // Sort descending (newest first)
+            });
+            setDirectories(sortedDirectories);
         } catch (err) {
             console.error('Error fetching directories:', err);
         }
@@ -209,7 +226,10 @@ function Dashboard() {
                 },
             });
             console.log('Dashboard logs: Fetched data:', response.data);
-            setData(response.data);
+            
+            // Sort data by timestamp in ascending order (oldest to newest)
+            const sortedData = response.data.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+            setData(sortedData);
         } catch (error) {
             console.error('Dashboard logs: Failed to fetch data:', error);
         }
@@ -598,11 +618,11 @@ function Dashboard() {
 
     // Main chart: CPU, Memory, Frame Rate
     const mainChartData = {
-        labels: [...data].reverse().map((item) => getISTTimeForChart(item.timestamp)),
+        labels: data.map((item) => getISTTimeForChart(item.timestamp)),
         datasets: [
             {
                 label: 'CPU Usage',
-                data: [...data].reverse().map((item) => parseFloat(item.cpu)),
+                data: data.map((item) => parseFloat(item.cpu)),
                 borderColor: 'rgba(75, 192, 192, 1)',
                 backgroundColor: 'rgba(75, 192, 192, 0.2)',
                 fill: true,
@@ -610,7 +630,7 @@ function Dashboard() {
             },
             {
                 label: 'Memory Usage (MB)',
-                data: [...data].reverse().map((item) => parseFloat(item.memory)),
+                data: data.map((item) => parseFloat(item.memory)),
                 borderColor: 'rgba(255, 99, 132, 1)',
                 backgroundColor: 'rgba(255, 99, 132, 0.2)',
                 fill: true,
@@ -618,7 +638,7 @@ function Dashboard() {
             },
             {
                 label: 'Frame Rate (FPS)',
-                data: [...data].reverse().map((item) => parseFloat(item.frameRate)),
+                data: data.map((item) => parseFloat(item.frameRate)),
                 borderColor: 'rgba(54, 162, 235, 1)',
                 backgroundColor: 'rgba(54, 162, 235, 0.2)',
                 fill: true,
@@ -628,11 +648,11 @@ function Dashboard() {
     };
 
     const batteryChartData = {
-        labels: [...data].reverse().map((item) => getISTTimeForChart(item.timestamp)),
+        labels: data.map((item) => getISTTimeForChart(item.timestamp)),
         datasets: [
             {
                 label: 'Battery Level (%)',
-                data: [...data].reverse().map((item) => item.batteryLevel !== 'N/A' ? parseFloat(item.batteryLevel) : null),
+                data: data.map((item) => item.batteryLevel !== 'N/A' ? parseFloat(item.batteryLevel) : null),
                 borderColor: 'rgba(255, 205, 86, 1)',
                 backgroundColor: 'rgba(255, 205, 86, 0.2)',
                 fill: true,
@@ -640,7 +660,7 @@ function Dashboard() {
             },
             {
                 label: 'Battery Temp (°C)',
-                data: [...data].reverse().map((item) => item.batteryTemp !== 'N/A' ? parseFloat(item.batteryTemp) : null),
+                data: data.map((item) => item.batteryTemp !== 'N/A' ? parseFloat(item.batteryTemp) : null),
                 borderColor: 'rgba(255, 159, 64, 1)',
                 backgroundColor: 'rgba(255, 159, 64, 0.2)',
                 fill: true,
@@ -650,11 +670,11 @@ function Dashboard() {
     };
 
     const networkChartData = {
-        labels: [...data].reverse().map((item) => getISTTimeForChart(item.timestamp)),
+        labels: data.map((item) => getISTTimeForChart(item.timestamp)),
         datasets: [
             {
                 label: 'Network Rx (KB)',
-                data: [...data].reverse().map((item) => {
+                data: data.map((item) => {
                     if (item.networkRx && item.networkRx !== 'N/A') {
                         const val = parseFloat(item.networkRx.toString().replace(' KB', ''));
                         return isNaN(val) ? null : val;
@@ -668,7 +688,7 @@ function Dashboard() {
             },
             {
                 label: 'Network Tx (KB)',
-                data: [...data].reverse().map((item) => {
+                data: data.map((item) => {
                     if (item.networkTx && item.networkTx !== 'N/A') {
                         const val = parseFloat(item.networkTx.toString().replace(' KB', ''));
                         return isNaN(val) ? null : val;
