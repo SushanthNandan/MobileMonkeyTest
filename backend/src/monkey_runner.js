@@ -313,7 +313,7 @@ class MonkeyRunner {
         cleanupLogger();
         
         // Final WiFi check
-        await ensureWiFiEnabled();
+        await ensureWiFiEnabled(this.deviceId);
     }
 
     handleCleanupError(error) {

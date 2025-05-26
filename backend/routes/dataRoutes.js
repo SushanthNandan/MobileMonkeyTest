@@ -203,7 +203,7 @@ router.get('/runs', async (req, res) => {
             query.product = product.toLowerCase(); // Convert product to lowercase
         }
         
-        console.log('Fetching runs with query:', query);
+        //console.log('Fetching runs with query:', query);
         const runs = await Run.find(query).sort({ timestamp: -1 }); // Sort by timestamp descending
         res.json(runs);
     } catch (err) {
