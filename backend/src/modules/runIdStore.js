@@ -77,7 +77,7 @@ const setCurrentRunId = (runId) => {
         return;
     }
     
-    console.log(`[RunIdStore] Setting current runId to: ${runId}`);
+    //console.log(`[RunIdStore] Setting current runId to: ${runId}`);
     const store = readStore();
     store.currentRunId = runId;
     writeStore(store);

@@ -3,7 +3,7 @@ const { log } = require('./logger'); // Assuming logger.js exists
  
 let logcatProcess = null;
 
-function startLogcat(packageName, maxAttempts = 10, retryIntervalMs = 1000, deviceId) {
+function startLogcat(packageName,deviceId, maxAttempts = 10, retryIntervalMs = 1000) {
     log(`[LogcatManager] Starting logcat for package: ${packageName}...`);
     let attempts = 0;
     

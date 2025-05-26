@@ -28,7 +28,7 @@ function execCmd(cmd, ignoreNonZeroExit = false) {
 async function runCommand(cmd, label) {
     return new Promise((resolve, reject) => {
         exec(cmd, (err, stdout, stderr) => {
-            monkeyLogs(`[AdbUtils] Executing command: ${cmd}`);
+            monkeyLogs(`[AdbUtils] Executing command: ${cmd} with label: ${label}`);
             if (err) {
                 const errorMessage = `Command failed: ${cmd}\nError: ${stderr || err.message}`;
                 console.error(errorMessage); // Log the error for debugging
@@ -45,7 +45,7 @@ async function runCommand(cmd, label) {
 
 
 function spawnCmd(cmd, args) {
-    monkeyLogs(`Executing command: ${cmd}`);
+    monkeyLogs(`Executing command: ${cmd} with args: ${args}`);
     return spawn(cmd, args);
 }
 

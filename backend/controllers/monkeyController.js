@@ -192,7 +192,7 @@ const resetStatusObjects = () => {
  */
 const configureAndStartMonkey = async (app, timeout, deviceId, testData, frontendRunId) => {
     let resolvedLogDir = path.resolve(__dirname, '../src/monkey_runner.js');
-    console.log(`[MonkeyController] Resolved Mockey Src Directory: ${resolvedLogDir}`);
+    //console.log(`[MonkeyController] Resolved Mockey Src Directory: ${resolvedLogDir}`);
 
     // Frontend runId must be provided
     if (!frontendRunId) {
@@ -325,7 +325,7 @@ const completeMonkeyTest = async (runId, status, exitCode, error = null) => {
 const setupMonkeyProcessListeners = (app, deviceId) => {
     // Capture the runId at setup time to ensure it's always available for event handlers
     const capturedRunId = runIdStore.getCurrentRunId();
-    console.log(`[MonkeyController] Setting up monkey process listeners with captured runId: ${capturedRunId}`);
+    //console.log(`[MonkeyController] Setting up monkey process listeners with captured runId: ${capturedRunId}`);
     
     if (!capturedRunId) {
         console.error('[MonkeyController] ERROR: No runId available for process listener setup. Status updates may fail.');
@@ -346,6 +346,7 @@ const setupMonkeyProcessListeners = (app, deviceId) => {
             console.log(`[MonkeyController] Monkey process exited unexpectedly, performing cleanup...`);
             await completeMonkeyTest(currentRunId, 'MONKEY_CRASHED', code);
         } else {
+            console.log(`[MonkeyController] Monkey process exited successfully for runId: ${currentRunId}`);
             await completeMonkeyTest(currentRunId, 'PASSED', code);
         }
         
@@ -449,7 +450,8 @@ const startMonkey = async (req, res) => {
             app,
             deviceId,
             timeout: monkeyTimeout,
-            startTime: new Date()
+            startTime: new Date(),
+            runId: frontendRunId
         }
     );
 
@@ -475,7 +477,8 @@ const startMonkey = async (req, res) => {
             'MONKEY_STARTUP_FAILED',
             {
                 error: error.message,
-                endTime: new Date()
+                endTime: new Date(),
+                runId: frontendRunId
             }
         );
         
@@ -496,15 +499,6 @@ const getMonkeyStatus = (req, res) => {
     
     // Always use the persistent runId store for consistency
     const currentRunId = runIdStore.getCurrentRunId();
-    
-    // If we have a runId in monkeyStatus, prefer that
-    if (currentMonkeyStatus.runId) {
-        console.log(`[MonkeyController] Using runId from monkeyStatus: ${currentMonkeyStatus.runId}`);
-    } else if (currentRunId) {
-        console.log(`[MonkeyController] Using runId from store: ${currentRunId}`);
-    } else {
-        //console.log('[MonkeyController] No runId available in status response');
-    }
     
     res.json({
         isRunning,

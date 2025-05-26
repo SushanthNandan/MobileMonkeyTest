@@ -114,7 +114,7 @@ async function updateTestStatus(status, crashInfo = null) {
             if (processedCrashInfo.recordingPath.startsWith('/')) {
                 // Get just the filename (screen_recording.mp4)
                 const filename = path.basename(processedCrashInfo.recordingPath);
-                console.log(`[ScreenManager] Converted absolute recording path to filename: ${filename}`);
+                //console.log(`[ScreenManager] Converted absolute recording path to filename: ${filename}`);
                 processedCrashInfo.recordingPath = filename;
             }
         }
