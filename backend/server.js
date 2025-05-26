@@ -11,6 +11,9 @@ const testRoutes = require('./routes/testRoutes'); // Import test routes
 const configRoutes = require('./routes/configRoutes'); // Import config routes
 const productRoutes = require('./routes/productRoutes'); // Import product routes
 const apiRoutes = require('./routes/api'); // Add this line
+const performanceMetricsRouter = require('./routes/performanceMetrics');
+
+
 
 // Define PORT variable at the top
 const PORT = process.env.PORT || 5001;
@@ -68,6 +71,9 @@ app.use('/api/tests', testRoutes);
 app.use('/api/config', configRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api', apiRoutes);
+
+app.use('/api/performance-metrics', performanceMetricsRouter);
+
 
 // Register test status routes directly
 app.use('/api', dataRoutes); // This will make /api/test-statuses accessible

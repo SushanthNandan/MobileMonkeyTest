@@ -21,6 +21,7 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import './Dashboard.css';
 import Navbar from './Navbar';
 import ConfigPanel from './ConfigPanel';
+import { Tabs, Tab } from '@mui/material';
 
 ChartJS.register(
     CategoryScale,
@@ -35,6 +36,222 @@ ChartJS.register(
     TimeScale,
     TimeSeriesScale
 );
+
+// Add this new component
+const PerformanceMetrics = ({ runId }) => {
+    const [metrics, setMetrics] = useState(null);
+    const [activeTab, setActiveTab] = useState(0);
+    const [loading, setLoading] = useState(true);
+    const [showComparisonInfo, setShowComparisonInfo] = useState(false);
+
+    useEffect(() => {
+        const fetchMetrics = async () => {
+            try {
+                setLoading(true);
+                const response = await axios.get(`${config.apiUrl}/api/performance-metrics/${runId}`);
+                if (response.data.success) {
+                    setMetrics(response.data.data);
+                }
+            } catch (error) {
+                console.error('Error fetching performance metrics:', error);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        if (runId) {
+            fetchMetrics();
+        }
+    }, [runId]);
+
+    // Close comparison info when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (showComparisonInfo && !event.target.closest('.position-relative')) {
+                setShowComparisonInfo(false);
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+        };
+    }, [showComparisonInfo]);
+
+    const renderMetricValue = (value, comparison) => {
+        if (!value || !comparison) return null;
+
+        const formattedDiff = Math.abs(comparison.percentageDiff).toFixed(2);
+        const diffText = comparison.isImprovement ? 
+            `${formattedDiff}% better than average` :
+            `${formattedDiff}% worse than average`;
+
+        return (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span>{value.toFixed(2)}</span>
+                <span style={{ 
+                    color: comparison.isImprovement ? 'green' : 'red',
+                    fontSize: '0.9em'
+                }}>
+                    ({diffText})
+                </span>
+            </div>
+        );
+    };
+
+    const renderMetricCard = (title, data) => {
+        if (!data) return null;
+
+        return (
+            <div style={{ 
+                padding: '16px',
+                margin: '8px',
+                border: '1px solid #ddd',
+                borderRadius: '4px',
+                backgroundColor: '#fff'
+            }}>
+                <h4 style={{ margin: '0 0 16px 0' }}>{title}</h4>
+                <div style={{ display: 'grid', gap: '8px' }}>
+                    <div>
+                        <strong>Average: </strong>
+                        {renderMetricValue(data.avg, data.comparison.avg)}
+                    </div>
+                    <div>
+                        <strong>Min: </strong>
+                        {renderMetricValue(data.min, data.comparison.min)}
+                    </div>
+                    <div>
+                        <strong>Max: </strong>
+                        {renderMetricValue(data.max, data.comparison.max)}
+                    </div>
+                    <div>
+                        <strong>99th Percentile: </strong>
+                        {renderMetricValue(data.percentile99, data.comparison.percentile99)}
+                    </div>
+                </div>
+            </div>
+        );
+    };
+
+    if (loading) {
+        return <div>Loading performance metrics...</div>;
+    }
+
+    if (!metrics) {
+        return null;
+    }
+
+    const tabs = [
+        { label: 'CPU & Memory', metrics: ['cpu', 'memory'] },
+        { label: 'Frame Rate', metrics: ['frameRate'] },
+        { label: 'Battery & Network', metrics: ['batteryTemp', 'networkRx', 'networkTx'] }
+    ];
+
+    return (
+        <div style={{ marginTop: '20px' }}>
+            <div style={{ 
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                marginBottom: '16px'
+            }}>
+                <h3 style={{ margin: 0 }}>Performance Metrics</h3>
+                <span style={{ 
+                    fontSize: '0.9em',
+                    color: '#666'
+                }}>
+                    (Compared with {metrics.comparisonInfo.numRunsCompared} previous runs)
+                </span>
+                <div className="position-relative">
+                    <button 
+                        type="button" 
+                        className="btn btn-sm btn-info text-white" 
+                        style={{ 
+                            padding: '2px 6px', 
+                            fontSize: '12px', 
+                            borderRadius: '50%', 
+                            width: '20px', 
+                            height: '20px', 
+                            lineHeight: '12px',
+                            border: 'none'
+                        }}
+                        onClick={() => setShowComparisonInfo(!showComparisonInfo)}
+                        title="Show comparison details"
+                    >
+                        i
+                    </button>
+                    
+                    {showComparisonInfo && (
+                        <div 
+                            className="position-absolute bg-white border rounded p-3 shadow-lg" 
+                            style={{ 
+                                width: '350px', 
+                                top: '100%', 
+                                right: '0', 
+                                zIndex: 1000,
+                                fontSize: '14px',
+                                marginTop: '5px'
+                            }}
+                        >
+                            <div className="d-flex justify-content-between align-items-center mb-2">
+                                <h6 className="mb-0">Comparison Data</h6>
+                                <button 
+                                    className="btn btn-sm btn-link p-0" 
+                                    onClick={() => setShowComparisonInfo(false)}
+                                    style={{ fontSize: '16px', lineHeight: '1' }}
+                                >
+                                    ×
+                                </button>
+                            </div>
+                            <p className="mb-2 text-muted small">
+                                Performance compared against {metrics.comparisonInfo.numRunsCompared} previous runs:
+                            </p>
+                            <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
+                                {metrics.comparisonInfo.comparedRunIds && metrics.comparisonInfo.comparedRunIds.length > 0 ? (
+                                    <ul className="list-unstyled mb-0">
+                                        {metrics.comparisonInfo.comparedRunIds.map((runId, index) => (
+                                            <li key={index} className="mb-1 small">
+                                                <span className="badge bg-secondary me-2">{index + 1}</span>
+                                                <span className="font-monospace">{runId}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : (
+                                    <p className="text-muted small mb-0">No previous runs found for comparison</p>
+                                )}
+                            </div>
+                            {metrics.comparisonInfo.numRunsCompared === 0 && (
+                                <div className="alert alert-warning mt-2 mb-0 small">
+                                    <i className="bi bi-exclamation-triangle me-1"></i>
+                                    No previous runs available for comparison. Save runs permanently to build comparison history.
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            <Tabs 
+                value={activeTab} 
+                onChange={(e, newValue) => setActiveTab(newValue)}
+                style={{ marginBottom: '16px' }}
+            >
+                {tabs.map((tab, index) => (
+                    <Tab key={index} label={tab.label} />
+                ))}
+            </Tabs>
+
+            <div>
+                {tabs[activeTab].metrics.map(metricKey => (
+                    renderMetricCard(
+                        metricKey.charAt(0).toUpperCase() + metricKey.slice(1).replace(/([A-Z])/g, ' $1'),
+                        metrics.metrics[metricKey]
+                    )
+                ))}
+            </div>
+        </div>
+    );
+};
 
 function Dashboard() {
     const [data, setData] = useState([]);
@@ -197,9 +414,9 @@ function Dashboard() {
                     const latestDirectory = directories[0];
                     
                     // Only update if not already selected to avoid unnecessary re-renders
-                    if (selectedDirectory !== latestDirectory) {
-                        console.log(`Auto-selecting latest directory: ${latestDirectory}`);
-                        setSelectedDirectory(latestDirectory);
+                    if (selectedDirectory !== latestDirectory.runId) {
+                        console.log(`Auto-selecting latest directory: ${latestDirectory.runId}`);
+                        setSelectedDirectory(latestDirectory.runId);
                     }
                 } else {
                     // If no directories yet, refresh directory list
@@ -230,8 +447,16 @@ function Dashboard() {
             // Sort data by timestamp in ascending order (oldest to newest)
             const sortedData = response.data.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
             setData(sortedData);
+
+            // Trigger performance metrics calculation
+            try {
+                await axios.post(`${config.apiUrl}/api/performance-metrics/calculate/${runDirectory}`);
+            } catch (error) {
+                console.error('Error calculating performance metrics:', error);
+                // Don't fail the data fetch if metrics calculation fails
+            }
         } catch (error) {
-            console.error('Dashboard logs: Failed to fetch data:', error);
+            console.error('Error fetching data:', error);
         }
     };
 
@@ -390,12 +615,12 @@ function Dashboard() {
             // Use the most recent directory for data polling
             const latestDirectory = directories[0];
             
-            console.log(`Setting up data polling for latest directory: ${latestDirectory}`);
+            console.log(`Setting up data polling for latest directory: ${latestDirectory.runId}`);
             setLiveUpdating(true); // Set live updating flag
             
             // Poll for data every 2 seconds
             intervalId = setInterval(() => {
-                fetchData(latestDirectory);
+                fetchData(latestDirectory.runId);
             }, 2000);
         } else {
             setLiveUpdating(false); // Clear live updating flag when not running
@@ -1416,7 +1641,7 @@ function Dashboard() {
                 alert(`Run ${runId} deleted successfully`);
                 await fetchDirectories();
                 if (selectedDirectory === runId) {
-                    setSelectedDirectory(directories.length > 1 ? directories[0] : 'dynamic_path');
+                    setSelectedDirectory(directories.length > 1 ? directories[0].runId : 'dynamic_path');
                     setData([]);
                 }
                 await fetchTestStatuses();
@@ -2637,6 +2862,15 @@ function Dashboard() {
                                     </button>
                                 )}
                             </div>
+                            {/* Show test timestamp */}
+                            <div className="text-muted small mt-1">
+                                Updated: {formatDateToIST(selectedRunStatus.timestamp)}
+                            </div>
+
+                            {/* Add Performance Metrics */}
+                            {selectedDirectory && (
+                                <PerformanceMetrics runId={selectedDirectory} />
+                            )}
                         </div>
                     </div>
                 )}
