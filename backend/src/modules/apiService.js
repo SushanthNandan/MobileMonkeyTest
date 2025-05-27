@@ -8,11 +8,11 @@ const DEFAULT_PORT = 5002;
 const getApiUrl = () => {
     try {
         const port = process.env.PORT || DEFAULT_PORT;
-        const apiUrl = `http://localhost:${port}`;
+        const apiUrl = process.env.REACT_APP_API_URL || `http://apiservice.js.wrong.url:${port}`;
         return apiUrl;
     } catch (error) {
         console.error('[ApiService] Error constructing API URL:', error);
-        return `http://localhost:${DEFAULT_PORT}`;
+        return `http://apiservice.js.wrong.url:${DEFAULT_PORT}`;
     }
 };
 

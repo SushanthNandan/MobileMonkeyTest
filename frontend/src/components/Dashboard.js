@@ -289,6 +289,7 @@ function Dashboard() {
     const [uploadSuccess, setUploadSuccess] = useState('');
     const [deletingApkId, setDeletingApkId] = useState(null);
     const [manualApkVersion, setManualApkVersion] = useState(''); // Add state for manual APK version
+    const [rnBuild, setRnBuild] = useState(''); // Add state for RN Build
     const [showTestModal, setShowTestModal] = useState(false);
     const [showVersionModal, setShowVersionModal] = useState(false); // Add state for version input modal
     const [selectedTest, setSelectedTest] = useState('');
@@ -1109,7 +1110,8 @@ function Dashboard() {
                 runId: runId, // Pass the frontend-generated runId
                 runTest: false,
                 testData: {
-                    apkPath: manualApkVersion || 'No version specified' // Pass the manual APK version
+                    apkPath: manualApkVersion || 'No version specified', // Pass the manual APK version
+                    ...(rnBuild && rnBuild.trim() ? { rnBuild: rnBuild.trim() } : {}) // Only include rnBuild if it's not empty
                 }
             });
             
@@ -1125,8 +1127,9 @@ function Dashboard() {
             alert(`App '${selectedApp.toUpperCase()}' is not installed on the device, Please install the app first !!`);
         }
         
-        // Reset manual version after starting
+        // Reset manual version and RN build after starting
         setManualApkVersion('');
+        setRnBuild('');
     };
 
     // Function to start monkey with test
@@ -1153,7 +1156,8 @@ function Dashboard() {
             let testData = {
                 testId: selectedTest,
                 apkId: selectedApk, // Pass the selected APK ID
-                apkPath: apkFiles.find(apk => apk.id === selectedApk)?.name
+                apkPath: apkFiles.find(apk => apk.id === selectedApk)?.name,
+                ...(rnBuild && rnBuild.trim() ? { rnBuild: rnBuild.trim() } : {}) // Only include rnBuild if it's not empty
             };
             
             const response = await axios.post(`${config.apiUrl}/api/monkey/start`, {
@@ -1250,6 +1254,18 @@ function Dashboard() {
             case 'MONKEY_STARTING':
                 badgeClass = 'bg-info text-white';
                 icon = '⏳';
+                break;
+            case 'CODE_COVERAGE_ANALYZING':
+                badgeClass = 'bg-info text-white';
+                icon = '🔍';
+                break;
+            case 'CODE_COVERAGE_COMPLETED':
+                badgeClass = 'bg-success text-white';
+                icon = '📊';
+                break;
+            case 'CODE_COVERAGE_FAILED':
+                badgeClass = 'bg-warning text-dark';
+                icon = '⚠️';
                 break;
             case 'PASSED':
             case 'MONKEY_COMPLETED':
@@ -2535,6 +2551,21 @@ function Dashboard() {
                                     </small>
                                 </div>
                                 
+                                <div className="mb-4">
+                                    <label htmlFor="rnBuild" className="form-label">RN Build (Optional - for Code Coverage)</label>
+                                    <input
+                                        id="rnBuild"
+                                        type="text"
+                                        className="form-control mb-3"
+                                        placeholder="e.g. 10.0.0-story-TNR-225-631/PS/584"
+                                        value={rnBuild}
+                                        onChange={(e) => setRnBuild(e.target.value)}
+                                    />
+                                    <small className="text-muted">
+                                        Optional: Enter RN Build version for code coverage analysis. If provided, coverage report will be generated after test completion.
+                                    </small>
+                                </div>
+                                
                                 <div className="d-flex justify-content-end mt-4">
                                     <button 
                                         className="btn btn-secondary me-2"
@@ -2895,7 +2926,7 @@ function Dashboard() {
                     </button>
                     
                     <button 
-                        className="btn btn-info"
+                        className="btn btn-info me-2"
                         onClick={fetchLogFiles}
                         disabled={loadingLogs || selectedDirectory === 'dynamic_path'}
                     >
@@ -2909,6 +2940,15 @@ function Dashboard() {
                                 <i className="bi bi-file-text me-1"></i> View Logs & Recordings
                             </>
                         )}
+                    </button>
+                    
+                    <button 
+                        className="btn btn-success"
+                        onClick={() => window.open(`${config.apiUrl}/api/coverage/report/${selectedDirectory}`, '_blank')}
+                        disabled={selectedDirectory === 'dynamic_path'}
+                        title="View Code Coverage Report"
+                    >
+                        <i className="bi bi-graph-up me-1"></i> Coverage Report
                     </button>
                 </div>
                 

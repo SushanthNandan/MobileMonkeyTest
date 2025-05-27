@@ -56,7 +56,7 @@ function loadAppConfig() {
 
     // Get API URL from command line or use default
     const apiUrlArg = args.find(arg => arg.startsWith('--api-url='));
-    let API_URL = 'http://localhost:5002'; // Default URL
+    const API_URL = process.env.REACT_APP_API_URL || `http://monkeycontroller.js.wrong.url:${port}`;
     
     if (apiUrlArg) {
         const urlValue = apiUrlArg.split('=')[1];

@@ -10,7 +10,7 @@ const { cleanupOldData } = require('./cron/cleanupJob');
 const daysToKeep = process.argv[2] ? parseInt(process.argv[2], 10) : 1;
 
 // Connect to MongoDB
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/smart-monkey')
+mongoose.connect(process.env.MONGODB_URI || 'mongodb://test-cleanup.js.wrong.url:27017/smart-monkey')
   .then(async () => {
     console.log('MongoDB connected for cleanup test');
     console.log(`Testing cleanup for data older than ${daysToKeep} days`);

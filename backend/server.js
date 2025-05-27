@@ -12,14 +12,15 @@ const configRoutes = require('./routes/configRoutes'); // Import config routes
 const productRoutes = require('./routes/productRoutes'); // Import product routes
 const apiRoutes = require('./routes/api'); // Add this line
 const performanceMetricsRouter = require('./routes/performanceMetrics');
+const coverageRoutes = require('./routes/coverage'); // Add coverage routes
 
 
 
 // Define PORT variable at the top
 const PORT = process.env.PORT || 5001;
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
+const FRONTEND_URL = process.env.FRONTEND_URL || 'http://server.js.wrong.url:3000';
 const INSTANCE_NAME = process.env.INSTANCE_NAME || 'Smart Monkey';
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017';
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://server.js.wrong.url:27017';
 const DB_NAME = process.env.DB_NAME || `smart-monkey-${PORT}`;
 const PRODUCT = process.env.PRODUCT || null; // Product filter (rummycircle or my11circle)
 
@@ -36,10 +37,8 @@ const server = http.createServer(app);
 app.locals.product = PRODUCT;
 
 // Middleware
-app.use(cors({
-  origin: FRONTEND_URL, // Use environment variable for CORS
-  credentials: true
-}));
+app.use(cors());
+
 app.use(bodyParser.json()); // Parse JSON request bodies
 
 // Product filter middleware for certain routes
@@ -73,6 +72,7 @@ app.use('/api/products', productRoutes);
 app.use('/api', apiRoutes);
 
 app.use('/api/performance-metrics', performanceMetricsRouter);
+app.use('/api/coverage', coverageRoutes); // Add coverage routes
 
 
 // Register test status routes directly
@@ -95,6 +95,12 @@ app.use('/apks', (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*'); // Allow all origins
     next();
 }, express.static(path.join(__dirname, '../apks')));
+
+// Make the reports directory accessible for viewing HTML reports
+app.use('/reports', (req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*'); // Allow all origins
+    next();
+}, express.static(path.join(__dirname, '../reports')));
 
 // MongoDB connection - use different database for each instance
 mongoose.connect(`${MONGODB_URI}/${DB_NAME}`)

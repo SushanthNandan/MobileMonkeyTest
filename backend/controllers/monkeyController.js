@@ -140,7 +140,7 @@ async function updateTestStatus(status, crashInfo = null) {
         
         // Construct API URL from PORT environment variable or use default
         const port = process.env.PORT || 5002;
-        const apiUrl = `http://localhost:${port}`;
+        const apiUrl = process.env.REACT_APP_API_URL || `http://monkeycontroller.js.wrong.url:${port}`;
         console.log(`[MonkeyController] Updating test status to: ${status} for runId: ${runId} at ${apiUrl}`);
 
         try {
@@ -186,6 +186,81 @@ const resetStatusObjects = () => {
     };
 };
 
+/**
+ * Trigger code coverage analysis if RN Build was provided
+ */
+const triggerCodeCoverageAnalysis = async (runId, testStatus) => {
+    console.log(`[MonkeyController] triggerCodeCoverageAnalysis called for runId: ${runId}`);
+    try {
+        // Get the stored test data for this run
+        const runData = runIdStore.getRunData(runId);
+        
+        // Debug logging for retrieved data
+        console.log(`[MonkeyController] DEBUG: Retrieved runData:`, JSON.stringify(runData, null, 2));
+        
+        if (!runData || !runData.testData || !runData.testData.rnBuild || !runData.testData.rnBuild.trim()) {
+            console.log(`[MonkeyController] No RN Build provided for runId: ${runId}, skipping code coverage analysis`);
+            console.log(`[MonkeyController] DEBUG: runData exists: ${!!runData}`);
+            console.log(`[MonkeyController] DEBUG: testData exists: ${!!(runData && runData.testData)}`);
+            console.log(`[MonkeyController] DEBUG: rnBuild exists: ${!!(runData && runData.testData && runData.testData.rnBuild)}`);
+            console.log(`[MonkeyController] DEBUG: rnBuild value: "${runData && runData.testData ? runData.testData.rnBuild : 'N/A'}"`);
+            return;
+        }
+        
+        const rnBuild = runData.testData.rnBuild;
+        console.log(`[MonkeyController] Starting code coverage analysis for runId: ${runId}, rnBuild: ${rnBuild}`);
+        
+        // Update status to indicate code coverage analysis is starting
+        await updateTestStatus('CODE_COVERAGE_ANALYZING', {
+            runId: runId,
+            message: 'Starting code coverage analysis...',
+            rnBuild: rnBuild
+        });
+        
+        // Make API call to trigger code coverage analysis
+        const port = process.env.PORT || 5001;
+        const apiUrl = process.env.REACT_APP_API_URL || `http://monkeycontroller.js.wrong.url:${port}`;
+        
+        try {
+            const response = await axios.post(`${apiUrl}/api/coverage/analyze/${runId}`, {
+                rnBuild: rnBuild
+            }, {
+                timeout: 300000 // 5 minutes timeout
+            });
+            
+            if (response.data.success) {
+                console.log(`[MonkeyController] Code coverage analysis completed successfully for runId: ${runId}`);
+                await updateTestStatus('CODE_COVERAGE_COMPLETED', {
+                    runId: runId,
+                    message: 'Code coverage analysis completed successfully',
+                    rnBuild: rnBuild
+                });
+            } else {
+                console.error(`[MonkeyController] Code coverage analysis failed for runId: ${runId}:`, response.data.error);
+                await updateTestStatus('CODE_COVERAGE_FAILED', {
+                    runId: runId,
+                    message: `Code coverage analysis failed: ${response.data.error}`,
+                    rnBuild: rnBuild
+                });
+            }
+        } catch (apiError) {
+            console.error(`[MonkeyController] Code coverage API call failed for runId: ${runId}:`, apiError.message);
+            await updateTestStatus('CODE_COVERAGE_FAILED', {
+                runId: runId,
+                message: `Code coverage analysis failed: ${apiError.message}`,
+                rnBuild: rnBuild
+            });
+        }
+        
+    } catch (error) {
+        console.error(`[MonkeyController] Error in triggerCodeCoverageAnalysis for runId: ${runId}:`, error);
+        await updateTestStatus('CODE_COVERAGE_FAILED', {
+            runId: runId,
+            message: `Code coverage analysis error: ${error.message}`
+        });
+    }
+};
+
 
 /**
  * Configure and start the monkey process
@@ -205,16 +280,21 @@ const configureAndStartMonkey = async (app, timeout, deviceId, testData, fronten
     
     // Set the runId in the persistent store
     runIdStore.setCurrentRunId(currentRunId);
+    
+    // Debug logging for testData
+    console.log(`[MonkeyController] DEBUG: Received testData:`, JSON.stringify(testData, null, 2));
+    
     runIdStore.trackRun(currentRunId, {
         app,
         deviceId,
         timeout,
-        apkPath: testData?.apkPath || ''
+        apkPath: testData?.apkPath || '',
+        testData: testData || {}
     });
     
     // Construct API URL from PORT environment variable or use default
     const port = process.env.PORT || 5002;
-    const apiUrl = `http://localhost:${port}`;
+    const apiUrl = process.env.REACT_APP_API_URL || `http://monkeycontroller.js.wrong.url:${port}`;
     
     // Get product from environment variable or use default
     const product = process.env.PRODUCT || null;
@@ -314,6 +394,9 @@ const completeMonkeyTest = async (runId, status, exitCode, error = null) => {
         endTime: endTime.toISOString(),
         ...(error ? { error } : {})
     });
+    
+    // Trigger code coverage analysis if RN Build was provided and test completed successfully
+    await triggerCodeCoverageAnalysis(runId, status);
     
     // We don't finalize the run here - that will be done as the very last step
     // after all status updates are complete

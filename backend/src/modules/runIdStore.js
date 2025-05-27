@@ -91,6 +91,7 @@ const trackRun = (runId, metadata = {}) => {
     }
     
     console.log(`[RunIdStore] Tracking new run: ${runId}`);
+    console.log(`[RunIdStore] DEBUG: Storing metadata:`, JSON.stringify(metadata, null, 2));
     const store = readStore();
     store.activeRuns[runId] = {
         ...metadata,
@@ -159,6 +160,13 @@ const getRun = (runId) => {
     return store.activeRuns[runId] || null;
 };
 
+// Get run data (alias for getRun for compatibility)
+const getRunData = (runId) => {
+    const result = getRun(runId);
+    console.log(`[RunIdStore] DEBUG: getRunData(${runId}) returning:`, JSON.stringify(result, null, 2));
+    return result;
+};
+
 // Get all active runs
 const getAllRuns = () => {
     const store = readStore();
@@ -172,5 +180,6 @@ module.exports = {
     completeRun,
     finalizeRun,
     getRun,
+    getRunData,
     getAllRuns
 }; 
