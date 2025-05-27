@@ -78,10 +78,10 @@ ls -lrt log/
 
 # Find and copy coverage log files to current directory
 echo "Searching for coverage log files..."
-find log/ -name "*_coverage.log" -type f -exec cp {} . \;
+find log/ -name "*device_log*.txt" -type f -exec cp {} . \;
 
 # Count found coverage files
-coverage_files=$(ls -1 *_coverage.log 2>/dev/null | wc -l)
+coverage_files=$(ls -1 *device_log*.txt 2>/dev/null | wc -l)
 echo "Found $coverage_files coverage log files"
 
 if [ $coverage_files -eq 0 ]; then
@@ -91,7 +91,7 @@ fi
 
 # Rename log files with rk-coverage prefix
 echo "Renaming log files with rk-coverage prefix..."
-for filename in *_coverage.log; do 
+for filename in *device_log*.txt; do 
     if [ -f "$filename" ]; then
         new_name="rk-coverage-${filename}"
         mv "$filename" "$new_name"
@@ -99,15 +99,6 @@ for filename in *_coverage.log; do
     fi
 done
 
-# Convert .log files to .txt files
-echo "Converting .log files to .txt files..."
-for file in rk-coverage-*.log; do
-    if [ -f "$file" ]; then
-        new_name="$(basename -- "$file" .log).txt"
-        mv -- "$file" "$new_name"
-        echo "Converted: $file -> $new_name"
-    fi
-done
 
 # Download rktracer tools from S3
 echo "Downloading rktracer tools from S3..."

@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const path = require('path');
 const fs = require('fs');
-const { exec } = require('child_process');
+const { exec, spawn } = require('child_process');
 
 // Endpoint to trigger code coverage analysis
 router.post('/analyze/:runId', async (req, res) => {
@@ -30,30 +30,68 @@ router.post('/analyze/:runId', async (req, res) => {
             });
         }
 
-        // Execute the shell script
-        const command = `bash "${scriptPath}" "${runId}" "${rnBuild}"`;
-        
-        exec(command, { 
+        // Execute the shell script using spawn for better handling of large outputs
+        const child = spawn('bash', [scriptPath, runId, rnBuild], {
             cwd: path.join(__dirname, '../..'),
-            timeout: 300000 // 5 minutes timeout
-        }, (error, stdout, stderr) => {
-            if (error) {
-                console.error(`Code coverage analysis failed: ${error}`);
+            stdio: ['pipe', 'pipe', 'pipe']
+        });
+
+        let stdout = '';
+        let stderr = '';
+
+        // Collect stdout data
+        child.stdout.on('data', (data) => {
+            stdout += data.toString();
+        });
+
+        // Collect stderr data
+        child.stderr.on('data', (data) => {
+            stderr += data.toString();
+        });
+
+        // Set timeout
+        const timeout = setTimeout(() => {
+            child.kill('SIGTERM');
+            return res.status(500).json({ 
+                success: false, 
+                error: 'Code coverage analysis timed out after 5 minutes'
+            });
+        }, 300000); // 5 minutes timeout
+
+        // Handle process completion
+        child.on('close', (code) => {
+            clearTimeout(timeout);
+            
+            if (code !== 0) {
+                console.error(`Code coverage analysis failed with exit code: ${code}`);
                 console.error(`stderr: ${stderr}`);
                 return res.status(500).json({ 
                     success: false, 
-                    error: `Code coverage analysis failed: ${error.message}`,
+                    error: `Code coverage analysis failed with exit code: ${code}`,
                     details: stderr
                 });
             }
 
             console.log(`Code coverage analysis completed for ${runId}`);
-            console.log(`stdout: ${stdout}`);
+            // Don't log the full stdout as it might be very large
+            console.log(`stdout length: ${stdout.length} characters`);
             
             res.json({ 
                 success: true, 
                 message: 'Code coverage analysis completed successfully',
-                output: stdout
+                outputLength: stdout.length,
+                // Only include first 1000 characters of output to avoid response size issues
+                outputPreview: stdout.substring(0, 1000) + (stdout.length > 1000 ? '...' : '')
+            });
+        });
+
+        // Handle process errors
+        child.on('error', (error) => {
+            clearTimeout(timeout);
+            console.error(`Code coverage analysis process error: ${error}`);
+            return res.status(500).json({ 
+                success: false, 
+                error: `Code coverage analysis process error: ${error.message}`
             });
         });
 
