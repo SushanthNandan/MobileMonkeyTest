@@ -25,6 +25,7 @@ module.exports = {
         PORT: 3003,
         NODE_ENV: 'production',
         REACT_APP_API_URL: 'http://localhost:5001',
+        REACT_APP_STATIC_URL: 'http://localhost:3003',
         REACT_APP_INSTANCE_NAME: 'My11Circle Smart Monkey'
       }
     },
@@ -54,6 +55,7 @@ module.exports = {
         PORT: 3002,
         NODE_ENV: 'production',
         REACT_APP_API_URL: 'http://localhost:5002',
+        REACT_APP_STATIC_URL: 'http://localhost:3002',
         REACT_APP_INSTANCE_NAME: 'RummyCircle Smart Monkey'
       }
     },
