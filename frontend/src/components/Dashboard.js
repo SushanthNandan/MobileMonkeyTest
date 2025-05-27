@@ -83,8 +83,8 @@ const PerformanceMetrics = ({ runId }) => {
 
         const formattedDiff = Math.abs(comparison.percentageDiff).toFixed(2);
         const diffText = comparison.isImprovement ? 
-            `${formattedDiff}% better than average` :
-            `${formattedDiff}% worse than average`;
+            `${formattedDiff}% better than 99th percentile` :
+            `${formattedDiff}% worse than 99th percentile`;
 
         return (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>

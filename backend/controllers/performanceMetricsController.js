@@ -181,23 +181,24 @@ const calculatePerformanceMetrics = async (req, res) => {
             }).filter(val => val !== null))
         }));
 
-        // Calculate averages of previous runs' metrics
-        const avgPreviousMetrics = {};
+        // Calculate 99th percentile baseline from previous runs' metrics
+        const baselinePreviousMetrics = {};
         ['cpu', 'memory', 'frameRate', 'batteryTemp', 'networkRx', 'networkTx'].forEach(metric => {
             const validMetrics = previousMetrics
                 .map(pm => pm[metric])
                 .filter(m => m !== null && m !== undefined);
 
             if (validMetrics.length > 0) {
-                avgPreviousMetrics[metric] = {
-                    min: validMetrics.reduce((sum, curr) => sum + curr.min, 0) / validMetrics.length,
-                    max: validMetrics.reduce((sum, curr) => sum + curr.max, 0) / validMetrics.length,
-                    avg: validMetrics.reduce((sum, curr) => sum + curr.avg, 0) / validMetrics.length,
+                // Use 99th percentile as baseline for comparison
+                baselinePreviousMetrics[metric] = {
+                    min: validMetrics.reduce((sum, curr) => sum + curr.percentile99, 0) / validMetrics.length,
+                    max: validMetrics.reduce((sum, curr) => sum + curr.percentile99, 0) / validMetrics.length,
+                    avg: validMetrics.reduce((sum, curr) => sum + curr.percentile99, 0) / validMetrics.length,
                     percentile99: validMetrics.reduce((sum, curr) => sum + curr.percentile99, 0) / validMetrics.length
                 };
             } else {
                 // Provide default values when no previous metrics exist
-                avgPreviousMetrics[metric] = {
+                baselinePreviousMetrics[metric] = {
                     min: 0,
                     max: 0,
                     avg: 0,
@@ -228,10 +229,10 @@ const calculatePerformanceMetrics = async (req, res) => {
                 avg: currentMetric.avg,
                 percentile99: currentMetric.percentile99,
                 comparison: {
-                    min: calculateComparison(currentMetric.min, avgPreviousMetrics[metric]?.min, isHigherBetter),
-                    max: calculateComparison(currentMetric.max, avgPreviousMetrics[metric]?.max, isHigherBetter),
-                    avg: calculateComparison(currentMetric.avg, avgPreviousMetrics[metric]?.avg, isHigherBetter),
-                    percentile99: calculateComparison(currentMetric.percentile99, avgPreviousMetrics[metric]?.percentile99, isHigherBetter)
+                    min: calculateComparison(currentMetric.min, baselinePreviousMetrics[metric]?.min, isHigherBetter),
+                    max: calculateComparison(currentMetric.max, baselinePreviousMetrics[metric]?.max, isHigherBetter),
+                    avg: calculateComparison(currentMetric.avg, baselinePreviousMetrics[metric]?.avg, isHigherBetter),
+                    percentile99: calculateComparison(currentMetric.percentile99, baselinePreviousMetrics[metric]?.percentile99, isHigherBetter)
                 }
             };
         });
