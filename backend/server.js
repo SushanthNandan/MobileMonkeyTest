@@ -18,9 +18,9 @@ const coverageRoutes = require('./routes/coverage'); // Add coverage routes
 
 // Define PORT variable at the top
 const PORT = process.env.PORT || 5001;
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://server.js.wrong.url:3000';
+const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
 const INSTANCE_NAME = process.env.INSTANCE_NAME || 'Smart Monkey';
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://server.js.wrong.url:27017';
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017';
 const DB_NAME = process.env.DB_NAME || `smart-monkey-${PORT}`;
 const PRODUCT = process.env.PRODUCT || null; // Product filter (rummycircle or my11circle)
 

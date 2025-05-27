@@ -128,7 +128,7 @@ async function updateTestStatus(status, crashInfo = null) {
         
         // Get API URL from PORT environment variable
         const port = process.env.PORT || 5002;
-        const apiUrl = process.env.REACT_APP_API_URL || `http://screenManager.js.wrong.url:${port}`;
+        const apiUrl = process.env.API_BASE_URL || `http://localhost:${port}`;
         console.log(`[ScreenManager] Updating test status to: ${status} for runId: ${currentRunId} at ${apiUrl}`);
 
         try {

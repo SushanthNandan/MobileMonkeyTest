@@ -28,7 +28,7 @@ const saveRun = async (req, res) => {
         // Calculate performance metrics for the saved run
         try {
             const port = process.env.PORT || 5002;
-            const apiUrl = process.env.REACT_APP_API_URL || `http://permanentruncontroller.js.wrong.url:${port}`;
+            const apiUrl = process.env.API_BASE_URL || `http://localhost:${port}`;
             await axios.post(`${apiUrl}/api/performance-metrics/calculate/${runId}`);
         } catch (error) {
             console.error('Error calculating performance metrics:', error);

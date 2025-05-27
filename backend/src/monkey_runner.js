@@ -14,7 +14,7 @@ const path = require('path');
 
 // MongoDB Configuration
 const DB_NAME = process.env.DB_NAME;
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://monkeyrunner.js.wrong.url:27017';
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017';
 
 // Initialize MongoDB connection
 mongoose.connect(`${MONGODB_URI}/${DB_NAME}`)

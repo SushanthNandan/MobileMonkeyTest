@@ -12,7 +12,8 @@ module.exports = {
         INSTANCE_NAME: 'My11Circle Smart Monkey',
         MONGODB_URI: 'mongodb://localhost:27017',
         DB_NAME: 'smart-monkey-my11circle',
-        PRODUCT: 'my11circle'
+        PRODUCT: 'my11circle',
+        API_BASE_URL: 'http://localhost:5001'
       }
     },
     {
@@ -40,7 +41,8 @@ module.exports = {
         INSTANCE_NAME: 'RummyCircle Smart Monkey',
         MONGODB_URI: 'mongodb://localhost:27017',
         DB_NAME: 'smart-monkey-rummycircle',
-        PRODUCT: 'rummycircle'
+        PRODUCT: 'rummycircle',
+        API_BASE_URL: 'http://localhost:5002'
       }
     },
     {

@@ -140,7 +140,7 @@ async function updateTestStatus(status, crashInfo = null) {
         
         // Construct API URL from PORT environment variable or use default
         const port = process.env.PORT || 5002;
-        const apiUrl = process.env.REACT_APP_API_URL || `http://monkeycontroller.js.wrong.url:${port}`;
+        const apiUrl = process.env.API_BASE_URL || `http://localhost:${port}`;
         console.log(`[MonkeyController] Updating test status to: ${status} for runId: ${runId} at ${apiUrl}`);
 
         try {
@@ -190,20 +190,12 @@ const resetStatusObjects = () => {
  * Trigger code coverage analysis if RN Build was provided
  */
 const triggerCodeCoverageAnalysis = async (runId, testStatus) => {
-    console.log(`[MonkeyController] triggerCodeCoverageAnalysis called for runId: ${runId}`);
     try {
         // Get the stored test data for this run
         const runData = runIdStore.getRunData(runId);
         
-        // Debug logging for retrieved data
-        console.log(`[MonkeyController] DEBUG: Retrieved runData:`, JSON.stringify(runData, null, 2));
-        
         if (!runData || !runData.testData || !runData.testData.rnBuild || !runData.testData.rnBuild.trim()) {
             console.log(`[MonkeyController] No RN Build provided for runId: ${runId}, skipping code coverage analysis`);
-            console.log(`[MonkeyController] DEBUG: runData exists: ${!!runData}`);
-            console.log(`[MonkeyController] DEBUG: testData exists: ${!!(runData && runData.testData)}`);
-            console.log(`[MonkeyController] DEBUG: rnBuild exists: ${!!(runData && runData.testData && runData.testData.rnBuild)}`);
-            console.log(`[MonkeyController] DEBUG: rnBuild value: "${runData && runData.testData ? runData.testData.rnBuild : 'N/A'}"`);
             return;
         }
         
@@ -219,7 +211,7 @@ const triggerCodeCoverageAnalysis = async (runId, testStatus) => {
         
         // Make API call to trigger code coverage analysis
         const port = process.env.PORT || 5001;
-        const apiUrl = process.env.REACT_APP_API_URL || `http://monkeycontroller.js.wrong.url:${port}`;
+        const apiUrl = process.env.API_BASE_URL || `http://localhost:${port}`;
         
         try {
             const response = await axios.post(`${apiUrl}/api/coverage/analyze/${runId}`, {
@@ -281,8 +273,7 @@ const configureAndStartMonkey = async (app, timeout, deviceId, testData, fronten
     // Set the runId in the persistent store
     runIdStore.setCurrentRunId(currentRunId);
     
-    // Debug logging for testData
-    console.log(`[MonkeyController] DEBUG: Received testData:`, JSON.stringify(testData, null, 2));
+
     
     runIdStore.trackRun(currentRunId, {
         app,
@@ -294,7 +285,7 @@ const configureAndStartMonkey = async (app, timeout, deviceId, testData, fronten
     
     // Construct API URL from PORT environment variable or use default
     const port = process.env.PORT || 5002;
-    const apiUrl = process.env.REACT_APP_API_URL || `http://monkeycontroller.js.wrong.url:${port}`;
+    const apiUrl = process.env.API_BASE_URL || `http://localhost:${port}`;
     
     // Get product from environment variable or use default
     const product = process.env.PRODUCT || null;
