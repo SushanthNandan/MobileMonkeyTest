@@ -45,3 +45,8 @@ Thumbs.db
 *.mov
 *.wmv
 
+rktracercode*
+reports
+
+node_modules
+eng.traineddata

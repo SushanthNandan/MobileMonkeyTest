@@ -108,8 +108,8 @@ router.post('/analyze/:runId', async (req, res) => {
 router.get('/report/:runId', (req, res) => {
     try {
         const { runId } = req.params;
-        const reportsDir = path.join(__dirname, '../../reports', runId);
-        
+        const reportsDir = path.join(__dirname, `../../rktracercode_${runId}/rktracer/report`);
+        console.log(`Fetching report at ${reportsDir}`)
         // Check if reports directory exists
         if (!fs.existsSync(reportsDir)) {
             return res.status(404).json({ 
@@ -148,7 +148,9 @@ router.get('/report/:runId', (req, res) => {
 router.get('/reports/:runId', (req, res) => {
     try {
         const { runId } = req.params;
-        const reportsDir = path.join(__dirname, '../../reports', runId);
+        const reportsDir = path.join(__dirname, `../../rktracercode_${runId}/rktracer/report`);
+        console.log(`Fetching report at ${reportsDir}`)
+
         
         // Check if reports directory exists
         if (!fs.existsSync(reportsDir)) {
@@ -188,8 +190,9 @@ router.get('/reports/:runId', (req, res) => {
 router.get('/report/:runId/:filename', (req, res) => {
     try {
         const { runId, filename } = req.params;
-        const filePath = path.join(__dirname, '../../reports', runId, filename);
-        
+        const filePath = path.join(__dirname, `../../rktracercode_${runId}/rktracer/report`);
+        console.log(`Fetching report at ${reportsDir}`)
+
         // Security check - ensure filename doesn't contain path traversal
         if (filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
             return res.status(400).json({ 
