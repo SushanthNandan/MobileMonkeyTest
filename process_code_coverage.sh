@@ -114,18 +114,26 @@ echo "Running rkresults analysis..."
 echo "Processing files: rk-coverage-*.txt"
 rkresults rk-coverage-*.txt
 
-# Create reports directory if it doesn't exist
-mkdir -p ../reports/${runId}
-
-# Move generated HTML reports to reports directory
-echo "Moving HTML reports to reports directory..."
-if ls *.html 1> /dev/null 2>&1; then
-    mv *.html ../reports/${runId}/
-    echo "HTML reports moved to: reports/${runId}/"
-    ls -la ../reports/${runId}/
+# Check if HTML reports were generated in the report directory
+echo "Checking for generated HTML reports..."
+if [ -d "rktracer/report" ] && ls rktracer/report/*.html 1> /dev/null 2>&1; then
+    echo "HTML reports generated successfully in: $(pwd)/rktracer/report/"
+    ls -la rktracer/report/*.html
+    echo "Reports will be served directly from: rktracercode_${runId}/rktracer/report/"
+elif ls *.html 1> /dev/null 2>&1; then
+    echo "HTML reports generated in current directory: $(pwd)"
+    ls -la *.html
+    echo "Note: Reports found in unexpected location. Expected: rktracercode_${runId}/rktracer/report/"
 else
     echo "Warning: No HTML reports generated"
+    echo "Checked locations:"
+    echo "  - $(pwd)/rktracer/report/"
+    echo "  - $(pwd)/"
 fi
 
 echo "Code coverage processing completed successfully!"
-echo "Reports available at: reports/${runId}/" 
+if [ -d "rktracer/report" ] && ls rktracer/report/*.html 1> /dev/null 2>&1; then
+    echo "Reports available at: rktracercode_${runId}/rktracer/report/"
+else
+    echo "Reports location: Check above output for actual location"
+fi 
