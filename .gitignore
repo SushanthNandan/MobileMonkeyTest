@@ -45,3 +45,10 @@ Thumbs.db
 *.mov
 *.wmv
 
+runIdStore.json
+
+rktracercode*
+reports
+
+node_modules
+eng.traineddata
