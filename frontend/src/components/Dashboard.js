@@ -452,7 +452,7 @@ function Dashboard() {
             // Trigger performance metrics calculation
             try {
                 await axios.post(`${config.apiUrl}/api/performance-metrics/calculate/${runDirectory}`);
-            } catch (error) {
+        } catch (error) {
                 console.error('Error calculating performance metrics:', error);
                 // Don't fail the data fetch if metrics calculation fails
             }

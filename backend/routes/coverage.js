@@ -104,36 +104,22 @@ router.post('/analyze/:runId', async (req, res) => {
     }
 });
 
-// Endpoint to serve code coverage HTML reports
+// Endpoint to serve code coverage HTML reports directly from rktracercode directory
 router.get('/report/:runId', (req, res) => {
     try {
         const { runId } = req.params;
-        const reportsDir = path.join(__dirname, '../../reports', runId);
+        // Serve directly from rktracercode_${runId}/rktracer/report/index.html
+        const reportPath = path.join(__dirname, `../../rktracercode_${runId}/rktracer/report/index.html`);
         
-        // Check if reports directory exists
-        if (!fs.existsSync(reportsDir)) {
+        // Check if report exists
+        if (!fs.existsSync(reportPath)) {
             return res.status(404).json({ 
                 success: false, 
-                error: 'Code coverage report not found for this run' 
+                error: 'Code coverage report not found for this run. Make sure the analysis has completed successfully.' 
             });
         }
 
-        // Look for HTML files in the reports directory
-        const files = fs.readdirSync(reportsDir);
-        const htmlFiles = files.filter(file => file.endsWith('.html'));
-        
-        if (htmlFiles.length === 0) {
-            return res.status(404).json({ 
-                success: false, 
-                error: 'No HTML reports found for this run' 
-            });
-        }
-
-        // Serve the first HTML file found (or you can implement logic to serve a specific one)
-        const htmlFile = htmlFiles[0];
-        const filePath = path.join(reportsDir, htmlFile);
-        
-        res.sendFile(filePath);
+        res.sendFile(reportPath);
 
     } catch (error) {
         console.error('Error serving coverage report:', error);
@@ -144,14 +130,15 @@ router.get('/report/:runId', (req, res) => {
     }
 });
 
-// Endpoint to list available coverage reports for a run
+// Endpoint to check if coverage report exists for a run
 router.get('/reports/:runId', (req, res) => {
     try {
         const { runId } = req.params;
-        const reportsDir = path.join(__dirname, '../../reports', runId);
+        const reportPath = path.join(__dirname, `../../rktracercode_${runId}/rktracer/report/index.html`);
+        const reportDir = path.join(__dirname, `../../rktracercode_${runId}/rktracer/report/`);
         
-        // Check if reports directory exists
-        if (!fs.existsSync(reportsDir)) {
+        // Check if report directory and index.html exist
+        if (!fs.existsSync(reportPath)) {
             return res.json({ 
                 success: true, 
                 reports: [],
@@ -159,16 +146,14 @@ router.get('/reports/:runId', (req, res) => {
             });
         }
 
-        // Get list of HTML files
-        const files = fs.readdirSync(reportsDir);
-        const htmlFiles = files.filter(file => file.endsWith('.html'));
-        
-        const reports = htmlFiles.map(file => ({
-            name: file,
-            path: `/api/coverage/report/${runId}/${file}`,
-            size: fs.statSync(path.join(reportsDir, file)).size,
-            created: fs.statSync(path.join(reportsDir, file)).mtime
-        }));
+        // Get report info
+        const stats = fs.statSync(reportPath);
+        const reports = [{
+            name: 'index.html',
+            path: `/api/coverage/report/${runId}`,
+            size: stats.size,
+            created: stats.mtime
+        }];
 
         res.json({ 
             success: true, 
@@ -184,29 +169,49 @@ router.get('/reports/:runId', (req, res) => {
     }
 });
 
-// Endpoint to serve specific coverage report files
-router.get('/report/:runId/:filename', (req, res) => {
+// Endpoint to serve supporting files (CSS, JS, etc.) for coverage reports
+router.get('/report/:runId/*', (req, res) => {
     try {
-        const { runId, filename } = req.params;
-        const filePath = path.join(__dirname, '../../reports', runId, filename);
+        const { runId } = req.params;
+        const filePath = req.params[0]; // Get the wildcard part
         
         // Security check - ensure filename doesn't contain path traversal
-        if (filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
+        if (filePath.includes('..')) {
             return res.status(400).json({ 
                 success: false, 
-                error: 'Invalid filename' 
+                error: 'Invalid file path' 
             });
         }
 
+        // Construct full path to the file in the report directory
+        const fullPath = path.join(__dirname, `../../rktracercode_${runId}/rktracer/report/`, filePath);
+        
         // Check if file exists
-        if (!fs.existsSync(filePath)) {
+        if (!fs.existsSync(fullPath)) {
             return res.status(404).json({ 
                 success: false, 
                 error: 'Coverage report file not found' 
             });
         }
 
-        res.sendFile(filePath);
+        // Set appropriate content type based on file extension
+        const ext = path.extname(filePath).toLowerCase();
+        const contentTypes = {
+            '.css': 'text/css',
+            '.js': 'application/javascript',
+            '.html': 'text/html',
+            '.png': 'image/png',
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.gif': 'image/gif',
+            '.svg': 'image/svg+xml'
+        };
+
+        if (contentTypes[ext]) {
+            res.setHeader('Content-Type', contentTypes[ext]);
+        }
+
+        res.sendFile(fullPath);
 
     } catch (error) {
         console.error('Error serving coverage report file:', error);
