@@ -310,6 +310,57 @@ function Dashboard() {
     const [permanentLabel, setPermanentLabel] = useState('');
     const [isPermanentRun, setIsPermanentRun] = useState(false);
     const [permanentRunData, setPermanentRunData] = useState(null);
+    
+    // Add comprehensive info tooltip states
+    const [showInfoTooltips, setShowInfoTooltips] = useState({
+        overview: false,
+        controlPanel: false,
+        testDuration: false,
+        directorySelection: false,
+        performanceChart: false,
+        batteryChart: false,
+        networkChart: false,
+        statistics: false,
+        startTimes: false,
+        realTimeData: false,
+        exceptions: false,
+        actionButtons: false
+    });
+
+    // Function to toggle info tooltips
+    const toggleInfoTooltip = (section) => {
+        setShowInfoTooltips(prev => ({
+            ...prev,
+            [section]: !prev[section]
+        }));
+    };
+
+    // Function to close all tooltips when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (!event.target.closest('.info-tooltip-container')) {
+                setShowInfoTooltips({
+                    overview: false,
+                    controlPanel: false,
+                    testDuration: false,
+                    directorySelection: false,
+                    performanceChart: false,
+                    batteryChart: false,
+                    networkChart: false,
+                    statistics: false,
+                    startTimes: false,
+                    realTimeData: false,
+                    exceptions: false,
+                    actionButtons: false
+                });
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+        };
+    }, []);
 
     // Function to fetch directories and sort by newest first
     const fetchDirectories = async () => {
@@ -1969,12 +2020,218 @@ function Dashboard() {
             <Navbar />
           
             <div className="container mt-4">
+                {/* Overview Section */}
+                <div className="row mb-4">
+                    <div className="col-md-12">
+                        <div className="card border-primary">
+                            <div className="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                                <h4 className="mb-0">
+                                    <i className="bi bi-phone me-2"></i>
+                                    Smart Monkey Testing Dashboard
+                                </h4>
+                                <div className="info-tooltip-container">
+                                    <button 
+                                        type="button" 
+                                        className="btn btn-sm btn-light text-primary" 
+                                        style={{ 
+                                            padding: '2px 6px', 
+                                            fontSize: '12px', 
+                                            borderRadius: '50%', 
+                                            width: '24px', 
+                                            height: '24px', 
+                                            lineHeight: '12px',
+                                            border: 'none'
+                                        }}
+                                        onClick={() => toggleInfoTooltip('overview')}
+                                        title="How Smart Monkey works"
+                                    >
+                                        i
+                                    </button>
+                                    
+                                    {showInfoTooltips.overview && (
+                                        <div 
+                                            className="position-absolute bg-white border rounded p-3 shadow-lg" 
+                                            style={{ 
+                                                width: '450px', 
+                                                top: '100%', 
+                                                right: '0', 
+                                                zIndex: 1000,
+                                                fontSize: '14px',
+                                                marginTop: '5px'
+                                            }}
+                                        >
+                                            <div className="d-flex justify-content-between align-items-center mb-2">
+                                                <h6 className="mb-0 text-primary">How Smart Monkey Works</h6>
+                                                <button 
+                                                    className="btn btn-sm btn-link p-0 text-dark" 
+                                                    onClick={() => toggleInfoTooltip('overview')}
+                                                    style={{ fontSize: '16px', lineHeight: '1' }}
+                                                >
+                                                    ×
+                                                </button>
+                                            </div>
+                                            <div className="small text-dark">
+                                                <p className="mb-2"><strong>Smart Monkey</strong> is an automated testing tool that simulates user interactions on mobile apps to identify performance issues, crashes, and bugs.</p>
+                                                <p className="mb-2"><strong>Testing Process:</strong></p>
+                                                <ol className="mb-2 ps-3">
+                                                    <li>Select your device and app configuration</li>
+                                                    <li>Choose test duration (1-60 minutes)</li>
+                                                    <li>Start the monkey test to simulate random user actions</li>
+                                                    <li>Monitor real-time performance metrics</li>
+                                                    <li>Analyze results and identify issues</li>
+                                                </ol>
+                                                <p className="mb-2"><strong>Key Features:</strong></p>
+                                                <ul className="mb-0 ps-3">
+                                                    <li>Real-time performance monitoring (CPU, Memory, FPS)</li>
+                                                    <li>Battery and network usage tracking</li>
+                                                    <li>Screenshot capture during testing</li>
+                                                    <li>Exception and crash detection</li>
+                                                    <li>AI-powered test summaries</li>
+                                                    <li>Comprehensive reporting and analysis</li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                            <div className="card-body">
+                                <div className="row">
+                                    <div className="col-md-8">
+                                        <h5 className="text-primary mb-3">Welcome to Smart Monkey Testing</h5>
+                                        <p className="mb-2">
+                                            Automated mobile app testing with real-time performance monitoring. 
+                                            Smart Monkey simulates user interactions while capturing detailed metrics to help you identify performance bottlenecks and stability issues.
+                                        </p>
+                                        <div className="row">
+                                            <div className="col-md-6">
+                                                <h6 className="text-success">✓ What you can test:</h6>
+                                                <ul className="small">
+                                                    <li>App performance under stress</li>
+                                                    <li>Memory leaks and CPU spikes</li>
+                                                    <li>Battery consumption patterns</li>
+                                                    <li>Network usage optimization</li>
+                                                    <li>UI responsiveness and frame rates</li>
+                                                    <li>Crash and exception handling</li>
+                                                </ul>
+                                            </div>
+                                            <div className="col-md-6">
+                                                <h6 className="text-info">💡 Getting Started:</h6>
+                                                <ul className="small">
+                                                    <li>Configure your device in the control panel</li>
+                                                    <li>Select the app you want to test</li>
+                                                    <li>Choose appropriate test duration</li>
+                                                    <li>Click "Start Monkey" to begin testing</li>
+                                                    <li>Monitor real-time metrics during test</li>
+                                                    <li>Review results and generate reports</li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="col-md-4">
+                                        <div className="bg-light p-3 rounded">
+                                            <h6 className="text-primary mb-2">Quick Actions:</h6>
+                                            <div className="d-grid gap-2">
+                                                <button 
+                                                    className="btn btn-outline-primary btn-sm"
+                                                    onClick={() => toggleInfoTooltip('controlPanel')}
+                                                >
+                                                    <i className="bi bi-gear me-1"></i> Setup Guide
+                                                </button>
+                                                <button 
+                                                    className="btn btn-outline-warning btn-sm"
+                                                    onClick={() => window.open('http://192.168.100.38:7100/#!/control/85ae52df', '_blank')}
+                                                    title="Configure device with apps before starting tests"
+                                                >
+                                                    <i className="bi bi-phone me-1"></i> Open Device Control
+                                                </button>
+                                                <a 
+                                                    href="/analysis" 
+                                                    target="_blank" 
+                                                    rel="noopener noreferrer" 
+                                                    className="btn btn-outline-info btn-sm"
+                                                >
+                                                    <i className="bi bi-graph-up me-1"></i> View Analysis
+                                                </a>
+                                                <button 
+                                                    className="btn btn-outline-secondary btn-sm"
+                                                    onClick={toggleConfigPanel}
+                                                >
+                                                    <i className="bi bi-sliders me-1"></i> Configurations
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 {/* Control Panel */}
                 <div className="row mb-4">
                     <div className="col-md-12">
                         <div className="card">
                             <div className="card-header d-flex justify-content-between align-items-center">
-                                <h5 className="mb-0">Control Panel</h5>
+                                <div className="d-flex align-items-center">
+                                    <h5 className="mb-0 me-2">Control Panel</h5>
+                                    <div className="info-tooltip-container">
+                                        <button 
+                                            type="button" 
+                                            className="btn btn-sm btn-info text-white" 
+                                            style={{ 
+                                                padding: '2px 6px', 
+                                                fontSize: '12px', 
+                                                borderRadius: '50%', 
+                                                width: '20px', 
+                                                height: '20px', 
+                                                lineHeight: '12px',
+                                                border: 'none'
+                                            }}
+                                            onClick={() => toggleInfoTooltip('controlPanel')}
+                                            title="Control panel help"
+                                        >
+                                            i
+                                        </button>
+                                        
+                                        {showInfoTooltips.controlPanel && (
+                                            <div 
+                                                className="position-absolute bg-white border rounded p-3 shadow-lg" 
+                                                style={{ 
+                                                    width: '400px', 
+                                                    top: '100%', 
+                                                    left: '0', 
+                                                    zIndex: 1000,
+                                                    fontSize: '14px',
+                                                    marginTop: '5px'
+                                                }}
+                                            >
+                                                <div className="d-flex justify-content-between align-items-center mb-2">
+                                                    <h6 className="mb-0">Control Panel Guide</h6>
+                                                    <button 
+                                                        className="btn btn-sm btn-link p-0" 
+                                                        onClick={() => toggleInfoTooltip('controlPanel')}
+                                                        style={{ fontSize: '16px', lineHeight: '1' }}
+                                                    >
+                                                        ×
+                                                    </button>
+                                                </div>
+                                                <div className="small">
+                                                    <p className="mb-2"><strong>Setup Requirements:</strong></p>
+                                                    <ul className="mb-2 ps-3">
+                                                        <li><strong>Device:</strong> Choose device from the dropdown</li>
+                                                        <li><strong>App:</strong> Target application for testing (configured in JSON files)</li>
+                                                        <li><strong>Duration:</strong> How long the monkey test should run</li>
+                                                    </ul>
+                                                    <p className="mb-2"><strong>Before Starting:</strong></p>
+                                                    <ul className="mb-2 ps-3">
+                                                        <li>Configure your device in the control panel</li>
+                                                    </ul>
+                                                    <p className="mb-0"><strong>Tip:</strong> Use "Configurations" to set up device-specific settings and app parameters.</p>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
                                 <img 
                                     src="logo.svg" 
                                     alt="Company Logo" 
@@ -2083,7 +2340,53 @@ function Dashboard() {
                                         </select>
                                     </div>
                                     <div className="col-md-4 mb-3">
-                                        <label htmlFor="durationSelect" className="form-label">Test Duration</label>
+                                        <label htmlFor="durationSelect" className="form-label d-flex align-items-center">
+                                            Test Duration
+                                            <div className="info-tooltip-container">
+                                                <button 
+                                                    type="button" 
+                                                    className="btn btn-sm btn-info ms-2 text-white" 
+                                                    style={{ padding: '0 5px', fontSize: '10px', borderRadius: '50%', width: '18px', height: '18px', lineHeight: '10px' }}
+                                                    onClick={() => toggleInfoTooltip('testDuration')}
+                                                >
+                                                    i
+                                                </button>
+                                                
+                                                {showInfoTooltips.testDuration && (
+                                                    <div 
+                                                        className="position-absolute bg-light border rounded p-2 shadow-sm" 
+                                                        style={{ 
+                                                            width: '300px', 
+                                                            top: '100%', 
+                                                            left: '0', 
+                                                            zIndex: 1000,
+                                                            fontSize: '14px',
+                                                            marginTop: '5px'
+                                                        }}
+                                                    >
+                                                        <div className="d-flex justify-content-between align-items-center mb-2">
+                                                            <h6 className="mb-0">Test Duration Guide</h6>
+                                                            <button 
+                                                                className="btn btn-sm btn-link p-0" 
+                                                                onClick={() => toggleInfoTooltip('testDuration')}
+                                                                style={{ fontSize: '16px', lineHeight: '1' }}
+                                                            >
+                                                                ×
+                                                            </button>
+                                                        </div>
+                                                        <div className="small">
+                                                            <p className="mb-2"><strong>Recommended Durations:</strong></p>
+                                                            <ul className="mb-2 ps-3">
+                                                                <li><strong>1-5 minutes:</strong> Quick smoke tests</li>
+                                                                <li><strong>10-15 minutes:</strong> Standard functionality testing</li>
+                                                                <li><strong>30-60 minutes:</strong> Stress testing and memory leak detection</li>
+                                                            </ul>
+                                                            <p className="mb-0"><strong>Note:</strong> Longer tests provide more comprehensive data but consume more device resources.</p>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </label>
                                         <select 
                                             id="durationSelect" 
                                             className="form-select"
@@ -2785,23 +3088,72 @@ function Dashboard() {
         
             <div className="container mt-5">
                 <h1 className="text-center mb-4">Smart Monkey Dashboard</h1>
-                <h5 className="mb-3">Select Directory (Newest First)</h5>
-                <input
-                    type="text"
-                    className="form-control mb-2"
-                    placeholder="Search directories"
-                    value={directorySearchTerm}
-                    onChange={(e) => setDirectorySearchTerm(e.target.value)}
-                />
-                
-                {directorySearchTerm && filteredDirectories.length === 0 && (
-                    <div className="alert alert-info mb-2">
-                        No directories match your search
+                <div className="d-flex justify-content-between align-items-center mb-3">
+                    <div className="d-flex align-items-center">
+                        <h5 className="mb-0 me-2">Select Directory (Newest First)</h5>
+                        <div className="info-tooltip-container">
+                            <button 
+                                type="button" 
+                                className="btn btn-sm btn-info text-white" 
+                                style={{ 
+                                    padding: '2px 6px', 
+                                    fontSize: '12px', 
+                                    borderRadius: '50%', 
+                                    width: '20px', 
+                                    height: '20px', 
+                                    lineHeight: '12px',
+                                    border: 'none'
+                                }}
+                                onClick={() => toggleInfoTooltip('directorySelection')}
+                                title="Directory selection help"
+                            >
+                                i
+                            </button>
+                            
+                            {showInfoTooltips.directorySelection && (
+                                <div 
+                                    className="position-absolute bg-white border rounded p-3 shadow-lg" 
+                                    style={{ 
+                                        width: '400px', 
+                                        top: '100%', 
+                                        left: '0', 
+                                        zIndex: 1000,
+                                        fontSize: '14px',
+                                        marginTop: '5px'
+                                    }}
+                                >
+                                    <div className="d-flex justify-content-between align-items-center mb-2">
+                                        <h6 className="mb-0">Test Run Management</h6>
+                                        <button 
+                                            className="btn btn-sm btn-link p-0" 
+                                            onClick={() => toggleInfoTooltip('directorySelection')}
+                                            style={{ fontSize: '16px', lineHeight: '1' }}
+                                        >
+                                            ×
+                                        </button>
+                                    </div>
+                                    <div className="small">
+                                        <p className="mb-2"><strong>Test Run Organization:</strong></p>
+                                        <ul className="mb-2 ps-3">
+                                            <li><strong>Run ID:</strong> Unique identifier for each test session</li>
+                                            <li><strong>Timestamp:</strong> When the test was executed (IST)</li>
+                                            <li><strong>📌 Permanent Runs:</strong> Saved runs that won't be auto-deleted</li>
+                                            <li><strong>Status:</strong> COMPLETED, RUNNING, or FAILED</li>
+                                        </ul>
+                                        <p className="mb-2"><strong>Data Included:</strong></p>
+                                        <ul className="mb-2 ps-3">
+                                            <li>Performance metrics (CPU, Memory, FPS)</li>
+                                            <li>Screenshots captured during testing</li>
+                                            <li>Battery and network usage data</li>
+                                            <li>Exception logs and crash reports</li>
+                                            <li>App start time measurements</li>
+                                        </ul>
+                                        <p className="mb-0"><strong>Tip:</strong> Save important test runs permanently to prevent automatic cleanup and enable long-term analysis.</p>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
                     </div>
-                )}
-                
-                <div className="d-flex justify-content-between align-items-center mb-2">
-                    <h5 className="mb-3">Select Directory (Newest First)</h5>
                     {directories.length > 0 && (
                         <button 
                             className="btn btn-danger" 
@@ -2822,6 +3174,19 @@ function Dashboard() {
                         </button>
                     )}
                 </div>
+                <input
+                    type="text"
+                    className="form-control mb-2"
+                    placeholder="Search directories"
+                    value={directorySearchTerm}
+                    onChange={(e) => setDirectorySearchTerm(e.target.value)}
+                />
+                
+                {directorySearchTerm && filteredDirectories.length === 0 && (
+                    <div className="alert alert-info mb-2">
+                        No directories match your search
+                    </div>
+                )}
                 
                 <select
                     className="form-select mb-4"
@@ -2926,6 +3291,68 @@ function Dashboard() {
                 
                 {/* Action Buttons - Moved above performance chart */}
                 <div className="text-center mt-3 mb-4">
+                    <div className="d-flex justify-content-center align-items-center mb-2">
+                        <h6 className="mb-0 me-2">Analysis Tools</h6>
+                        <div className="info-tooltip-container">
+                            <button 
+                                type="button" 
+                                className="btn btn-sm btn-info text-white" 
+                                style={{ 
+                                    padding: '2px 6px', 
+                                    fontSize: '12px', 
+                                    borderRadius: '50%', 
+                                    width: '20px', 
+                                    height: '20px', 
+                                    lineHeight: '12px',
+                                    border: 'none'
+                                }}
+                                onClick={() => toggleInfoTooltip('actionButtons')}
+                                title="Analysis tools help"
+                            >
+                                i
+                            </button>
+                            
+                            {showInfoTooltips.actionButtons && (
+                                <div 
+                                    className="position-absolute bg-white border rounded p-3 shadow-lg" 
+                                    style={{ 
+                                        width: '400px', 
+                                        top: '100%', 
+                                        left: '50%', 
+                                        transform: 'translateX(-50%)',
+                                        zIndex: 1000,
+                                        fontSize: '14px',
+                                        marginTop: '5px'
+                                    }}
+                                >
+                                    <div className="d-flex justify-content-between align-items-center mb-2">
+                                        <h6 className="mb-0">Analysis Tools Guide</h6>
+                                        <button 
+                                            className="btn btn-sm btn-link p-0" 
+                                            onClick={() => toggleInfoTooltip('actionButtons')}
+                                            style={{ fontSize: '16px', lineHeight: '1' }}
+                                        >
+                                            ×
+                                        </button>
+                                    </div>
+                                    <div className="small">
+                                        <p className="mb-2"><strong>Available Tools:</strong></p>
+                                        <ul className="mb-2 ps-3">
+                                            <li><strong>AI Summary:</strong> Get intelligent insights and recommendations based on test results</li>
+                                            <li><strong>Logs & Recordings:</strong> View detailed logs, screen recordings, and debug information</li>
+                                            <li><strong>Coverage Report:</strong> Analyze code coverage and test completeness</li>
+                                        </ul>
+                                        <p className="mb-2"><strong>When to Use:</strong></p>
+                                        <ul className="mb-0 ps-3">
+                                            <li>Use AI Summary for quick insights and issue identification</li>
+                                            <li>Check logs when investigating specific problems or crashes</li>
+                                            <li>Review coverage reports to ensure comprehensive testing</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
                     <button
                         className="btn btn-primary me-2"
                         onClick={handleAISummary}
@@ -2971,7 +3398,68 @@ function Dashboard() {
                 </div>
                 
                 <div className="d-flex justify-content-between align-items-center mb-3">
-                    <h3>Performance Chart</h3>
+                    <div className="d-flex align-items-center">
+                        <h3 className="mb-0 me-2">Performance Chart</h3>
+                        <div className="info-tooltip-container">
+                            <button 
+                                type="button" 
+                                className="btn btn-sm btn-info text-white" 
+                                style={{ 
+                                    padding: '2px 6px', 
+                                    fontSize: '12px', 
+                                    borderRadius: '50%', 
+                                    width: '20px', 
+                                    height: '20px', 
+                                    lineHeight: '12px',
+                                    border: 'none'
+                                }}
+                                onClick={() => toggleInfoTooltip('performanceChart')}
+                                title="Performance chart help"
+                            >
+                                i
+                            </button>
+                            
+                            {showInfoTooltips.performanceChart && (
+                                <div 
+                                    className="position-absolute bg-white border rounded p-3 shadow-lg" 
+                                    style={{ 
+                                        width: '400px', 
+                                        top: '100%', 
+                                        left: '0', 
+                                        zIndex: 1000,
+                                        fontSize: '14px',
+                                        marginTop: '5px'
+                                    }}
+                                >
+                                    <div className="d-flex justify-content-between align-items-center mb-2">
+                                        <h6 className="mb-0">Performance Chart Guide</h6>
+                                        <button 
+                                            className="btn btn-sm btn-link p-0" 
+                                            onClick={() => toggleInfoTooltip('performanceChart')}
+                                            style={{ fontSize: '16px', lineHeight: '1' }}
+                                        >
+                                            ×
+                                        </button>
+                                    </div>
+                                    <div className="small">
+                                        <p className="mb-2"><strong>Chart Metrics:</strong></p>
+                                        <ul className="mb-2 ps-3">
+                                            <li><strong>CPU Usage (%):</strong> Processor utilization - lower is better</li>
+                                            <li><strong>Memory Usage (MB):</strong> RAM consumption - watch for spikes</li>
+                                            <li><strong>Frame Rate (FPS):</strong> UI smoothness - higher is better (target: 60 FPS)</li>
+                                        </ul>
+                                        <p className="mb-2"><strong>Interactive Features:</strong></p>
+                                        <ul className="mb-2 ps-3">
+                                            <li>Hover over data points to see screenshots</li>
+                                            <li>Real-time updates during active tests</li>
+                                            <li>Timestamps in Indian Standard Time (IST)</li>
+                                        </ul>
+                                        <p className="mb-0"><strong>Analysis Tips:</strong> Look for spikes, trends, and correlations between metrics. Sudden changes often indicate app state transitions or performance issues.</p>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
                     {liveUpdating && (
                         <span className="badge bg-info">
                             <span className="spinner-grow spinner-grow-sm me-1" role="status" aria-hidden="true"></span>
@@ -2998,413 +3486,138 @@ function Dashboard() {
                 )}
                         </div>
                 <div className="mb-4">
-                    <h5>Battery Chart</h5>
+                    <div className="d-flex align-items-center mb-3">
+                        <h5 className="mb-0 me-2">Battery Chart</h5>
+                        <div className="info-tooltip-container">
+                            <button 
+                                type="button" 
+                                className="btn btn-sm btn-info text-white" 
+                                style={{ 
+                                    padding: '2px 6px', 
+                                    fontSize: '12px', 
+                                    borderRadius: '50%', 
+                                    width: '20px', 
+                                    height: '20px', 
+                                    lineHeight: '12px',
+                                    border: 'none'
+                                }}
+                                onClick={() => toggleInfoTooltip('batteryChart')}
+                                title="Battery chart help"
+                            >
+                                i
+                            </button>
+                            
+                            {showInfoTooltips.batteryChart && (
+                                <div 
+                                    className="position-absolute bg-white border rounded p-3 shadow-lg" 
+                                    style={{ 
+                                        width: '350px', 
+                                        top: '100%', 
+                                        left: '0', 
+                                        zIndex: 1000,
+                                        fontSize: '14px',
+                                        marginTop: '5px'
+                                    }}
+                                >
+                                    <div className="d-flex justify-content-between align-items-center mb-2">
+                                        <h6 className="mb-0">Battery Metrics Guide</h6>
+                                        <button 
+                                            className="btn btn-sm btn-link p-0" 
+                                            onClick={() => toggleInfoTooltip('batteryChart')}
+                                            style={{ fontSize: '16px', lineHeight: '1' }}
+                                        >
+                                            ×
+                                        </button>
+                                    </div>
+                                    <div className="small">
+                                        <p className="mb-2"><strong>Battery Metrics:</strong></p>
+                                        <ul className="mb-2 ps-3">
+                                            <li><strong>Battery Level (%):</strong> Remaining charge - should decrease gradually</li>
+                                            <li><strong>Battery Temperature (°C):</strong> Device heat - watch for overheating</li>
+                                        </ul>
+                                        <p className="mb-2"><strong>Warning Signs:</strong></p>
+                                        <ul className="mb-0 ps-3">
+                                            <li>Rapid battery drain indicates power-hungry operations</li>
+                                            <li>High temperature (above 40°C) suggests thermal issues</li>
+                                            <li>Sudden temperature spikes may indicate CPU-intensive tasks</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
                     <div className="chart-container mb-2">
                         <Line key={data.length + '-battery'} data={batteryChartData} options={batteryChartOptions} />
                     </div>
-                            </div>
+                </div>
                 <div className="mb-4">
-                    <h5>Network Chart</h5>
+                    <div className="d-flex align-items-center mb-3">
+                        <h5 className="mb-0 me-2">Network Chart</h5>
+                        <div className="info-tooltip-container">
+                            <button 
+                                type="button" 
+                                className="btn btn-sm btn-info text-white" 
+                                style={{ 
+                                    padding: '2px 6px', 
+                                    fontSize: '12px', 
+                                    borderRadius: '50%', 
+                                    width: '20px', 
+                                    height: '20px', 
+                                    lineHeight: '12px',
+                                    border: 'none'
+                                }}
+                                onClick={() => toggleInfoTooltip('networkChart')}
+                                title="Network chart help"
+                            >
+                                i
+                            </button>
+                            
+                            {showInfoTooltips.networkChart && (
+                                <div 
+                                    className="position-absolute bg-white border rounded p-3 shadow-lg" 
+                                    style={{ 
+                                        width: '350px', 
+                                        top: '100%', 
+                                        left: '0', 
+                                        zIndex: 1000,
+                                        fontSize: '14px',
+                                        marginTop: '5px'
+                                    }}
+                                >
+                                    <div className="d-flex justify-content-between align-items-center mb-2">
+                                        <h6 className="mb-0">Network Usage Guide</h6>
+                                        <button 
+                                            className="btn btn-sm btn-link p-0" 
+                                            onClick={() => toggleInfoTooltip('networkChart')}
+                                            style={{ fontSize: '16px', lineHeight: '1' }}
+                                        >
+                                            ×
+                                        </button>
+                                    </div>
+                                    <div className="small">
+                                        <p className="mb-2"><strong>Network Metrics:</strong></p>
+                                        <ul className="mb-2 ps-3">
+                                            <li><strong>Network Rx (KB):</strong> Data received by the app</li>
+                                            <li><strong>Network Tx (KB):</strong> Data transmitted by the app</li>
+                                        </ul>
+                                        <p className="mb-2"><strong>Analysis Points:</strong></p>
+                                        <ul className="mb-0 ps-3">
+                                            <li>High Rx values indicate data downloads or API responses</li>
+                                            <li>High Tx values suggest uploads or frequent API calls</li>
+                                            <li>Unexpected spikes may indicate inefficient network usage</li>
+                                            <li>Zero values suggest offline functionality or network issues</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
                     <div className="chart-container mb-2">
                         <Line key={data.length + '-network'} data={networkChartData} options={networkChartOptions} />
-                                </div>
-                                    </div>
+                    </div>
+                </div>
                 <p className="text-muted text-center small mb-4">All timestamps are displayed in Indian Standard Time (UTC+5:30)</p>
-
-                {/* Performance Statistics */}
-                {data.length > 0 && (
-                    <div className="card mb-4">
-                        <div className="card-header">
-                            <h5 className="mb-0">Performance Statistics</h5>
-                        </div>
-                        <div className="card-body">
-                                    <div className="table-responsive">
-                                <table className="table table-bordered table-striped">
-                                    <thead className="table-dark">
-                                                <tr>
-                                            <th>Metric</th>
-                                            <th>Average</th>
-                                            <th>Minimum</th>
-                                            <th>Maximum</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                        <tr>
-                                            <td><strong>CPU Usage (%)</strong></td>
-                                                        <td>
-                                                {(data.reduce((sum, item) => sum + parseFloat(item.cpu), 0) / data.length).toFixed(2)}
-                                                        </td>
-                                                        <td>
-                                                {Math.min(...data.map(item => parseFloat(item.cpu))).toFixed(2)}
-                                                        </td>
-                                                        <td>
-                                                {Math.max(...data.map(item => parseFloat(item.cpu))).toFixed(2)}
-                                                        </td>
-                                        </tr>
-                                        <tr>
-                                            <td><strong>Memory Usage (MB)</strong></td>
-                                            <td>
-                                                {(data.reduce((sum, item) => sum + parseFloat(item.memory), 0) / data.length).toFixed(2)}
-                                            </td>
-                                            <td>
-                                                {Math.min(...data.map(item => parseFloat(item.memory))).toFixed(2)}
-                                            </td>
-                                            <td>
-                                                {Math.max(...data.map(item => parseFloat(item.memory))).toFixed(2)}
-                                                        </td>
-                                                    </tr>
-                                        <tr>
-                                            <td><strong>Frame Rate (FPS)</strong></td>
-                                            <td>
-                                                {(data.reduce((sum, item) => sum + parseFloat(item.frameRate), 0) / data.length).toFixed(2)}
-                                            </td>
-                                            <td>
-                                                {Math.min(...data.map(item => parseFloat(item.frameRate))).toFixed(2)}
-                                            </td>
-                                            <td>
-                                                {Math.max(...data.map(item => parseFloat(item.frameRate))).toFixed(2)}
-                                            </td>
-                                        </tr>
-                                        <tr>
-                                            <td><strong>Battery Level (%)</strong></td>
-                                            <td>{(() => { const vals = data.map(i => i.batteryLevel).filter(v => v !== 'N/A').map(Number); return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : 'N/A'; })()}</td>
-                                            <td>{(() => { const vals = data.map(i => i.batteryLevel).filter(v => v !== 'N/A').map(Number); return vals.length ? Math.min(...vals).toFixed(2) : 'N/A'; })()}</td>
-                                            <td>{(() => { const vals = data.map(i => i.batteryLevel).filter(v => v !== 'N/A').map(Number); return vals.length ? Math.max(...vals).toFixed(2) : 'N/A'; })()}</td>
-                                        </tr>
-                                        <tr>
-                                            <td><strong>Battery Temp (°C)</strong></td>
-                                            <td>{(() => { const vals = data.map(i => i.batteryTemp).filter(v => v !== 'N/A').map(Number); return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : 'N/A'; })()}</td>
-                                            <td>{(() => { const vals = data.map(i => i.batteryTemp).filter(v => v !== 'N/A').map(Number); return vals.length ? Math.min(...vals).toFixed(2) : 'N/A'; })()}</td>
-                                            <td>{(() => { const vals = data.map(i => i.batteryTemp).filter(v => v !== 'N/A').map(Number); return vals.length ? Math.max(...vals).toFixed(2) : 'N/A'; })()}</td>
-                                        </tr>
-                                        <tr>
-                                            <td><strong>Network Rx (KB)</strong></td>
-                                            <td>{(() => { const vals = data.map(i => i.networkRx).filter(v => v && v !== 'N/A').map(v => parseFloat(v.toString().replace(' KB', ''))); return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : 'N/A'; })()}</td>
-                                            <td>{(() => { const vals = data.map(i => i.networkRx).filter(v => v && v !== 'N/A').map(v => parseFloat(v.toString().replace(' KB', ''))); return vals.length ? Math.min(...vals).toFixed(2) : 'N/A'; })()}</td>
-                                            <td>{(() => { const vals = data.map(i => i.networkRx).filter(v => v && v !== 'N/A').map(v => parseFloat(v.toString().replace(' KB', ''))); return vals.length ? Math.max(...vals).toFixed(2) : 'N/A'; })()}</td>
-                                        </tr>
-                                        <tr>
-                                            <td><strong>Network Tx (KB)</strong></td>
-                                            <td>{(() => { const vals = data.map(i => i.networkTx).filter(v => v && v !== 'N/A').map(v => parseFloat(v.toString().replace(' KB', ''))); return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : 'N/A'; })()}</td>
-                                            <td>{(() => { const vals = data.map(i => i.networkTx).filter(v => v && v !== 'N/A').map(v => parseFloat(v.toString().replace(' KB', ''))); return vals.length ? Math.min(...vals).toFixed(2) : 'N/A'; })()}</td>
-                                            <td>{(() => { const vals = data.map(i => i.networkTx).filter(v => v && v !== 'N/A').map(v => parseFloat(v.toString().replace(' KB', ''))); return vals.length ? Math.max(...vals).toFixed(2) : 'N/A'; })()}</td>
-                                        </tr>
-                                            </tbody>
-                                        </table>
-                            </div>
-                        </div>
-                    </div>
-                )}
-                
-                {/* Cold/Warm Start Times Section */}
-                {startTimes && (
-                    <div className="card mb-4">
-                        <div className="card-header">
-                            <h5 className="mb-0">Cold & Warm Start Times</h5>
-                            </div>
-                        <div className="card-body">
-                            <div className="table-responsive">
-                                <table className="table table-bordered table-striped">
-                                    <thead className="table-dark">
-                                        <tr>
-                                            <th></th>
-                                            <th>Total Time (ms)</th>
-                                            <th>Wait Time (ms)</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td><strong>Cold Start</strong></td>
-                                            <td>{startTimes.coldStartTime?.total ?? 'N/A'}</td>
-                                            <td>{startTimes.coldStartTime?.wait ?? 'N/A'}</td>
-                                        </tr>
-                                        <tr>
-                                            <td><strong>Warm Start</strong></td>
-                                            <td>{startTimes.warmStartTime?.total ?? 'N/A'}</td>
-                                            <td>{startTimes.warmStartTime?.wait ?? 'N/A'}</td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                                    </div>
-                        </div>
-                    </div>
-                )}
-                
-                {/* Real-Time Data */}
-                {data.length > 0 && (
-                    <div className="card mb-4">
-                        <div className="card-header">
-                            <h5 className="mb-0">Real-Time Data</h5>
-                                </div>
-                        <div className="card-body">
-                            <div className="table-responsive">
-                                <table className="table table-bordered table-striped">
-                                    <thead className="table-dark">
-                        <tr>
-                            <th>Timestamp (IST)</th>
-                            <th>CPU</th>
-                            <th>Memory</th>
-                            <th>Frame Rate</th>
-                                            <th>Battery Level</th>
-                                            <th>Battery Temp</th>
-                                            <th>Network Rx</th>
-                                            <th>Network Tx</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {data.map((item, index) => (
-                            <tr key={index}>
-                                <td>{formatDateToIST(item.timestamp)}</td>
-                                <td>{item.cpu}</td>
-                                <td>{item.memory}</td>
-                                <td>{item.frameRate}</td>
-                                                <td>{item.batteryLevel}</td>
-                                                <td>{item.batteryTemp}</td>
-                                                <td>{item.networkRx}</td>
-                                                <td>{item.networkTx}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {/* Exceptions Overview Section */}
-                <div className="card mb-4">
-                    <div className="card-header d-flex justify-content-between align-items-center">
-                        <h5 className="mb-0">Exceptions Overview</h5>
-                        <div>
-                            <button 
-                                className="btn btn-sm btn-outline-secondary me-2"
-                                onClick={() => fetchExceptions()}
-                                disabled={selectedDirectory === 'dynamic_path'}
-                            >
-                                <i className="bi bi-arrow-clockwise"></i> Refresh
-                            </button>
-                            <div className="btn-group">
-                                <button 
-                                    className={`btn btn-sm ${showOnlyNew ? 'btn-primary' : 'btn-outline-primary'}`}
-                                    onClick={() => setShowOnlyNew(!showOnlyNew)}
-                                >
-                                    {showOnlyNew ? 'Showing New Only' : 'Show All'}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                    <div className="card-body">
-                        {/* Exception Type Summary Cards */}
-                        <div className="row mb-4">
-                            {exceptionTypes.map(type => (
-                                <div key={type} className="col-md-4 mb-3">
-                                    <div className="card h-100">
-                                        <div className="card-body">
-                                            <h6 className="card-title d-flex justify-content-between">
-                                                <span>{type}</span>
-                                                <span className="badge bg-primary">{exceptions.filter(e => e.type === type).length}</span>
-                                            </h6>
-                                            <div className="small text-muted">
-                                                New: <span className="text-primary">{exceptions.filter(e => e.isNew && e.type === type).length}</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-
-                        {/* Exceptions Timeline */}
-                        <div className="mb-4">
-                            <h6 className="border-bottom pb-2">Exceptions Timeline</h6>
-                            <div className="timeline-container" style={{ maxHeight: '400px', overflowY: 'auto' }}>
-                                {exceptions.filter(e => !showOnlyNew || e.isNew).map((exception, index) => (
-                                    <div 
-                                        key={index} 
-                                        className="position-relative mb-3 p-3 border rounded exception-item"
-                                        onMouseEnter={() => setHoveredException(exception)}
-                                        onMouseLeave={() => setHoveredException(null)}
-                                    >
-                                        <div className="d-flex justify-content-between align-items-start">
-                                            <div>
-                                                <span className={`badge ${getExceptionTypeBadgeClass(exception.type)} me-2`}>
-                                                    {exception.type}
-                                                </span>
-                                                {exception.isNew && (
-                                                    <span className="badge bg-warning text-dark me-2">New</span>
-                                                )}
-                                                <small className="text-muted">
-                                                    {new Date(exception.timestamp).toLocaleString()}
-                                                </small>
-                                            </div>
-                                            <button 
-                                                className="btn btn-sm btn-outline-secondary"
-                                                onClick={() => markExceptionAsReviewed(exception._id)}
-                                                disabled={!exception.isNew}
-                                            >
-                                                {exception.isNew ? 'Mark as Reviewed' : 'Reviewed'}
-                                            </button>
-                                        </div>
-                                        <div className="mt-2 text-truncate" style={{ maxWidth: '100%' }}>
-                                            {exception.log}
-                                        </div>
-                                        
-                                        {/* Exception Details Tooltip */}
-                                        {hoveredException === exception && (
-                                            <div 
-                                                className="position-absolute bg-dark text-white p-3 rounded shadow-lg"
-                                                style={{ 
-                                                    zIndex: 1000,
-                                                    top: '-100%',
-                                                    left: '50%',
-                                                    transform: 'translateX(-50%)',
-                                                    minWidth: '300px',
-                                                    maxWidth: '500px'
-                                                }}
-                                            >
-                                                <pre className="mb-0" style={{ whiteSpace: 'pre-wrap', fontSize: '0.875rem' }}>
-                                                    {exception.log}
-                                                </pre>
-                                                {exception.packageName && (
-                                                    <div className="mt-2 pt-2 border-top">
-                                                        <strong>Package:</strong> {exception.packageName}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        )}
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Exception Stats */}
-                        <div className="row">
-                            <div className="col-md-6">
-                                <div className="card">
-                                    <div className="card-body">
-                                        <h6 className="card-title">Exception Distribution</h6>
-                                        <div style={{ height: '200px' }}>
-                                            {exceptions.length > 0 ? (
-                                                <Pie 
-                                                    key={`pie-${exceptions.length}`}
-                                                    data={getExceptionDistributionData()}
-                                                    options={{
-                                                        responsive: true,
-                                                        maintainAspectRatio: false,
-                                                        plugins: {
-                                                            legend: {
-                                                                position: 'right'
-                                                            },
-                                                            tooltip: {
-                                                                callbacks: {
-                                                                    label: (context) => {
-                                                                        const label = context.label || '';
-                                                                        const value = context.raw || 0;
-                                                                        const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                                                                        const percentage = ((value / total) * 100).toFixed(1);
-                                                                        return `${label}: ${value} (${percentage}%)`;
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                    }}
-                                                />
-                                            ) : (
-                                                <div className="text-center text-muted pt-5">
-                                                    No exceptions found
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="col-md-6">
-                                <div className="card">
-                                    <div className="card-body">
-                                        <h6 className="card-title">Exception Trend</h6>
-                                        <div style={{ height: '200px' }}>
-                                            {exceptions.length > 0 ? (
-                                                <Line 
-                                                    key={`trend-${exceptions.length}`}
-                                                    data={getExceptionTrendData()}
-                                                    options={{
-                                                        responsive: true,
-                                                        maintainAspectRatio: false,
-                                                        scales: {
-                                                            y: {
-                                                                beginAtZero: true,
-                                                                title: {
-                                                                    display: true,
-                                                                    text: 'Number of Exceptions'
-                                                                }
-                                                            }
-                                                        },
-                                                        plugins: {
-                                                            legend: {
-                                                                position: 'top'
-                                                            },
-                                                            tooltip: {
-                                                                mode: 'index',
-                                                                intersect: false
-                                                            }
-                                                        }
-                                                    }}
-                                                />
-                                            ) : (
-                                                <div className="text-center text-muted pt-5">
-                                                    No exceptions found
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
             </div>
-
-            {/* Add Save Permanently Modal */}
-            {showSavePermanentModal && (
-                <div className="modal-overlay">
-                    <div className="modal-content" style={{ maxWidth: '500px' }}>
-                        <div className="modal-header">
-                            <h4>Save Run Permanently</h4>
-                            <button className="close-button" onClick={() => setShowSavePermanentModal(false)}>×</button>
-                        </div>
-                        <div className="modal-body">
-                            <div className="mb-3">
-                                <label htmlFor="permanentLabel" className="form-label">Label</label>
-                                <input
-                                    type="text"
-                                    className="form-control"
-                                    id="permanentLabel"
-                                    placeholder="e.g., my11circle-release-88"
-                                    value={permanentLabel}
-                                    onChange={(e) => setPermanentLabel(e.target.value)}
-                                />
-                                <small className="text-muted">
-                                    Enter a descriptive label for this run. This run cannot be deleted without admin permission.
-                                </small>
-                            </div>
-                        </div>
-                        <div className="modal-footer">
-                            <button 
-                                className="btn btn-secondary"
-                                onClick={() => setShowSavePermanentModal(false)}
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                className="btn btn-primary"
-                                onClick={savePermanently}
-                                disabled={!permanentLabel.trim()}
-                            >
-                                Save Permanently
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
         </>
     );
 }
