@@ -272,10 +272,11 @@ router.get('/directories', async (req, res) => {
     const imagesPath = path.join(parentDirectory, 'frontend/public/images');
     
     try {
-        // Get all directories
+        // Get all directories and filter only those starting with "monkey_run"
         const allDirectories = fs.readdirSync(imagesPath, { withFileTypes: true })
             .filter((dirent) => dirent.isDirectory())
-            .map((dirent) => dirent.name);
+            .map((dirent) => dirent.name)
+            .filter((dirName) => dirName.startsWith('monkey_run'));
             
         // Get all permanent runs
         const permanentRuns = await PermanentRun.find({}).lean();
@@ -284,7 +285,7 @@ router.get('/directories', async (req, res) => {
             return acc;
         }, {});
 
-        // If no product specified, return all directories with permanent info
+        // If no product specified, return all monkey_run directories with permanent info
         if (!product) {
             const directoriesWithInfo = allDirectories.map(dir => ({
                 runId: dir,
