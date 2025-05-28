@@ -1525,8 +1525,63 @@ function Analysis() {
                         <div className="row mb-4">
                             <div className="col-12">
                                 <div className="card">
-                                    <div className="card-header">
+                                    <div className="card-header d-flex justify-content-between align-items-center">
                                         <h5 className="mb-0">Real-Time Data Comparison</h5>
+                                        <div className="info-tooltip-container">
+                                            <button 
+                                                type="button" 
+                                                className="btn btn-sm btn-info text-white" 
+                                                style={{ 
+                                                    padding: '2px 6px', 
+                                                    fontSize: '12px', 
+                                                    borderRadius: '50%', 
+                                                    width: '20px', 
+                                                    height: '20px', 
+                                                    lineHeight: '12px',
+                                                    border: 'none'
+                                                }}
+                                                onClick={() => toggleInfoTooltip('comparison')}
+                                                title="Data comparison help"
+                                            >
+                                                i
+                                            </button>
+                                            
+                                            {showInfoTooltips.comparison && (
+                                                <div 
+                                                    className="position-absolute bg-white border rounded p-3 shadow-lg" 
+                                                    style={{ 
+                                                        width: '350px', 
+                                                        top: '100%', 
+                                                        right: '0', 
+                                                        zIndex: 1000,
+                                                        fontSize: '14px',
+                                                        marginTop: '5px'
+                                                    }}
+                                                >
+                                                    <div className="d-flex justify-content-between align-items-center mb-2">
+                                                        <h6 className="mb-0">Data Comparison Guide</h6>
+                                                        <button 
+                                                            className="btn btn-sm btn-link p-0" 
+                                                            onClick={() => toggleInfoTooltip('comparison')}
+                                                            style={{ fontSize: '16px', lineHeight: '1' }}
+                                                        >
+                                                            ×
+                                                        </button>
+                                                    </div>
+                                                    <div className="small">
+                                                        <p className="mb-2"><strong>Real-Time Comparison:</strong> Detailed side-by-side view of all metrics at each timestamp.</p>
+                                                        <p className="mb-2"><strong>How to analyze:</strong></p>
+                                                        <ul className="mb-2 ps-3">
+                                                            <li>Compare metrics at similar timestamps</li>
+                                                            <li>Look for patterns in resource usage</li>
+                                                            <li>Identify when performance diverges</li>
+                                                            <li>Correlate with app behavior changes</li>
+                                                        </ul>
+                                                        <p className="mb-0"><strong>Best practice:</strong> Focus on periods where both runs show similar app states for fair comparison.</p>
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
                                     <div className="card-body">
                                         <div className="row comparison-container">
@@ -1649,11 +1704,9 @@ function Analysis() {
                         </div>
                     </div>
                 )}
-            </>
-        )}
-    </div>
-</>
-);
+            </div>
+        </>
+    );
 }
 
 export default Analysis; 
