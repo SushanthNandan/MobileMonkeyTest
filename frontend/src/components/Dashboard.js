@@ -2530,12 +2530,35 @@ function Dashboard() {
                 {/* Add Version Modal - new separate modal for version input */}
                 {showVersionModal && (
                     <div className="modal-overlay">
-                        <div className="modal-content" style={{ maxWidth: '500px' }}>
+                        <div className="modal-content" style={{ maxWidth: '600px' }}>
                             <div className="modal-header">
                                 <h4>Enter App Details</h4>
                                 <button className="close-button" onClick={() => setShowVersionModal(false)}>×</button>
                             </div>
                             <div className="modal-body">
+                                {/* Device Setup Section */}
+                                <div className="mb-4 p-3 border rounded" style={{ backgroundColor: '#f8f9fa' }}>
+                                    <h5 className="text-primary mb-3">
+                                        <i className="bi bi-phone me-2"></i>
+                                        Device Setup Required
+                                    </h5>
+                                    <div className="alert alert-warning mb-3">
+                                        <i className="bi bi-exclamation-triangle me-2"></i>
+                                        <strong>Important:</strong> Please configure your device with the required apps before starting the test.
+                                    </div>
+                                    <p className="mb-3 text-muted">
+                                        Use the device control interface to install and configure apps on your device. 
+                                        This ensures all necessary applications are properly set up before running automated tests.
+                                    </p>
+                                    <button 
+                                        className="btn btn-primary btn-sm"
+                                        onClick={() => window.open('http://192.168.100.38:7100/#!/control/85ae52df', '_blank')}
+                                    >
+                                        <i className="bi bi-gear me-2"></i>
+                                        Open Device Control Interface
+                                    </button>
+                                </div>
+
                                 <div className="mb-4">
                                     <label htmlFor="manualApkVersion" className="form-label">App Name or Version</label>
                                     <input
