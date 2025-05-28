@@ -2530,41 +2530,36 @@ function Dashboard() {
                 {/* Add Version Modal - new separate modal for version input */}
                 {showVersionModal && (
                     <div className="modal-overlay">
-                        <div className="modal-content" style={{ maxWidth: '600px' }}>
+                        <div className="modal-content" style={{ maxWidth: '500px' }}>
                             <div className="modal-header">
                                 <h4>Enter App Details</h4>
                                 <button className="close-button" onClick={() => setShowVersionModal(false)}>×</button>
                             </div>
                             <div className="modal-body">
                                 {/* Device Setup Section */}
-                                <div className="mb-4 p-3 border rounded" style={{ backgroundColor: '#f8f9fa' }}>
-                                    <h5 className="text-primary mb-3">
-                                        <i className="bi bi-phone me-2"></i>
-                                        Device Setup Required
-                                    </h5>
-                                    <div className="alert alert-warning mb-3">
-                                        <i className="bi bi-exclamation-triangle me-2"></i>
-                                        <strong>Important:</strong> Please configure your device with the required apps before starting the test.
+                                <div className="mb-3 p-2 border rounded" style={{ backgroundColor: '#fff3cd', borderColor: '#ffeaa7' }}>
+                                    <div className="d-flex align-items-center mb-2">
+                                        <i className="bi bi-exclamation-triangle text-warning me-2"></i>
+                                        <strong className="text-dark">Configure device first</strong>
                                     </div>
-                                    <p className="mb-3 text-muted">
-                                        Use the device control interface to install and configure apps on your device. 
-                                        This ensures all necessary applications are properly set up before running automated tests.
+                                    <p className="mb-2 small text-muted">
+                                        Install and configure apps on your device before starting the test.
                                     </p>
                                     <button 
-                                        className="btn btn-primary btn-sm"
+                                        className="btn btn-warning btn-sm"
                                         onClick={() => window.open('http://192.168.100.38:7100/#!/control/85ae52df', '_blank')}
                                     >
-                                        <i className="bi bi-gear me-2"></i>
-                                        Open Device Control Interface
+                                        <i className="bi bi-gear me-1"></i>
+                                        Open Device Control
                                     </button>
                                 </div>
 
-                                <div className="mb-4">
+                                <div className="mb-3">
                                     <label htmlFor="manualApkVersion" className="form-label">App Name or Version</label>
                                     <input
                                         id="manualApkVersion"
                                         type="text"
-                                        className="form-control mb-3"
+                                        className="form-control mb-2"
                                         placeholder="Enter APK version (e.g. 100.23)"
                                         value={manualApkVersion}
                                         onChange={(e) => setManualApkVersion(e.target.value)}
@@ -2574,12 +2569,12 @@ function Dashboard() {
                                     </small>
                                 </div>
                                 
-                                <div className="mb-4">
+                                <div className="mb-3">
                                     <label htmlFor="rnBuild" className="form-label">RN Build (Optional - for Code Coverage)</label>
                                     <input
                                         id="rnBuild"
                                         type="text"
-                                        className="form-control mb-3"
+                                        className="form-control mb-2"
                                         placeholder="e.g. 10.0.0-story-TNR-225-631/PS/584"
                                         value={rnBuild}
                                         onChange={(e) => setRnBuild(e.target.value)}
@@ -2589,7 +2584,7 @@ function Dashboard() {
                                     </small>
                                 </div>
                                 
-                                <div className="d-flex justify-content-end mt-4">
+                                <div className="d-flex justify-content-end mt-3">
                                     <button 
                                         className="btn btn-secondary me-2"
                                         onClick={() => setShowVersionModal(false)}
@@ -2602,7 +2597,7 @@ function Dashboard() {
                                     >
                                         Continue
                                     </button>
-                                        </div>
+                                </div>
                             </div>
                         </div>
                     </div>

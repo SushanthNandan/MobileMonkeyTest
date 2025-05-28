@@ -65,6 +65,47 @@ function Analysis() {
     const [selectedFileName2, setSelectedFileName2] = useState('');
     const [selectedScreenshot, setSelectedScreenshot] = useState(null);
     const [showModal, setShowModal] = useState(false);
+    
+    // Add state for info tooltips
+    const [showInfoTooltips, setShowInfoTooltips] = useState({
+        overview: false,
+        runSelection: false,
+        screenshots: false,
+        charts: false,
+        statistics: false,
+        startTimes: false,
+        comparison: false
+    });
+
+    // Function to toggle info tooltips
+    const toggleInfoTooltip = (section) => {
+        setShowInfoTooltips(prev => ({
+            ...prev,
+            [section]: !prev[section]
+        }));
+    };
+
+    // Function to close all tooltips when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (!event.target.closest('.info-tooltip-container')) {
+                setShowInfoTooltips({
+                    overview: false,
+                    runSelection: false,
+                    screenshots: false,
+                    charts: false,
+                    statistics: false,
+                    startTimes: false,
+                    comparison: false
+                });
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+        };
+    }, []);
 
     // Define consistent colors for each run
     const run1Colors = {
@@ -625,11 +666,181 @@ function Analysis() {
         <>
             <Navbar />
             <div className="container mt-4">
+                {/* Overview Section */}
+                <div className="row mb-4">
+                    <div className="col-md-12">
+                        <div className="card border-primary">
+                            <div className="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                                <h4 className="mb-0">
+                                    <i className="bi bi-graph-up me-2"></i>
+                                    Smart Monkey Analysis Dashboard
+                                </h4>
+                                <div className="info-tooltip-container">
+                                    <button 
+                                        type="button" 
+                                        className="btn btn-sm btn-light text-primary" 
+                                        style={{ 
+                                            padding: '2px 6px', 
+                                            fontSize: '12px', 
+                                            borderRadius: '50%', 
+                                            width: '24px', 
+                                            height: '24px', 
+                                            lineHeight: '12px',
+                                            border: 'none'
+                                        }}
+                                        onClick={() => toggleInfoTooltip('overview')}
+                                        title="How it works"
+                                    >
+                                        i
+                                    </button>
+                                    
+                                    {showInfoTooltips.overview && (
+                                        <div 
+                                            className="position-absolute bg-white border rounded p-3 shadow-lg" 
+                                            style={{ 
+                                                width: '400px', 
+                                                top: '100%', 
+                                                right: '0', 
+                                                zIndex: 1000,
+                                                fontSize: '14px',
+                                                marginTop: '5px'
+                                            }}
+                                        >
+                                            <div className="d-flex justify-content-between align-items-center mb-2">
+                                                <h6 className="mb-0 text-primary">How Analysis Works</h6>
+                                                <button 
+                                                    className="btn btn-sm btn-link p-0 text-dark" 
+                                                    onClick={() => toggleInfoTooltip('overview')}
+                                                    style={{ fontSize: '16px', lineHeight: '1' }}
+                                                >
+                                                    ×
+                                                </button>
+                                            </div>
+                                            <div className="small text-dark">
+                                                <p className="mb-2"><strong>Purpose:</strong> Compare performance metrics between two test runs to identify improvements or regressions.</p>
+                                                <p className="mb-2"><strong>Data Sources:</strong></p>
+                                                <ul className="mb-2 ps-3">
+                                                    <li>Saved permanent runs from the main dashboard</li>
+                                                    <li>Recent test runs from your current session</li>
+                                                    <li>Uploaded ZIP files from external sources</li>
+                                                </ul>
+                                                <p className="mb-2"><strong>Key Features:</strong></p>
+                                                <ul className="mb-0 ps-3">
+                                                    <li>Side-by-side performance comparison</li>
+                                                    <li>Interactive charts with screenshot previews</li>
+                                                    <li>Statistical analysis (avg, min, max)</li>
+                                                    <li>App start time comparisons</li>
+                                                    <li>Real-time data correlation</li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                            <div className="card-body">
+                                <div className="row">
+                                    <div className="col-md-8">
+                                        <h5 className="text-primary mb-3">Welcome to Performance Analysis</h5>
+                                        <p className="mb-2">
+                                            This dashboard allows you to compare performance metrics between two test runs to identify 
+                                            improvements, regressions, or patterns in your app's behavior.
+                                        </p>
+                                        <div className="row">
+                                            <div className="col-md-6">
+                                                <h6 className="text-success">✓ What you can do:</h6>
+                                                <ul className="small">
+                                                    <li>Compare CPU, Memory, and Frame Rate</li>
+                                                    <li>Analyze battery and network usage</li>
+                                                    <li>View synchronized screenshots</li>
+                                                    <li>Compare app start times</li>
+                                                    <li>Upload external test data</li>
+                                                </ul>
+                                            </div>
+                                            <div className="col-md-6">
+                                                <h6 className="text-info">💡 Pro Tips:</h6>
+                                                <ul className="small">
+                                                    <li>Use permanent runs for baseline comparisons</li>
+                                                    <li>Hover over charts to see screenshots</li>
+                                                    <li>Click screenshots for full-size view</li>
+                                                    <li>Compare similar test scenarios</li>
+                                                    <li>Look for patterns in performance data</li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="col-md-4">
+                                        <div className="bg-light p-3 rounded">
+                                            <h6 className="text-primary mb-2">Quick Start Guide:</h6>
+                                            <ol className="small mb-0">
+                                                <li>Select two runs to compare</li>
+                                                <li>Review the performance charts</li>
+                                                <li>Check statistical differences</li>
+                                                <li>Analyze start time variations</li>
+                                                <li>Export findings for reports</li>
+                                            </ol>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div className="row mb-4">
                     <div className="col-md-12">
                         <div className="card">
                             <div className="card-header d-flex justify-content-between align-items-center">
                                 <h5 className="mb-0">Run Selection</h5>
+                                <div className="info-tooltip-container">
+                                    <button 
+                                        type="button" 
+                                        className="btn btn-sm btn-info text-white" 
+                                        style={{ 
+                                            padding: '2px 6px', 
+                                            fontSize: '12px', 
+                                            borderRadius: '50%', 
+                                            width: '20px', 
+                                            height: '20px', 
+                                            lineHeight: '12px',
+                                            border: 'none'
+                                        }}
+                                        onClick={() => toggleInfoTooltip('runSelection')}
+                                        title="Run selection help"
+                                    >
+                                        i
+                                    </button>
+                                    
+                                    {showInfoTooltips.runSelection && (
+                                        <div 
+                                            className="position-absolute bg-white border rounded p-3 shadow-lg" 
+                                            style={{ 
+                                                width: '350px', 
+                                                top: '100%', 
+                                                right: '0', 
+                                                zIndex: 1000,
+                                                fontSize: '14px',
+                                                marginTop: '5px'
+                                            }}
+                                        >
+                                            <div className="d-flex justify-content-between align-items-center mb-2">
+                                                <h6 className="mb-0">Run Selection Guide</h6>
+                                                <button 
+                                                    className="btn btn-sm btn-link p-0" 
+                                                    onClick={() => toggleInfoTooltip('runSelection')}
+                                                    style={{ fontSize: '16px', lineHeight: '1' }}
+                                                >
+                                                    ×
+                                                </button>
+                                            </div>
+                                            <div className="small">
+                                                <p className="mb-2"><strong>Permanent Runs (📌):</strong> Saved runs that won't be deleted. Best for baseline comparisons.</p>
+                                                <p className="mb-2"><strong>Recent Runs:</strong> Latest test runs from your current session.</p>
+                                                <p className="mb-2"><strong>ZIP Upload:</strong> Upload test data from external sources or previous sessions.</p>
+                                                <p className="mb-0"><strong>Tip:</strong> Compare runs with similar test conditions for meaningful results.</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
                             </div>
                             <div className="card-body">
                                 <div className="row">
@@ -752,8 +963,63 @@ function Analysis() {
                         <div className="row mb-4">
                             <div className="col-12">
                                 <div className="card">
-                                    <div className="card-header">
+                                    <div className="card-header d-flex justify-content-between align-items-center">
                                         <h5 className="mb-0">Screenshot Timeline</h5>
+                                        <div className="info-tooltip-container">
+                                            <button 
+                                                type="button" 
+                                                className="btn btn-sm btn-info text-white" 
+                                                style={{ 
+                                                    padding: '2px 6px', 
+                                                    fontSize: '12px', 
+                                                    borderRadius: '50%', 
+                                                    width: '20px', 
+                                                    height: '20px', 
+                                                    lineHeight: '12px',
+                                                    border: 'none'
+                                                }}
+                                                onClick={() => toggleInfoTooltip('screenshots')}
+                                                title="Screenshot timeline help"
+                                            >
+                                                i
+                                            </button>
+                                            
+                                            {showInfoTooltips.screenshots && (
+                                                <div 
+                                                    className="position-absolute bg-white border rounded p-3 shadow-lg" 
+                                                    style={{ 
+                                                        width: '350px', 
+                                                        top: '100%', 
+                                                        right: '0', 
+                                                        zIndex: 1000,
+                                                        fontSize: '14px',
+                                                        marginTop: '5px'
+                                                    }}
+                                                >
+                                                    <div className="d-flex justify-content-between align-items-center mb-2">
+                                                        <h6 className="mb-0">Screenshot Timeline</h6>
+                                                        <button 
+                                                            className="btn btn-sm btn-link p-0" 
+                                                            onClick={() => toggleInfoTooltip('screenshots')}
+                                                            style={{ fontSize: '16px', lineHeight: '1' }}
+                                                        >
+                                                            ×
+                                                        </button>
+                                                    </div>
+                                                    <div className="small">
+                                                        <p className="mb-2"><strong>Interactive Screenshots:</strong> Visual timeline of app screens during test execution.</p>
+                                                        <p className="mb-2"><strong>How to use:</strong></p>
+                                                        <ul className="mb-2 ps-3">
+                                                            <li>Click any screenshot for full-size view</li>
+                                                            <li>Hover over charts to highlight corresponding screenshots</li>
+                                                            <li>Screenshots are synchronized with performance data</li>
+                                                            <li>Timestamps show when each screen was captured</li>
+                                                        </ul>
+                                                        <p className="mb-0"><strong>Analysis tip:</strong> Look for UI changes that correlate with performance spikes or drops.</p>
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
                                     <div className="card-body">
                                         {/* Run 1 Screenshots */}
@@ -852,7 +1118,73 @@ function Analysis() {
 
                         <div className="row mb-4">
                             <div className="col-12">
-                                <h3>Performance Charts</h3>
+                                <div className="d-flex justify-content-between align-items-center mb-3">
+                                    <h3>Performance Charts</h3>
+                                    <div className="info-tooltip-container">
+                                        <button 
+                                            type="button" 
+                                            className="btn btn-sm btn-info text-white" 
+                                            style={{ 
+                                                padding: '2px 6px', 
+                                                fontSize: '12px', 
+                                                borderRadius: '50%', 
+                                                width: '20px', 
+                                                height: '20px', 
+                                                lineHeight: '12px',
+                                                border: 'none'
+                                            }}
+                                            onClick={() => toggleInfoTooltip('charts')}
+                                            title="Charts help"
+                                        >
+                                            i
+                                        </button>
+                                        
+                                        {showInfoTooltips.charts && (
+                                            <div 
+                                                className="position-absolute bg-white border rounded p-3 shadow-lg" 
+                                                style={{ 
+                                                    width: '400px', 
+                                                    top: '100%', 
+                                                    right: '0', 
+                                                    zIndex: 1000,
+                                                    fontSize: '14px',
+                                                    marginTop: '5px'
+                                                }}
+                                            >
+                                                <div className="d-flex justify-content-between align-items-center mb-2">
+                                                    <h6 className="mb-0">Performance Charts Guide</h6>
+                                                    <button 
+                                                        className="btn btn-sm btn-link p-0" 
+                                                        onClick={() => toggleInfoTooltip('charts')}
+                                                        style={{ fontSize: '16px', lineHeight: '1' }}
+                                                    >
+                                                        ×
+                                                    </button>
+                                                </div>
+                                                <div className="small">
+                                                    <p className="mb-2"><strong>Chart Types:</strong></p>
+                                                    <ul className="mb-2 ps-3">
+                                                        <li><strong>CPU, Memory & Frame Rate:</strong> Core performance metrics</li>
+                                                        <li><strong>Battery Metrics:</strong> Power consumption and temperature</li>
+                                                        <li><strong>Network Usage:</strong> Data transmission (Rx/Tx)</li>
+                                                    </ul>
+                                                    <p className="mb-2"><strong>Color Coding:</strong></p>
+                                                    <ul className="mb-2 ps-3">
+                                                        <li><span style={{color: 'rgba(75, 192, 192, 1)'}}>■</span> Teal lines = Run 1 data</li>
+                                                        <li><span style={{color: 'rgba(255, 99, 132, 1)'}}>■</span> Pink lines = Run 2 data</li>
+                                                    </ul>
+                                                    <p className="mb-2"><strong>Interactive Features:</strong></p>
+                                                    <ul className="mb-0 ps-3">
+                                                        <li>Hover over data points to see screenshots</li>
+                                                        <li>Compare trends between runs</li>
+                                                        <li>Identify performance bottlenecks</li>
+                                                        <li>Correlate metrics with app behavior</li>
+                                                    </ul>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
                                 <div 
                                     className="chart-container mb-4" 
                                     onMouseLeave={() => {
@@ -922,8 +1254,67 @@ function Analysis() {
                             <div className="col-md-6">
                                 {run1Data && (
                                     <div className="card">
-                                        <div className="card-header">
+                                        <div className="card-header d-flex justify-content-between align-items-center">
                                             <h5 className="mb-0">Run 1 Statistics</h5>
+                                            <div className="info-tooltip-container">
+                                                <button 
+                                                    type="button" 
+                                                    className="btn btn-sm btn-info text-white" 
+                                                    style={{ 
+                                                        padding: '2px 6px', 
+                                                        fontSize: '12px', 
+                                                        borderRadius: '50%', 
+                                                        width: '20px', 
+                                                        height: '20px', 
+                                                        lineHeight: '12px',
+                                                        border: 'none'
+                                                    }}
+                                                    onClick={() => toggleInfoTooltip('statistics')}
+                                                    title="Statistics help"
+                                                >
+                                                    i
+                                                </button>
+                                                
+                                                {showInfoTooltips.statistics && (
+                                                    <div 
+                                                        className="position-absolute bg-white border rounded p-3 shadow-lg" 
+                                                        style={{ 
+                                                            width: '350px', 
+                                                            top: '100%', 
+                                                            right: '0', 
+                                                            zIndex: 1000,
+                                                            fontSize: '14px',
+                                                            marginTop: '5px'
+                                                        }}
+                                                    >
+                                                        <div className="d-flex justify-content-between align-items-center mb-2">
+                                                            <h6 className="mb-0">Statistics Guide</h6>
+                                                            <button 
+                                                                className="btn btn-sm btn-link p-0" 
+                                                                onClick={() => toggleInfoTooltip('statistics')}
+                                                                style={{ fontSize: '16px', lineHeight: '1' }}
+                                                            >
+                                                                ×
+                                                            </button>
+                                                        </div>
+                                                        <div className="small">
+                                                            <p className="mb-2"><strong>Statistical Metrics:</strong></p>
+                                                            <ul className="mb-2 ps-3">
+                                                                <li><strong>Average:</strong> Mean value across the test duration</li>
+                                                                <li><strong>Minimum:</strong> Lowest recorded value</li>
+                                                                <li><strong>Maximum:</strong> Highest recorded value</li>
+                                                            </ul>
+                                                            <p className="mb-2"><strong>Comparison Tips:</strong></p>
+                                                            <ul className="mb-0 ps-3">
+                                                                <li>Lower CPU/Memory averages = better efficiency</li>
+                                                                <li>Higher Frame Rate averages = smoother performance</li>
+                                                                <li>Compare min/max ranges for stability</li>
+                                                                <li>Look for significant differences between runs</li>
+                                                            </ul>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
                                         </div>
                                         <div className="card-body">
                                             <div className="table-responsive">
@@ -1010,8 +1401,65 @@ function Analysis() {
                         <div className="row mb-4">
                             <div className="col-md-6">
                                 <div className="card">
-                                    <div className="card-header">
+                                    <div className="card-header d-flex justify-content-between align-items-center">
                                         <h5 className="mb-0">Run 1 Start Times</h5>
+                                        <div className="info-tooltip-container">
+                                            <button 
+                                                type="button" 
+                                                className="btn btn-sm btn-info text-white" 
+                                                style={{ 
+                                                    padding: '2px 6px', 
+                                                    fontSize: '12px', 
+                                                    borderRadius: '50%', 
+                                                    width: '20px', 
+                                                    height: '20px', 
+                                                    lineHeight: '12px',
+                                                    border: 'none'
+                                                }}
+                                                onClick={() => toggleInfoTooltip('startTimes')}
+                                                title="Start times help"
+                                            >
+                                                i
+                                            </button>
+                                            
+                                            {showInfoTooltips.startTimes && (
+                                                <div 
+                                                    className="position-absolute bg-white border rounded p-3 shadow-lg" 
+                                                    style={{ 
+                                                        width: '350px', 
+                                                        top: '100%', 
+                                                        right: '0', 
+                                                        zIndex: 1000,
+                                                        fontSize: '14px',
+                                                        marginTop: '5px'
+                                                    }}
+                                                >
+                                                    <div className="d-flex justify-content-between align-items-center mb-2">
+                                                        <h6 className="mb-0">Start Times Guide</h6>
+                                                        <button 
+                                                            className="btn btn-sm btn-link p-0" 
+                                                            onClick={() => toggleInfoTooltip('startTimes')}
+                                                            style={{ fontSize: '16px', lineHeight: '1' }}
+                                                        >
+                                                            ×
+                                                        </button>
+                                                    </div>
+                                                    <div className="small">
+                                                        <p className="mb-2"><strong>Start Time Types:</strong></p>
+                                                        <ul className="mb-2 ps-3">
+                                                            <li><strong>Cold Start:</strong> App launch from completely closed state</li>
+                                                            <li><strong>Warm Start:</strong> App launch when already in memory</li>
+                                                        </ul>
+                                                        <p className="mb-2"><strong>Metrics:</strong></p>
+                                                        <ul className="mb-2 ps-3">
+                                                            <li><strong>Total Time:</strong> Complete startup duration</li>
+                                                            <li><strong>Wait Time:</strong> Time until app becomes responsive</li>
+                                                        </ul>
+                                                        <p className="mb-0"><strong>Performance Impact:</strong> Faster start times improve user experience. Cold starts should typically be under 2-3 seconds.</p>
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
                                     <div className="card-body">
                                         <div className="table-responsive">
@@ -1201,9 +1649,11 @@ function Analysis() {
                         </div>
                     </div>
                 )}
-            </div>
-        </>
-    );
+            </>
+        )}
+    </div>
+</>
+);
 }
 
 export default Analysis; 
