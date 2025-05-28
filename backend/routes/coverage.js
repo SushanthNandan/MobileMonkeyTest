@@ -186,7 +186,7 @@ router.get('/reports/:runId', (req, res) => {
 });
 
 // Endpoint to serve supporting files (CSS, JS, etc.) for coverage reports
-router.get('/report/:runId/*', (req, res) => {
+router.get('/report/:runId/:filename', (req, res) => {
     try {
         const { runId } = req.params;
         const filePath = req.params[0]; // Get the wildcard part

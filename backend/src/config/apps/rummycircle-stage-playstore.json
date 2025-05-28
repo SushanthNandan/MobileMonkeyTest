@@ -1,0 +1,8 @@
+{
+    "name": "RummyCircle-Stage-PlayStore",
+    "packageName": "apps.rummycircle.com.mobilerummy.stage",
+    "activityName": "apps.rummycircle.com.mobilerummy.stage/com.games24x7.coregame.common.deeplink.DeepLinkActivity",
+    "processName": "apps.rummycircl",
+    "description": "Play Store Staging version of RummyCircle app",
+    "product": "rummycircle"
+} 

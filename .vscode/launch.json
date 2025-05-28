@@ -28,7 +28,7 @@
             ],
             "program": "${workspaceFolder}/backend/src/monkey_runner.js",
             "args": [
-                "--app=my11circle-prod",
+                "--app=my11circle-prod-playstore",
                 "--timeout=3600",
                 "--device-id=192.168.100.39:7433",
                 "--api-url=http://localhost:5002",

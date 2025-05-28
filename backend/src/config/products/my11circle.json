@@ -1,6 +1,6 @@
 {
   "name": "My11Circle",
-  "allowedApps": ["my11circle-prod", "my11circle-stage"],
-  "allowedDevices": ["EQJZH6VONZA6TSWW"],
+  "allowedApps": ["my11circle-prod-non-playstore","my11circle-prod-playstore", "my11circle-stage-non-playstore", "my11circle-stage-playstore"],
+  "allowedDevices": ["85ae52df"],
   "description": "My11Circle dashboard configuration"
 } 
