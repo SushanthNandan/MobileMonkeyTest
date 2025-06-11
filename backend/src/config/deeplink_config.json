@@ -10,15 +10,39 @@
             "https://www.my11circle.com/lobby/gotomyc/",
             "https://www.my11circle.com/lobby/smartWin/",
             "https://www.my11circle.com/lobby/vipLanding/",
-            "https://www.my11circle.com/lobby/bonuscash/"
+            "https://www.my11circle.com/lobby/bonuscash/",
+            "https://www.my11circle.com/lobby/abc/"
         ]
     },
     "rummycircle": {
         "deeplinks": [
-            "rummycircle://home",
-            "rummycircle://profile",
-            "rummycircle://settings",
-            "rummycircle://games"
+            "http://www.rummycircle.com/changeEmail",
+            "http://www.rummycircle.com/bonusSummary",
+            "http://www.rummycircle.com/tickets",
+            "http://www.rummycircle.com/rewardzStore",
+            "http://www.rummycircle.com/addCash",
+            "http://www.rummycircle.com/responsibleGamePlay",
+            "http://www.rummycircle.com/newGeoDemo",
+            "http://www.rummycircle.com/uploadKYC",
+            "http://www.rummycircle.com/lobby?dl=cashLobby",
+            "http://www.rummycircle.com/lobby?dl=cashLobby&format=points",
+            "http://www.rummycircle.com/lobby?dl=tournamentLobbyL1",
+            "http://www.rummycircle.com/lobby?dl=practiceLobby",
+            "http://www.rummycircle.com/newGeoTutorial",
+            "http://www.rummycircle.com/lobby?dl=rumbleLobby",
+            "http://www.rummycircle.com/lobby?dl=rumbleDetails&rumbleId=100000",
+            "http://www.rummycircle.com/lobby?dl=rumbleDetails&rumbleId=",
+            "http://www.rummycircle.com/lobby?dl=rumbleDetails&rumbleId=",
+            "http://www.rummycircle.com/lobby?dl=cashLobby&format=pool",
+            "http://www.rummycircle.com/lobby?dl=cashLobby&format=deals",
+            "http://www.rummycircle.com/lobby?dl=practiceLobby&format=deals",
+            "http://www.rummycircle.com/rewardzStore",
+            "http://www.rummycircle.com/baf",
+            "http://www.rummycircle.com/addCashLimits",
+            "http://www.rummycircle.com/addCash",
+            "http://www.rummycircle.com/myProfile",
+            "http://www.rummycircle.com/changePassword",
+            "http://www.rummycircle.com/promotions"
         ]
     }
 }
