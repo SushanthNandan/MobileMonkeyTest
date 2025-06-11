@@ -13,6 +13,7 @@ const productRoutes = require('./routes/productRoutes'); // Import product route
 const apiRoutes = require('./routes/api'); // Add this line
 const performanceMetricsRouter = require('./routes/performanceMetrics');
 const coverageRoutes = require('./routes/coverage'); // Add coverage routes
+const permanentRunRoutes = require('./routes/permanentRun'); // Import permanent run routes
 
 
 
@@ -70,7 +71,7 @@ app.use('/api/tests', testRoutes);
 app.use('/api/config', configRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api', apiRoutes);
-
+app.use('/api', permanentRunRoutes); // Add permanent run routes
 app.use('/api/performance-metrics', performanceMetricsRouter);
 app.use('/api/coverage', coverageRoutes); // Add coverage routes
 

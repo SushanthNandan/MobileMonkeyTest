@@ -1638,8 +1638,8 @@ function Dashboard() {
     const checkPermanentStatus = async (runId) => {
         try {
             const response = await axios.get(`${config.apiUrl}/api/runs/${runId}/permanent-status`);
-            if (response.data.success) {
                 setIsPermanentRun(response.data.isPermanent);
+            if (response.data.isPermanent) {
                 setPermanentRunData(response.data.data);
             }
         } catch (error) {
@@ -1652,7 +1652,8 @@ function Dashboard() {
         try {
             const response = await axios.post(`${config.apiUrl}/api/runs/${selectedDirectory}/save-permanent`, {
                 label: permanentLabel,
-                savedBy: localStorage.getItem('userName') || 'Unknown User'
+                savedBy: localStorage.getItem('userName') || 'Unknown User',
+                product: localStorage.getItem('productName').toLowerCase()
             });
 
             if (response.data.success) {
@@ -2900,7 +2901,7 @@ function Dashboard() {
                                     >
                                         Continue
                                     </button>
-                                </div>
+                                        </div>
                             </div>
                         </div>
                     </div>
@@ -3150,8 +3151,8 @@ function Dashboard() {
                                         </ul>
                                         <p className="mb-0"><strong>Tip:</strong> Save important test runs permanently to prevent automatic cleanup and enable long-term analysis.</p>
                                     </div>
-                                </div>
-                            )}
+                    </div>
+                )}
                         </div>
                     </div>
                     {directories.length > 0 && (
@@ -3521,14 +3522,14 @@ function Dashboard() {
                                 >
                                     <div className="d-flex justify-content-between align-items-center mb-2">
                                         <h6 className="mb-0">Battery Metrics Guide</h6>
-                                        <button 
+                                <button 
                                             className="btn btn-sm btn-link p-0" 
                                             onClick={() => toggleInfoTooltip('batteryChart')}
                                             style={{ fontSize: '16px', lineHeight: '1' }}
-                                        >
+                                >
                                             ×
-                                        </button>
-                                    </div>
+                                </button>
+                            </div>
                                     <div className="small">
                                         <p className="mb-2"><strong>Battery Metrics:</strong></p>
                                         <ul className="mb-2 ps-3">
@@ -3541,20 +3542,20 @@ function Dashboard() {
                                             <li>High temperature (above 40°C) suggests thermal issues</li>
                                             <li>Sudden temperature spikes may indicate CPU-intensive tasks</li>
                                         </ul>
-                                    </div>
-                                </div>
-                            )}
                         </div>
                     </div>
+                            )}
+                                            </div>
+                                        </div>
                     <div className="chart-container mb-2">
                         <Line key={data.length + '-battery'} data={batteryChartData} options={batteryChartOptions} />
-                    </div>
-                </div>
-                <div className="mb-4">
+                                    </div>
+                                </div>
+                        <div className="mb-4">
                     <div className="d-flex align-items-center mb-3">
                         <h5 className="mb-0 me-2">Network Chart</h5>
                         <div className="info-tooltip-container">
-                            <button 
+                                            <button 
                                 type="button" 
                                 className="btn btn-sm btn-info text-white" 
                                 style={{ 
@@ -3570,16 +3571,16 @@ function Dashboard() {
                                 title="Network chart help"
                             >
                                 i
-                            </button>
-                            
+                                            </button>
+                                        
                             {showInfoTooltips.networkChart && (
-                                <div 
+                                            <div 
                                     className="position-absolute bg-white border rounded p-3 shadow-lg" 
-                                    style={{ 
+                                                style={{ 
                                         width: '350px', 
                                         top: '100%', 
                                         left: '0', 
-                                        zIndex: 1000,
+                                                    zIndex: 1000,
                                         fontSize: '14px',
                                         marginTop: '5px'
                                     }}
@@ -3593,7 +3594,7 @@ function Dashboard() {
                                         >
                                             ×
                                         </button>
-                                    </div>
+                                                    </div>
                                     <div className="small">
                                         <p className="mb-2"><strong>Network Metrics:</strong></p>
                                         <ul className="mb-2 ps-3">
@@ -3607,16 +3608,49 @@ function Dashboard() {
                                             <li>Unexpected spikes may indicate inefficient network usage</li>
                                             <li>Zero values suggest offline functionality or network issues</li>
                                         </ul>
+                                            </div>
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
-                                </div>
-                            )}
-                        </div>
-                    </div>
                     <div className="chart-container mb-2">
                         <Line key={data.length + '-network'} data={networkChartData} options={networkChartOptions} />
-                    </div>
-                </div>
+                                </div>
+                            </div>
                 <p className="text-muted text-center small mb-4">All timestamps are displayed in Indian Standard Time (UTC+5:30)</p>
+
+                {/* Save Permanently Modal */}
+                {showSavePermanentModal && (
+                    <div className="modal show" style={{ display: 'block', position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', zIndex: 1050 }}>
+                        <div className="modal-dialog" style={{ zIndex: 1055 }}>
+                            <div className="modal-content">
+                                <div className="modal-header">
+                                    <h5 className="modal-title">Save Run Permanently</h5>
+                                    <button type="button" className="btn-close" onClick={() => setShowSavePermanentModal(false)}></button>
+                                </div>
+                                <div className="modal-body">
+                                    <div className="form-group">
+                                        <label htmlFor="permanentLabel">Label:</label>
+                                        <input
+                                            type="text"
+                                            className="form-control"
+                                            id="permanentLabel"
+                                            value={permanentLabel}
+                                            onChange={(e) => setPermanentLabel(e.target.value)}
+                                            placeholder="Enter a label for this run"
+                                            autoFocus
+                                        />
+                                    </div>
+                                </div>
+                                <div className="modal-footer">
+                                    <button type="button" className="btn btn-secondary" onClick={() => setShowSavePermanentModal(false)}>Cancel</button>
+                                    <button type="button" className="btn btn-success" onClick={savePermanently} disabled={!permanentLabel}>Save</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="modal-backdrop show" style={{ zIndex: 1040 }}></div>
+                    </div>
+                )}
             </div>
         </>
     );
