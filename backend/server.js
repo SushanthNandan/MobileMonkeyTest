@@ -15,8 +15,6 @@ const performanceMetricsRouter = require('./routes/performanceMetrics');
 const coverageRoutes = require('./routes/coverage'); // Add coverage routes
 const permanentRunRoutes = require('./routes/permanentRun'); // Import permanent run routes
 
-
-
 // Define PORT variable at the top
 const PORT = process.env.PORT || 5001;
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
@@ -37,8 +35,31 @@ const server = http.createServer(app);
 // Store product config in app.locals for access throughout the app
 app.locals.product = PRODUCT;
 
-// Middleware
-app.use(cors());
+// CORS configuration
+const corsOptions = {
+    origin: ['http://devicelab3.games24x7.com:3002', 'http://devicelab3.games24x7.com:3003', 'http://localhost:3002', 'http://localhost:3003', 'http://localhost:5002', 'http://localhost:5001','http://devicelab3.games24x7.com:5002', 'http://devicelab3.games24x7.com:5001'],
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true
+};
+
+// Apply CORS middleware with options
+app.use(cors(corsOptions));
+
+// Add headers middleware
+app.use((req, res, next) => {
+    res.header('Access-Control-Allow-Origin', req.headers.origin);
+    res.header('Access-Control-Allow-Methods', 'GET,PUT,POST,DELETE,OPTIONS');
+    res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, Content-Length, X-Requested-With');
+    res.header('Access-Control-Allow-Credentials', 'true');
+    
+    // Handle preflight requests
+    if (req.method === 'OPTIONS') {
+        res.sendStatus(200);
+    } else {
+        next();
+    }
+});
 
 app.use(bodyParser.json()); // Parse JSON request bodies
 
