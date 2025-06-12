@@ -1,7 +1,18 @@
 const express = require('express');
 const router = express.Router();
+const mongoose = require('mongoose');
 const path = require('path');
-const PermanentRun = require('../models/PermanentRun');
+
+// Define PermanentRun Schema
+const PermanentRunSchema = new mongoose.Schema({
+    runId: { type: String, required: true, unique: true },
+    label: { type: String, required: true },
+    savedBy: { type: String, required: true },
+    product: { type: String, required: true },
+    savedAt: { type: Date, default: Date.now }
+});
+
+const PermanentRun = mongoose.model('PermanentRun', PermanentRunSchema);
 
 // Save a run permanently
 router.post('/runs/:runId/save-permanent', async (req, res) => {
