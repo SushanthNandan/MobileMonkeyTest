@@ -30,12 +30,12 @@ if (PRODUCT) {
 console.log(`Frontend URL: ${FRONTEND_URL}`);
 console.log(`MongoDB URI: ${MONGODB_URI}/${DB_NAME}`);
 const app = express();
-const server = http.createServer(app);
+let server;
 
 // Store product config in app.locals for access throughout the app
 app.locals.product = PRODUCT;
 
-// CORS configuration
+// CORS configuration with detailed logging
 const corsOptions = {
     origin: '*',
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
@@ -46,12 +46,15 @@ const corsOptions = {
 // Apply CORS middleware with options
 app.use(cors(corsOptions));
 
-// Add headers middleware
+// Add headers middleware with logging
 app.use((req, res, next) => {
-    res.header('Access-Control-Allow-Origin', req.headers.origin);
+    res.header('Access-Control-Allow-Origin', '*');
     res.header('Access-Control-Allow-Methods', 'GET,PUT,POST,DELETE,OPTIONS');
     res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, Content-Length, X-Requested-With');
     res.header('Access-Control-Allow-Credentials', 'true');
+    
+    // Log incoming requests
+    console.log(`${new Date().toISOString()} - ${req.method} ${req.originalUrl}`);
     
     // Handle preflight requests
     if (req.method === 'OPTIONS') {
@@ -61,7 +64,7 @@ app.use((req, res, next) => {
     }
 });
 
-app.use(bodyParser.json()); // Parse JSON request bodies
+app.use(bodyParser.json({ limit: '50mb' })); // Increase payload limit
 
 // Product filter middleware for certain routes
 const productFilterMiddleware = (req, res, next) => {
@@ -124,18 +127,170 @@ app.use('/reports', (req, res, next) => {
     next();
 }, express.static(path.join(__dirname, '../reports')));
 
-// MongoDB connection - use different database for each instance
-mongoose.connect(`${MONGODB_URI}/${DB_NAME}`)
-    .then(() => console.log(`MongoDB connected to database: ${DB_NAME}`))
-    .catch(err => console.error('MongoDB connection error:', err));
-
-// Global error handler
+// Global error handler with detailed logging
 app.use((err, req, res, next) => {
-    console.error('Global error handler:', err);
-    res.status(500).send({ error: 'Internal Server Error' });
+    console.error('Global error handler:', {
+        error: err.message,
+        stack: err.stack,
+        url: req.originalUrl,
+        method: req.method,
+        timestamp: new Date().toISOString()
+    });
+    res.status(500).send({ error: 'Internal Server Error', message: err.message });
 });
 
-server.listen(PORT, () => {
-    console.log(`Server running on http://localhost:${PORT}`);
-    console.log(`Environment: ${process.env.NODE_ENV}`);
+// Enhanced MongoDB connection with retries and detailed logging
+async function connectToMongoDB(retries = 5, delay = 5000) {
+    for (let i = 0; i < retries; i++) {
+        try {
+            console.log(`MongoDB connection attempt ${i + 1} of ${retries}`);
+            await mongoose.connect(`${MONGODB_URI}/${DB_NAME}`, {
+                serverSelectionTimeoutMS: 5000,
+                socketTimeoutMS: 45000,
+                connectTimeoutMS: 10000,
+            });
+            console.log(`MongoDB successfully connected to database: ${DB_NAME}`);
+            
+            // Monitor MongoDB connection state
+            mongoose.connection.on('disconnected', () => {
+                console.error('MongoDB disconnected! Attempting to reconnect...');
+                setTimeout(() => connectToMongoDB(1), 5000);
+            });
+            
+            mongoose.connection.on('error', (err) => {
+                console.error('MongoDB connection error:', err);
+            });
+            
+            return true;
+        } catch (err) {
+            console.error(`MongoDB connection attempt ${i + 1} failed:`, {
+                error: err.message,
+                timestamp: new Date().toISOString(),
+                details: err.stack
+            });
+            if (i < retries - 1) {
+                console.log(`Waiting ${delay/1000} seconds before next attempt...`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+            }
+        }
+    }
+    return false;
+}
+
+// Enhanced port check
+async function isPortInUse(port) {
+    return new Promise((resolve) => {
+        const tempServer = http.createServer();
+        tempServer.once('error', (err) => {
+            if (err.code === 'EADDRINUSE') {
+                console.error(`Port ${port} is already in use!`);
+                resolve(true);
+            }
+        });
+        tempServer.once('listening', () => {
+            tempServer.close();
+            resolve(false);
+        });
+        tempServer.listen(port);
+    });
+}
+
+// Improved graceful shutdown
+async function shutdownGracefully() {
+    console.log('Initiating graceful shutdown...');
+    
+    // Set a timeout for the shutdown process
+    const shutdownTimeout = setTimeout(() => {
+        console.error('Forced shutdown after timeout');
+        process.exit(1);
+    }, 10000);
+    
+    try {
+        if (server) {
+            await new Promise((resolve) => {
+                server.close(() => {
+                    console.log('HTTP server closed successfully');
+                    resolve();
+                });
+            });
+        }
+        
+        if (mongoose.connection.readyState === 1) {
+            await mongoose.connection.close(false);
+            console.log('MongoDB connection closed successfully');
+        }
+        
+        clearTimeout(shutdownTimeout);
+        console.log('Graceful shutdown completed');
+        process.exit(0);
+    } catch (err) {
+        console.error('Error during shutdown:', err);
+        process.exit(1);
+    }
+}
+
+// Handle process termination
+process.on('SIGTERM', shutdownGracefully);
+process.on('SIGINT', shutdownGracefully);
+process.on('uncaughtException', (err) => {
+    console.error('Uncaught Exception:', err);
+    shutdownGracefully();
 });
+
+// Enhanced server startup
+async function startServer() {
+    try {
+        // Check if port is already in use
+        const portInUse = await isPortInUse(PORT);
+        if (portInUse) {
+            console.error(`Port ${PORT} is already in use. Please free up the port or use a different one.`);
+            process.exit(1);
+        }
+
+        // Connect to MongoDB with retries
+        const mongoConnected = await connectToMongoDB();
+        if (!mongoConnected) {
+            console.error('Failed to connect to MongoDB after multiple retries. Exiting...');
+            process.exit(1);
+        }
+
+        // Create and start HTTP server with connection tracking
+        server = http.createServer(app);
+        
+        // Track active connections
+        let connections = new Set();
+        
+        server.on('connection', (conn) => {
+            connections.add(conn);
+            conn.on('close', () => connections.delete(conn));
+        });
+
+        server.listen(PORT, () => {
+            console.log(`Server successfully started on http://localhost:${PORT}`);
+            console.log(`Environment: ${process.env.NODE_ENV}`);
+            console.log('Server ready to accept connections');
+        });
+
+        // Enhanced error handling for server
+        server.on('error', (error) => {
+            console.error('Server error:', {
+                error: error.message,
+                code: error.code,
+                timestamp: new Date().toISOString(),
+                stack: error.stack
+            });
+            shutdownGracefully();
+        });
+
+    } catch (error) {
+        console.error('Fatal error during server startup:', {
+            error: error.message,
+            stack: error.stack,
+            timestamp: new Date().toISOString()
+        });
+        process.exit(1);
+    }
+}
+
+// Start the server
+startServer();
