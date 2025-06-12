@@ -37,7 +37,7 @@ app.locals.product = PRODUCT;
 
 // CORS configuration
 const corsOptions = {
-    origin: ['http://devicelab3.games24x7.com:3002', 'http://devicelab3.games24x7.com:3003', 'http://localhost:3002', 'http://localhost:3003', 'http://localhost:5002', 'http://localhost:5001','http://devicelab3.games24x7.com:5002', 'http://devicelab3.games24x7.com:5001'],
+    origin: '*',
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true
