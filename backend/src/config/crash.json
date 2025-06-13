@@ -8,10 +8,5 @@
         "APP CRASHED",
         "RESTART REQUIRED",
         "FATAL ERROR"
-    ],
-    "My11Circle": [
-        "RELAUNCH",
-        "ANR",
-        "FATAL EXCEPTION"
     ]
 }

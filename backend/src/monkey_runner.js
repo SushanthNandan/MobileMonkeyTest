@@ -199,7 +199,7 @@ class MonkeyRunner {
                 this.currentRunId,
                 this.processName,
                 this.packageName,
-                this.appName
+                this.product
             );
 
             if (currentScreen === 'CRASH') {
@@ -224,7 +224,7 @@ class MonkeyRunner {
         }
 
         const elapsed = now - screenTimers[currentScreen];
-        const limit = getScreenLimits(this.appName)[currentScreen] || 0;
+        const limit = getScreenLimits(this.product)[currentScreen] || 0;
 
         monkeyLogs(`[MonkeyRunner] Screen: ${currentScreen} | Time: ${Math.floor(elapsed)}s out of ${limit}s`);
 
@@ -232,7 +232,7 @@ class MonkeyRunner {
             await attemptRecovery(
                 currentScreen,
                 this.deviceId,
-                this.appName,
+                this.product,
                 this.activityName,
                 this.packageName,
                 this.product
