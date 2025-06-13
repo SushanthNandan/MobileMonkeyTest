@@ -7,7 +7,7 @@ const { loadAppConfig } = require('./modules/appConfigLoader');
 const { getScreenTimers, updateScreenTimer } = require('./modules/stateManager');
 const runIdStore = require('./modules/runIdStore');
 const screenRecorder = require('./modules/screenRecorder');
-const { runCommand } = require('./modules/adbUtils');
+const { runCommand, spawnCmd } = require('./modules/adbUtils');
 const exceptionService = require('./services/exceptionService');
 const mongoose = require('mongoose');
 const path = require('path');
@@ -84,17 +84,38 @@ class MonkeyRunner {
     async collectAppStartTimes() {
         try {
             console.log('[MonkeyRunner] Collecting cold/warm start times...');
-            
+
+            // Helper to run a command with spawn and collect output
+            const runWithSpawn = (cmdString) => {
+                return new Promise((resolve, reject) => {
+                    const [cmd, ...args] = cmdString.split(' ');
+                    const proc = spawnCmd(cmd, args);
+                    let stdout = '';
+                    let stderr = '';
+                    proc.stdout.on('data', (data) => { stdout += data.toString(); });
+                    proc.stderr.on('data', (data) => { stderr += data.toString(); });
+                    proc.on('close', (code) => {
+                        if (code !== 0) {
+                            console.warn(`[MonkeyRunner] Spawned command exited with code ${code}: ${stderr}`);
+                        }
+                        resolve(stdout);
+                    });
+                    proc.on('error', (err) => {
+                        reject(err);
+                    });
+                });
+            };
+
             // Cold start measurement
-            await runCommand(`gtimeout 10 adb -s ${this.deviceId} shell am force-stop ${this.packageName}`, 'FORCE-STOP');
-            await delay(5000);
-            const coldOutput = await runCommand(`gtimeout 10 adb -s ${this.deviceId} shell am start -W ${this.activityName}`, 'COLD-START');
-            
+            await runWithSpawn(`gtimeout 10 adb -s ${this.deviceId} shell am force-stop ${this.packageName}`);
+            await delay(10000);
+            const coldOutput = await runWithSpawn(`gtimeout 15 adb -s ${this.deviceId} shell am start -W ${this.activityName}`);
+
             // Warm start measurement
-            await delay(5000);
-            await runCommand(`gtimeout 10 adb -s ${this.deviceId} shell input keyevent 3`, 'WARM-START');
-            await delay(5000);
-            const warmOutput = await runCommand(`gtimeout 10 adb -s ${this.deviceId} shell am start -W ${this.activityName}`, 'WARM-START');
+            await delay(10000);
+            await runWithSpawn(`gtimeout 10 adb -s ${this.deviceId} shell input keyevent 4`);
+            await delay(10000);
+            const warmOutput = await runWithSpawn(`gtimeout 15 adb -s ${this.deviceId} shell am start -W ${this.activityName}`);
 
             return {
                 cold: this.parseStartTimes(coldOutput),

@@ -760,8 +760,7 @@ function Dashboard() {
         if (selectedDir) {
             setSelectedDirectory(selectedDir.runId);
             fetchData(selectedDir.runId);
-            fetchLogFiles();
-            
+            // fetchLogFiles(); // Remove this line to prevent automatic overlay
             // Update selected run status if available
             if (testStatuses[selectedDir.runId]) {
                 setSelectedRunStatus(testStatuses[selectedDir.runId]);
@@ -3282,6 +3281,96 @@ function Dashboard() {
                                 Updated: {formatDateToIST(selectedRunStatus.timestamp)}
                             </div>
 
+                            {/* Cold/Warm Start Times Card */}
+                            {startTimes && (
+                                <div className="card my-3">
+                                    <div className="card-header d-flex justify-content-between align-items-center">
+                                        <h6 className="mb-0">App Start Times</h6>
+                                        <div className="info-tooltip-container">
+                                            <button
+                                                type="button"
+                                                className="btn btn-sm btn-info text-white"
+                                                style={{
+                                                    padding: '2px 6px',
+                                                    fontSize: '12px',
+                                                    borderRadius: '50%',
+                                                    width: '20px',
+                                                    height: '20px',
+                                                    lineHeight: '12px',
+                                                    border: 'none'
+                                                }}
+                                                onClick={() => toggleInfoTooltip('startTimes')}
+                                                title="Start times help"
+                                            >
+                                                i
+                                            </button>
+                                            {showInfoTooltips.startTimes && (
+                                                <div
+                                                    className="position-absolute bg-white border rounded p-3 shadow-lg"
+                                                    style={{
+                                                        width: '350px',
+                                                        top: '100%',
+                                                        right: '0',
+                                                        zIndex: 1000,
+                                                        fontSize: '14px',
+                                                        marginTop: '5px'
+                                                    }}
+                                                >
+                                                    <div className="d-flex justify-content-between align-items-center mb-2">
+                                                        <h6 className="mb-0">Start Times Guide</h6>
+                                                        <button
+                                                            className="btn btn-sm btn-link p-0"
+                                                            onClick={() => toggleInfoTooltip('startTimes')}
+                                                            style={{ fontSize: '16px', lineHeight: '1' }}
+                                                        >
+                                                            ×
+                                                        </button>
+                                                    </div>
+                                                    <div className="small">
+                                                        <p className="mb-2"><strong>Start Time Types:</strong></p>
+                                                        <ul className="mb-2 ps-3">
+                                                            <li><strong>Cold Start:</strong> App launch from completely closed state</li>
+                                                            <li><strong>Warm Start:</strong> App launch when already in memory</li>
+                                                        </ul>
+                                                        <p className="mb-2"><strong>Metrics:</strong></p>
+                                                        <ul className="mb-2 ps-3">
+                                                            <li><strong>Total Time:</strong> Complete startup duration</li>
+                                                            <li><strong>Wait Time:</strong> Time until app becomes responsive</li>
+                                                        </ul>
+                                                        <p className="mb-0"><strong>Performance Impact:</strong> Faster start times improve user experience. Cold starts should typically be under 2-3 seconds.</p>
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <div className="card-body p-2">
+                                        <div className="table-responsive">
+                                            <table className="table table-bordered mb-0">
+                                                <thead className="table-light">
+                                                    <tr>
+                                                        <th></th>
+                                                        <th>Total Time</th>
+                                                        <th>Wait Time</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <tr>
+                                                        <td><strong>Cold Start</strong></td>
+                                                        <td>{formatMilliseconds(startTimes?.coldStartTime?.total)}</td>
+                                                        <td>{formatMilliseconds(startTimes?.coldStartTime?.wait)}</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td><strong>Warm Start</strong></td>
+                                                        <td>{formatMilliseconds(startTimes?.warmStartTime?.total)}</td>
+                                                        <td>{formatMilliseconds(startTimes?.warmStartTime?.wait)}</td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
                             {/* Add Performance Metrics */}
                             {selectedDirectory && (
                                 <PerformanceMetrics runId={selectedDirectory} />
@@ -3468,7 +3557,7 @@ function Dashboard() {
                         </span>
                     )}
                 </div>
-                <div className="chart-container mb-2">
+                <div className="chart-container mb-2" onMouseLeave={() => setHoveredScreenshot(null)}>
                     <Line key={data.length + '-main'} data={mainChartData} options={mainChartOptions} />
                 {hoveredScreenshot && (
                         <div 
@@ -3620,37 +3709,37 @@ function Dashboard() {
                 <p className="text-muted text-center small mb-4">All timestamps are displayed in Indian Standard Time (UTC+5:30)</p>
 
                 {/* Save Permanently Modal */}
-                {showSavePermanentModal && (
+            {showSavePermanentModal && (
                     <div className="modal show" style={{ display: 'block', position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', zIndex: 1050 }}>
                         <div className="modal-dialog" style={{ zIndex: 1055 }}>
                             <div className="modal-content">
-                                <div className="modal-header">
+                        <div className="modal-header">
                                     <h5 className="modal-title">Save Run Permanently</h5>
                                     <button type="button" className="btn-close" onClick={() => setShowSavePermanentModal(false)}></button>
-                                </div>
-                                <div className="modal-body">
+                        </div>
+                        <div className="modal-body">
                                     <div className="form-group">
                                         <label htmlFor="permanentLabel">Label:</label>
-                                        <input
-                                            type="text"
-                                            className="form-control"
-                                            id="permanentLabel"
-                                            value={permanentLabel}
-                                            onChange={(e) => setPermanentLabel(e.target.value)}
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    id="permanentLabel"
+                                    value={permanentLabel}
+                                    onChange={(e) => setPermanentLabel(e.target.value)}
                                             placeholder="Enter a label for this run"
                                             autoFocus
-                                        />
-                                    </div>
-                                </div>
-                                <div className="modal-footer">
-                                    <button type="button" className="btn btn-secondary" onClick={() => setShowSavePermanentModal(false)}>Cancel</button>
-                                    <button type="button" className="btn btn-success" onClick={savePermanently} disabled={!permanentLabel}>Save</button>
-                                </div>
+                                />
                             </div>
                         </div>
-                        <div className="modal-backdrop show" style={{ zIndex: 1040 }}></div>
+                        <div className="modal-footer">
+                                    <button type="button" className="btn btn-secondary" onClick={() => setShowSavePermanentModal(false)}>Cancel</button>
+                                    <button type="button" className="btn btn-success" onClick={savePermanently} disabled={!permanentLabel}>Save</button>
+                        </div>
                     </div>
-                )}
+                        </div>
+                        <div className="modal-backdrop show" style={{ zIndex: 1040 }}></div>
+                </div>
+            )}
             </div>
         </>
     );
