@@ -12,7 +12,7 @@ const activeRecordings = {};
  * @param {number} timeLimit - Max recording time in minutes (default: 3)
  * @returns {Promise<string>} - Path to the recording file
  */
-async function startRecording(deviceId, runId, timeLimit = 3) {
+async function startRecording(deviceId, runId, timeLimit = 60) {
     // Create directory if it doesn't exist
     const logsDir = path.resolve(process.cwd(), 'logs', runId);
     if (!fs.existsSync(logsDir)) {

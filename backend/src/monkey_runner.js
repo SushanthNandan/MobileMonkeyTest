@@ -142,8 +142,10 @@ class MonkeyRunner {
                 return;
             }
 
+            const { timeoutInMinutes } = CommandLineArgs.parse();
+
             monkeyLogs(`[MonkeyRunner] Starting screen recording for test run ${this.currentRunId}`);
-            this.recordingPath = await screenRecorder.startRecording(this.deviceId, this.currentRunId);
+            this.recordingPath = await screenRecorder.startRecording(this.deviceId, this.currentRunId,timeoutInMinutes);
             monkeyLogs(`[MonkeyRunner] Recording to: ${this.recordingPath}`);
 
             await updateTestStatus('MONKEY_RUNNING', { recordingPath: this.recordingPath });

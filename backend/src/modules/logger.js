@@ -75,7 +75,7 @@ function log(line) {
  */
 function monkeyLogs(msg) {
 
-    const formattedMsg = `🐒🍌🐒🍓🐒🍋🐒🍏 [${new Date().toLocaleTimeString()}] ${msg}`;
+    const formattedMsg = `🐒🍌🐒🍓🐒🍋🐒🍏 [${new Date().toISOString()}] ${msg}`;
     
     // Log to file if available
     if (monkeyStream) {
