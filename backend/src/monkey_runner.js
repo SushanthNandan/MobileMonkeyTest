@@ -108,14 +108,11 @@ class MonkeyRunner {
 
             // Cold start measurement
             await runWithSpawn(`gtimeout 10 adb -s ${this.deviceId} shell am force-stop ${this.packageName}`);
-            await delay(10000);
-            const coldOutput = await runWithSpawn(`gtimeout 15 adb -s ${this.deviceId} shell am start -W ${this.activityName}`);
+            const coldOutput = await runWithSpawn(`gtimeout 15 adb -s ${this.deviceId} shell am start -W ${this.activityName} -c android.intent.category.LAUNCHER -a android.intent.action.MAIN`);
 
             // Warm start measurement
-            await delay(10000);
             await runWithSpawn(`gtimeout 10 adb -s ${this.deviceId} shell input keyevent 4`);
-            await delay(10000);
-            const warmOutput = await runWithSpawn(`gtimeout 15 adb -s ${this.deviceId} shell am start -W ${this.activityName}`);
+            const warmOutput = await runWithSpawn(`gtimeout 15 adb -s ${this.deviceId} shell am start -W ${this.activityName} -c android.intent.category.LAUNCHER -a android.intent.action.MAIN`);
 
             return {
                 cold: this.parseStartTimes(coldOutput),
@@ -128,6 +125,7 @@ class MonkeyRunner {
     }
 
     parseStartTimes(output) {
+        console.log('Cold/Warm Output:', output);
         const times = { total: null, wait: null };
         const totalMatch = output.match(/TotalTime:\s*(\d+)/);
         const waitMatch = output.match(/WaitTime:\s*(\d+)/);
