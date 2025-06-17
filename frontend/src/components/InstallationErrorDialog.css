@@ -1,0 +1,209 @@
+.installation-error-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    backdrop-filter: blur(4px);
+}
+
+.installation-error-dialog {
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+    width: 90%;
+    max-width: 480px;
+    animation: errorDialogSlideIn 0.3s ease-out;
+}
+
+.installation-error-content {
+    padding: 0;
+}
+
+.installation-error-header {
+    padding: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 1px solid #f1f5f9;
+    background: #fef2f2;
+    border-radius: 16px 16px 0 0;
+}
+
+.header-content {
+    flex-grow: 1;
+}
+
+.device-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #64748b;
+    font-size: 0.875rem;
+    margin-bottom: 4px;
+}
+
+.device-info i {
+    font-size: 1rem;
+}
+
+.error-status {
+    color: #dc2626;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.close-button {
+    background: none;
+    border: none;
+    padding: 8px;
+    cursor: pointer;
+    color: #64748b;
+    border-radius: 8px;
+    transition: all 0.2s;
+    margin: -8px;
+}
+
+.close-button:hover {
+    background-color: #fee2e2;
+    color: #dc2626;
+}
+
+.installation-error-body {
+    padding: 32px 24px;
+}
+
+.error-illustration {
+    text-align: center;
+    margin-bottom: 24px;
+}
+
+.error-illustration i {
+    font-size: 48px;
+    color: #dc2626;
+}
+
+.error-details {
+    text-align: center;
+    margin-bottom: 32px;
+}
+
+.error-details h3 {
+    color: #1e293b;
+    font-size: 1.5rem;
+    margin: 0 0 16px 0;
+    font-weight: 600;
+}
+
+.app-badge {
+    background-color: #f1f5f9;
+    color: #334155;
+    padding: 8px 16px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    font-family: 'Monaco', 'Menlo', monospace;
+}
+
+.app-badge i {
+    color: #3ddc84;
+    font-size: 1.25rem;
+}
+
+.error-message {
+    color: #475569;
+    font-size: 1rem;
+    line-height: 1.5;
+    margin: 0;
+}
+
+.installation-steps {
+    background-color: #f8fafc;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 24px;
+}
+
+.steps-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #0f172a;
+    font-weight: 600;
+    margin-bottom: 16px;
+}
+
+.steps-header i {
+    color: #3b82f6;
+}
+
+.installation-steps ol {
+    margin: 0;
+    padding-left: 20px;
+}
+
+.installation-steps li {
+    color: #475569;
+    font-size: 0.9rem;
+    line-height: 1.8;
+    padding-left: 8px;
+}
+
+.action-buttons {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+}
+
+.control-panel-button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background-color: #3b82f6;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.control-panel-button:hover {
+    background-color: #2563eb;
+}
+
+.dismiss-button {
+    background-color: #f1f5f9;
+    color: #475569;
+    border: 1px solid #e2e8f0;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.dismiss-button:hover {
+    background-color: #e2e8f0;
+}
+
+@keyframes errorDialogSlideIn {
+    from {
+        opacity: 0;
+        transform: translateY(-20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+} 

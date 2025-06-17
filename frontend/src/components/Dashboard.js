@@ -23,6 +23,7 @@ import Navbar from './Navbar';
 import ConfigPanel from './ConfigPanel';
 import { Tabs, Tab } from '@mui/material';
 import ConfirmationDialog from './ConfirmationDialog';
+import InstallationErrorDialog from './InstallationErrorDialog';
 
 ChartJS.register(
     CategoryScale,
@@ -353,6 +354,7 @@ function Dashboard() {
     });
 
     const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+    const [showInstallError, setShowInstallError] = useState(false);
 
     // Function to toggle info tooltips
     const toggleInfoTooltip = (section) => {
@@ -1200,10 +1202,9 @@ function Dashboard() {
                     setTimeout(fetchDirectories, 3000);
                 }
             }
-
         } catch (error) {
             console.error('Failed to start monkey on installed app:', error);
-            alert(`App '${selectedApp.toUpperCase()}' is not installed on the device, Please install the app first !!`);
+            setShowInstallError(true);
         }
         
         // Reset manual version and RN build after starting
@@ -3932,6 +3933,13 @@ function Dashboard() {
                 onConfirm={handleConfirmInstall}
                 packageName={appConfigs[selectedApp]?.packageName || ''}
                 version={manualApkVersion || 'Not specified'}
+            />
+            
+            <InstallationErrorDialog 
+                isOpen={showInstallError}
+                onClose={() => setShowInstallError(false)}
+                appName={selectedApp}
+                deviceName={selectedDevice}
             />
             </div>
         </>
