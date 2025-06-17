@@ -3,7 +3,6 @@ const router = express.Router();
 const path = require('path');
 const fs = require('fs');
 const { exec, spawn } = require('child_process');
-
 // Endpoint to trigger code coverage analysis
 router.post('/analyze/:runId', async (req, res) => {
     try {
@@ -11,6 +10,7 @@ router.post('/analyze/:runId', async (req, res) => {
         const { rnBuild } = req.body;
 
         if (!rnBuild) {
+            console.log(`RN Build is required for code coverage analysis for runId: ${runId}`);
             return res.status(400).json({ 
                 success: false, 
                 error: 'RN Build is required for code coverage analysis' 
@@ -24,6 +24,7 @@ router.post('/analyze/:runId', async (req, res) => {
         
         // Check if script exists
         if (!fs.existsSync(scriptPath)) {
+            console.log(`Code coverage script not found for runId: ${runId}`);
             return res.status(500).json({ 
                 success: false, 
                 error: 'Code coverage script not found' 
@@ -51,6 +52,7 @@ router.post('/analyze/:runId', async (req, res) => {
 
         // Set timeout
         const timeout = setTimeout(() => {
+            console.log(`Code coverage analysis timed out after 5 minutes for runId: ${runId}`);
             child.kill('SIGTERM');
             return res.status(500).json({ 
                 success: false, 
