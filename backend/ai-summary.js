@@ -62,10 +62,15 @@ Analyze the following Android app log data and provide a clear summary:
 - 🛠 Performance problems
 - ✅ Optimization ideas
 - 🚨 Warnings (e.g. memory leaks)
-- FATAL EXCEPTIONs or ANRs
+- FATAL EXCEPTIONs or ANRs,
 
-Also return the data properly formated it , add line breaks
+Just show 5 points of improvement. with beautifications.
 
+Also return the data properly formated it , add line breaks, and make it easy to read. 
+
+Example output:
+
+1. **Optimize Main Thread Operations:** Profile the app to identify the code . \n\n2. **Resolve ClassNotFoundException:** Verify that the library (or its equivalent). \n\n3. **Implement Memory Leak Detection:** Use memory profiling tools 
 
 """
 ${appText}

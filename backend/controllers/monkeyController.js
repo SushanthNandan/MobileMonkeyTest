@@ -393,7 +393,7 @@ const setupMonkeyProcessListeners = (app, deviceId) => {
         
         if (code !== 0) {
             console.log(`[MonkeyController] Monkey process exited unexpectedly, performing cleanup...`);
-            await completeMonkeyTest(currentRunId, 'MONKEY_CRASHED', code);
+            await completeMonkeyTest(currentRunId, 'FAILED', code);
         } else {
             console.log(`[MonkeyController] Monkey process exited successfully for runId: ${currentRunId}`);
             await completeMonkeyTest(currentRunId, 'PASSED', code);

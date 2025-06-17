@@ -2931,12 +2931,62 @@ function Dashboard() {
                 {/* AI Summary Overlay */}
                 {showOverlay && (
                     <div className="overlay">
-                        <div className="overlay-content">
-                            <h5>AI Summary</h5>
-                            <pre>{aiSummary || 'No summary available.'}</pre>
-                            <button className="btn btn-secondary" onClick={handleCloseOverlay}>
-                                Close
-                                    </button>
+                        <div className="overlay-content" style={{ maxWidth: '800px', maxHeight: '90vh' }}>
+                            <div className="modal-header border-bottom-0 pb-0">
+                                <h4 className="modal-title d-flex align-items-center">
+                                    <i className="bi bi-robot text-primary me-2"></i>
+                                    AI Performance Analysis
+                                </h4>
+                                <button className="btn-close" onClick={handleCloseOverlay}></button>
+                            </div>
+                            <div className="modal-body bg-light p-4">
+                                <div className="card shadow-sm">
+                                    <div className="card-body">
+                                        <div className="d-flex align-items-center mb-4">
+                                            <div className="border-bottom flex-grow-1"></div>
+                                            <div className="mx-3">
+                                                <h5 className="text-primary mb-0 d-flex align-items-center">
+                                                    <i className="bi bi-bullseye me-2"></i>
+                                                    Performance Analysis Results
+                                                </h5>
+                                            </div>
+                                            <div className="border-bottom flex-grow-1"></div>
+                                        </div>
+
+                                        <div className="improvements-section">
+                                            {aiSummary.match(/\d+\.\s+\*\*[^*]+\*\*[^*]+/g)?.map((point, index) => {
+                                                const [, number, title, description] = point.match(/(\d+)\.\s+\*\*([^*]+)\*\*(.+)/) || [];
+                                                                                                        if (!title) return null;
+                                                        
+                                                        return (
+                                                            <div key={index} className="card mb-3 border-0 bg-white shadow-sm hover-shadow">
+                                                                <div className="card-body">
+                                                                    <div className="d-flex align-items-center mb-3">
+                                                                        <div className="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center me-3" 
+                                                                             style={{ width: '32px', height: '32px', flexShrink: 0 }}>
+                                                                            {number}
+                                                                        </div>
+                                                                        <h5 className="card-title mb-0 text-primary">
+                                                                            {title.trim()}
+                                                                        </h5>
+                                                                    </div>
+                                                                    <p className="card-text text-muted mb-0 ps-2 border-start border-3 border-primary">
+                                                                        {description.trim()}
+                                                                    </p>
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="modal-footer border-top-0">
+                                <button className="btn btn-primary" onClick={handleCloseOverlay}>
+                                    <i className="bi bi-check2 me-2"></i>
+                                    Got it
+                                </button>
+                            </div>
                         </div>
                     </div>
                 )}
