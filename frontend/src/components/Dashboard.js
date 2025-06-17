@@ -49,8 +49,10 @@ const PerformanceMetrics = ({ runId }) => {
             try {
                 setLoading(true);
                 const response = await axios.get(`${config.apiUrl}/api/performance-metrics/${runId}`);
+                console.log('Performance Metrics Response:', response.data);
                 if (response.data.success) {
                     setMetrics(response.data.data);
+                    console.log('Metrics State:', response.data.data);
                 }
             } catch (error) {
                 console.error('Error fetching performance metrics:', error);
@@ -79,20 +81,21 @@ const PerformanceMetrics = ({ runId }) => {
     }, [showComparisonInfo]);
 
     const renderMetricValue = (value, comparison) => {
-        if (!value || !comparison) return null;
+        console.log('Rendering metric value:', { value, comparison });
+        if (!value || !comparison) {
+            console.log('Missing value or comparison:', { value, comparison });
+            return null;
+        }
 
         const formattedDiff = Math.abs(comparison.percentageDiff).toFixed(2);
         const diffText = comparison.isImprovement ? 
-            `${formattedDiff}% better than 99th percentile` :
-            `${formattedDiff}% worse than 99th percentile`;
+            `${formattedDiff}% better than baseline` :
+            `${formattedDiff}% worse than baseline`;
 
         return (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div className="d-flex align-items-center gap-2">
                 <span>{value.toFixed(2)}</span>
-                <span style={{ 
-                    color: comparison.isImprovement ? 'green' : 'red',
-                    fontSize: '0.9em'
-                }}>
+                <span className={`small ${comparison.isImprovement ? 'text-success' : 'text-danger'}`}>
                     ({diffText})
                 </span>
             </div>
@@ -100,33 +103,35 @@ const PerformanceMetrics = ({ runId }) => {
     };
 
     const renderMetricCard = (title, data) => {
-        if (!data) return null;
+        console.log('Rendering metric card:', { title, data });
+        if (!data) {
+            console.log('No data for metric:', title);
+            return null;
+        }
 
         return (
-            <div style={{ 
-                padding: '16px',
-                margin: '8px',
-                border: '1px solid #ddd',
-                borderRadius: '4px',
-                backgroundColor: '#fff'
-            }}>
-                <h4 style={{ margin: '0 0 16px 0' }}>{title}</h4>
-                <div style={{ display: 'grid', gap: '8px' }}>
-                    <div>
-                        <strong>Average: </strong>
-                        {renderMetricValue(data.avg, data.comparison.avg)}
-                    </div>
-                    <div>
-                        <strong>Min: </strong>
-                        {renderMetricValue(data.min, data.comparison.min)}
-                    </div>
-                    <div>
-                        <strong>Max: </strong>
-                        {renderMetricValue(data.max, data.comparison.max)}
-                    </div>
-                    <div>
-                        <strong>99th Percentile: </strong>
-                        {renderMetricValue(data.percentile99, data.comparison.percentile99)}
+            <div className="card h-100">
+                <div className="card-header bg-light">
+                    <h5 className="mb-0">{title}</h5>
+                </div>
+                <div className="card-body">
+                    <div className="d-flex flex-column gap-3">
+                        <div>
+                            <strong>Average: </strong>
+                            {renderMetricValue(data.avg, data.comparison.avg)}
+                        </div>
+                        <div>
+                            <strong>Min: </strong>
+                            {renderMetricValue(data.min, data.comparison.min)}
+                        </div>
+                        <div>
+                            <strong>Max: </strong>
+                            {renderMetricValue(data.max, data.comparison.max)}
+                        </div>
+                        <div>
+                            <strong>99th Percentile: </strong>
+                            {renderMetricValue(data.percentile99, data.comparison.percentile99)}
+                        </div>
                     </div>
                 </div>
             </div>
@@ -134,120 +139,139 @@ const PerformanceMetrics = ({ runId }) => {
     };
 
     if (loading) {
-        return <div>Loading performance metrics...</div>;
+        return (
+            <div className="text-center p-4">
+                <div className="spinner-border text-primary" role="status">
+                    <span className="visually-hidden">Loading performance metrics...</span>
+                </div>
+            </div>
+        );
     }
 
     if (!metrics) {
+        console.log('No metrics data available');
         return null;
     }
+
+    console.log('Current metrics state:', metrics);
 
     const tabs = [
         { label: 'CPU & Memory', metrics: ['cpu', 'memory'] },
         { label: 'Frame Rate', metrics: ['frameRate'] },
-        { label: 'Battery & Network', metrics: ['batteryTemp', 'networkRx', 'networkTx'] }
+        { label: 'Battery', metrics: ['batteryTemp'] },
+        { label: 'Network', metrics: ['networkRx', 'networkTx'] }
     ];
 
     return (
-        <div style={{ marginTop: '20px' }}>
-            <div style={{ 
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                marginBottom: '16px'
-            }}>
-                <h3 style={{ margin: 0 }}>Performance Metrics</h3>
-                <span style={{ 
-                    fontSize: '0.9em',
-                    color: '#666'
-                }}>
-                    (Compared with {metrics.comparisonInfo.numRunsCompared} previous runs)
-                </span>
-                <div className="position-relative">
-                    <button 
-                        type="button" 
-                        className="btn btn-sm btn-info text-white" 
-                        style={{ 
-                            padding: '2px 6px', 
-                            fontSize: '12px', 
-                            borderRadius: '50%', 
-                            width: '20px', 
-                            height: '20px', 
-                            lineHeight: '12px',
-                            border: 'none'
-                        }}
-                        onClick={() => setShowComparisonInfo(!showComparisonInfo)}
-                        title="Show comparison details"
-                    >
-                        i
-                    </button>
-                    
-                    {showComparisonInfo && (
-                        <div 
-                            className="position-absolute bg-white border rounded p-3 shadow-lg" 
-                            style={{ 
-                                width: '350px', 
-                                top: '100%', 
-                                right: '0', 
-                                zIndex: 1000,
-                                fontSize: '14px',
-                                marginTop: '5px'
-                            }}
+        <div className="card mt-4">
+            <div className="card-header bg-white">
+                <div className="d-flex align-items-center gap-2">
+                    <h3 className="mb-0">Performance Metrics</h3>
+                    <span className="text-muted small">
+                        (Compared with {metrics.comparisonInfo?.numRunsCompared || 0} previous runs)
+                    </span>
+                    <div className="position-relative">
+                        <button 
+                            type="button" 
+                            className="btn btn-sm btn-info text-white rounded-circle"
+                            style={{ width: '20px', height: '20px', padding: 0, lineHeight: '20px' }}
+                            onClick={() => setShowComparisonInfo(!showComparisonInfo)}
+                            title="Show comparison details"
                         >
-                            <div className="d-flex justify-content-between align-items-center mb-2">
-                                <h6 className="mb-0">Comparison Data</h6>
-                                <button 
-                                    className="btn btn-sm btn-link p-0" 
-                                    onClick={() => setShowComparisonInfo(false)}
-                                    style={{ fontSize: '16px', lineHeight: '1' }}
-                                >
-                                    ×
-                                </button>
-                            </div>
-                            <p className="mb-2 text-muted small">
-                                Performance compared against {metrics.comparisonInfo.numRunsCompared} previous runs:
-                            </p>
-                            <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
-                                {metrics.comparisonInfo.comparedRunIds && metrics.comparisonInfo.comparedRunIds.length > 0 ? (
-                                    <ul className="list-unstyled mb-0">
-                                        {metrics.comparisonInfo.comparedRunIds.map((runId, index) => (
-                                            <li key={index} className="mb-1 small">
-                                                <span className="badge bg-secondary me-2">{index + 1}</span>
-                                                <span className="font-monospace">{runId}</span>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                ) : (
-                                    <p className="text-muted small mb-0">No previous runs found for comparison</p>
+                            i
+                        </button>
+                        
+                        {showComparisonInfo && (
+                            <div className="position-absolute bg-white border rounded p-3 shadow-lg"
+                                style={{ 
+                                    width: '350px', 
+                                    top: '100%', 
+                                    right: '0', 
+                                    zIndex: 1000,
+                                    fontSize: '14px',
+                                    marginTop: '5px'
+                                }}
+                            >
+                                <div className="d-flex justify-content-between align-items-center mb-2">
+                                    <h6 className="mb-0">Comparison Data</h6>
+                                    <button 
+                                        className="btn btn-sm btn-link p-0" 
+                                        onClick={() => setShowComparisonInfo(false)}
+                                        style={{ fontSize: '16px', lineHeight: '1' }}
+                                    >
+                                        ×
+                                    </button>
+                                </div>
+                                <p className="mb-2 text-muted small">
+                                    Performance compared against {metrics.comparisonInfo?.numRunsCompared || 0} previous runs:
+                                </p>
+                                <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
+                                    {metrics.comparisonInfo?.comparedRunIds?.length > 0 ? (
+                                        <ul className="list-unstyled mb-0">
+                                            {metrics.comparisonInfo.comparedRunIds.map((runId, index) => (
+                                                <li key={index} className="mb-1 small">
+                                                    <span className="badge bg-secondary me-2">{index + 1}</span>
+                                                    <span className="font-monospace">{runId}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    ) : (
+                                        <p className="text-muted small mb-0">No previous runs found for comparison</p>
+                                    )}
+                                </div>
+                                {(!metrics.comparisonInfo?.numRunsCompared || metrics.comparisonInfo.numRunsCompared === 0) && (
+                                    <div className="alert alert-warning mt-2 mb-0 small">
+                                        <i className="bi bi-exclamation-triangle me-1"></i>
+                                        No previous runs available for comparison. Save runs permanently to build comparison history.
+                                    </div>
                                 )}
                             </div>
-                            {metrics.comparisonInfo.numRunsCompared === 0 && (
-                                <div className="alert alert-warning mt-2 mb-0 small">
-                                    <i className="bi bi-exclamation-triangle me-1"></i>
-                                    No previous runs available for comparison. Save runs permanently to build comparison history.
-                                </div>
-                            )}
-                        </div>
-                    )}
+                        )}
+                    </div>
                 </div>
             </div>
+            <div className="card-body">
+                <ul className="nav nav-tabs mb-3">
+                    {tabs.map((tab, index) => (
+                        <li className="nav-item" key={index}>
+                            <button
+                                className={`nav-link ${activeTab === index ? 'active' : ''}`}
+                                onClick={() => setActiveTab(index)}
+                            >
+                                {tab.label}
+                            </button>
+                        </li>
+                    ))}
+                </ul>
 
-            <Tabs 
-                value={activeTab} 
-                onChange={(e, newValue) => setActiveTab(newValue)}
-                style={{ marginBottom: '16px' }}
-            >
-                {tabs.map((tab, index) => (
-                    <Tab key={index} label={tab.label} />
-                ))}
-            </Tabs>
-
-            <div>
-                {tabs[activeTab].metrics.map(metricKey => (
-                    renderMetricCard(
-                        metricKey.charAt(0).toUpperCase() + metricKey.slice(1).replace(/([A-Z])/g, ' $1'),
-                        metrics.metrics[metricKey]
-                    )
-                ))}
+                <div className="tab-content">
+                    {tabs.map((tab, index) => {
+                        console.log('Rendering tab:', tab.label, 'with metrics:', tab.metrics);
+                        return (
+                            <div
+                                key={index}
+                                className={`tab-pane fade ${activeTab === index ? 'show active' : ''}`}
+                            >
+                                <div className="row g-4">
+                                    {tab.metrics.map((metricKey) => {
+                                        console.log('Rendering metric:', metricKey, 'with data:', metrics[metricKey]);
+                                        return (
+                                            <div 
+                                                key={metricKey} 
+                                                className={`col-${tab.metrics.length === 1 ? '12' : '6'}`}
+                                            >
+                                                                                        {renderMetricCard(
+                                            metricKey.charAt(0).toUpperCase() + metricKey.slice(1).replace(/([A-Z])/g, ' $1'),
+                                            metrics.metrics?.[metricKey]
+                                        )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
             </div>
         </div>
     );
@@ -593,7 +617,7 @@ function Dashboard() {
                     // If the server returns a product name, update the document title
                     if (response.data.product) {
                         const productName = response.data.product;
-                        document.title = `${productName} - Smart Monkey`;
+                        document.title = `${productName} - Monkey Testing`;
                         
                         // Also set the instance name in localStorage for other components
                         localStorage.setItem('productName', productName);
@@ -2027,7 +2051,7 @@ function Dashboard() {
                             <div className="card-header bg-primary text-white d-flex justify-content-between align-items-center">
                                 <h4 className="mb-0">
                                     <i className="bi bi-phone me-2"></i>
-                                    Smart Monkey Testing Dashboard
+                                    Monkey Testing Dashboard
                                 </h4>
                                 <div className="info-tooltip-container">
                                     <button 
@@ -2043,7 +2067,7 @@ function Dashboard() {
                                             border: 'none'
                                         }}
                                         onClick={() => toggleInfoTooltip('overview')}
-                                        title="How Smart Monkey works"
+                                        title="How Monkey works"
                                     >
                                         i
                                     </button>
@@ -2061,7 +2085,7 @@ function Dashboard() {
                                             }}
                                         >
                                             <div className="d-flex justify-content-between align-items-center mb-2">
-                                                <h6 className="mb-0 text-primary">How Smart Monkey Works</h6>
+                                                <h6 className="mb-0 text-primary">How Monkey Works</h6>
                                                 <button 
                                                     className="btn btn-sm btn-link p-0 text-dark" 
                                                     onClick={() => toggleInfoTooltip('overview')}
@@ -2071,7 +2095,7 @@ function Dashboard() {
                                                 </button>
                                             </div>
                                             <div className="small text-dark">
-                                                <p className="mb-2"><strong>Smart Monkey</strong> is an automated testing tool that simulates user interactions on mobile apps to identify performance issues, crashes, and bugs.</p>
+                                                <p className="mb-2"><strong>Monkey</strong> is an automated testing tool that simulates user interactions on mobile apps to identify performance issues, crashes, and bugs.</p>
                                                 <p className="mb-2"><strong>Testing Process:</strong></p>
                                                 <ol className="mb-2 ps-3">
                                                     <li>Select your device and app configuration</li>
@@ -2097,19 +2121,17 @@ function Dashboard() {
                             <div className="card-body">
                                 <div className="row">
                                     <div className="col-md-8">
-                                        <h5 className="text-primary mb-3">Welcome to Smart Monkey Testing</h5>
+                                        <h5 className="text-primary mb-3">Welcome to Monkey Testing</h5>
                                         <p className="mb-2">
-                                            Automated mobile app testing with real-time performance monitoring. 
-                                            Smart Monkey simulates user interactions while capturing detailed metrics to help you identify performance bottlenecks and stability issues.
+                                            Monkey Test simulates user interactions while capturing detailed metrics to help you identify performance bottlenecks and stability issues.
                                         </p>
                                         <div className="row">
                                             <div className="col-md-6">
                                                 <h6 className="text-success">✓ What you can test:</h6>
                                                 <ul className="small">
                                                     <li>App performance under stress</li>
-                                                    <li>Memory leaks and CPU spikes</li>
-                                                    <li>Battery consumption patterns</li>
-                                                    <li>Network usage optimization</li>
+                                                    <li>Memory and CPU spikes</li>
+                                                    <li>Network & Battery consumption patterns</li>
                                                     <li>UI responsiveness and frame rates</li>
                                                     <li>Crash and exception handling</li>
                                                 </ul>
@@ -2873,7 +2895,7 @@ function Dashboard() {
                                 </div>
                                 
                                 <div className="mb-3">
-                                    <label htmlFor="rnBuild" className="form-label">RN Build (Optional - for Code Coverage)</label>
+                                    <label htmlFor="rnBuild" className="form-label">RN Build No. (Optional - for Code Coverage)</label>
                                     <input
                                         id="rnBuild"
                                         type="text"
@@ -3087,7 +3109,7 @@ function Dashboard() {
             </div>
         
             <div className="container mt-5">
-                <h1 className="text-center mb-4">Smart Monkey Dashboard</h1>
+                <h1 className="text-center mb-4">Monkey Dashboard</h1>
                 <div className="d-flex justify-content-between align-items-center mb-3">
                     <div className="d-flex align-items-center">
                         <h5 className="mb-0 me-2">Select Directory (Newest First)</h5>
@@ -3672,8 +3694,8 @@ function Dashboard() {
                                                     zIndex: 1000,
                                         fontSize: '14px',
                                         marginTop: '5px'
-                                    }}
-                                >
+                                                }}
+                                            >
                                     <div className="d-flex justify-content-between align-items-center mb-2">
                                         <h6 className="mb-0">Network Usage Guide</h6>
                                         <button 
@@ -3707,6 +3729,114 @@ function Dashboard() {
                                 </div>
                             </div>
                 <p className="text-muted text-center small mb-4">All timestamps are displayed in Indian Standard Time (UTC+5:30)</p>
+
+                {/* Exceptions Section */}
+                {selectedDirectory && exceptions.length > 0 && (
+                    <div className="card mb-4">
+                        <div className="card-header d-flex justify-content-between align-items-center">
+                            <h5 className="mb-0">Exceptions</h5>
+                            <div className="info-tooltip-container">
+                                <button 
+                                    type="button" 
+                                    className="btn btn-sm btn-info text-white" 
+                                    style={{ 
+                                        padding: '2px 6px', 
+                                        fontSize: '12px', 
+                                        borderRadius: '50%', 
+                                        width: '20px', 
+                                        height: '20px', 
+                                        lineHeight: '12px',
+                                        border: 'none'
+                                    }}
+                                    onClick={() => toggleInfoTooltip('exceptions')}
+                                    title="Exceptions help"
+                                >
+                                    i
+                                </button>
+                                
+                                {showInfoTooltips.exceptions && (
+                                    <div 
+                                        className="position-absolute bg-white border rounded p-3 shadow-lg" 
+                                        style={{ 
+                                            width: '350px', 
+                                            top: '100%', 
+                                            right: '0', 
+                                            zIndex: 1000,
+                                            fontSize: '14px',
+                                            marginTop: '5px'
+                                        }}
+                                    >
+                                        <div className="d-flex justify-content-between align-items-center mb-2">
+                                            <h6 className="mb-0">Exceptions Guide</h6>
+                                            <button 
+                                                className="btn btn-sm btn-link p-0" 
+                                                onClick={() => toggleInfoTooltip('exceptions')}
+                                                style={{ fontSize: '16px', lineHeight: '1' }}
+                                            >
+                                                ×
+                                            </button>
+                                        </div>
+                                        <div className="small">
+                                            <p className="mb-2"><strong>Exception Types:</strong></p>
+                                            <ul className="mb-2 ps-3">
+                                                <li><strong>Fatal:</strong> Critical errors that crash the app</li>
+                                                <li><strong>Exception:</strong> Runtime errors that may affect functionality</li>
+                                                <li><strong>jsExceptionHandler:</strong> JavaScript/React Native errors</li>
+                                            </ul>
+                                            <p className="mb-0"><strong>Note:</strong> New exceptions are highlighted and can be marked as reviewed once addressed.</p>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                        <div className="card-body">
+                            <div className="table-responsive">
+                                <table className="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>Type</th>
+                                            <th>Log</th>
+                                            <th>Time</th>
+                                            <th>Status</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {exceptions.map((exception, index) => (
+                                            <tr key={exception._id || index} className={exception.isNew ? 'table-warning' : ''}>
+                                                <td>
+                                                    <span className={`badge ${getExceptionTypeBadgeClass(exception.type)}`}>
+                                                        {exception.type}
+                                                    </span>
+                                                </td>
+                                                <td style={{ maxWidth: '500px', whiteSpace: 'pre-wrap' }}>{exception.log}</td>
+                                                <td>{new Date(exception.timestamp).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>
+                                                <td>
+                                                    {exception.isNew ? (
+                                                        <span className="badge bg-warning">New</span>
+                                                    ) : (
+                                                        <span className="badge bg-success">Reviewed</span>
+                                                    )}
+                                                </td>
+                                                <td>
+                                                    {exception.isNew && (
+                                                        <button
+                                                            className="btn btn-sm btn-success"
+                                                            onClick={() => markExceptionAsReviewed(exception._id)}
+                                                            title="Mark as reviewed"
+                                                        >
+                                                            <i className="bi bi-check-lg"></i>
+                                                        </button>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                )}
 
                 {/* Save Permanently Modal */}
             {showSavePermanentModal && (
