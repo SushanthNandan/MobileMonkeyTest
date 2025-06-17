@@ -24,6 +24,7 @@ import ConfigPanel from './ConfigPanel';
 import { Tabs, Tab } from '@mui/material';
 import ConfirmationDialog from './ConfirmationDialog';
 import InstallationErrorDialog from './InstallationErrorDialog';
+import CoverageReportError from './CoverageReportError';
 
 ChartJS.register(
     CategoryScale,
@@ -355,7 +356,8 @@ function Dashboard() {
 
     const [showConfirmDialog, setShowConfirmDialog] = useState(false);
     const [showInstallError, setShowInstallError] = useState(false);
-
+    const [showCoverageError, setShowCoverageError] = useState(false);
+    
     // Function to toggle info tooltips
     const toggleInfoTooltip = (section) => {
         setShowInfoTooltips(prev => ({
@@ -2045,6 +2047,28 @@ function Dashboard() {
         return `${seconds}.${milliseconds.toString().padStart(3, '0')}s`;
     };
 
+    // Function to handle coverage report button click
+    const handleCoverageReport = async () => {
+        try {
+            const response = await fetch(`${config.apiUrl}/api/coverage/report/${selectedDirectory}`);
+            const contentType = response.headers.get('content-type');
+            
+            if (contentType && contentType.includes('application/json')) {
+                const data = await response.json();
+                if (!data.success) {
+                    setShowCoverageError(true);
+                    return;
+                }
+            }
+            
+            // If we got here, it's an HTML file, open in new tab
+            window.open(`${config.apiUrl}/api/coverage/report/${selectedDirectory}`, '_blank');
+        } catch (error) {
+            console.error('Error fetching coverage report:', error);
+            setShowCoverageError(true);
+        }
+    };
+
     return (
         <>
             <Navbar />
@@ -3557,7 +3581,7 @@ function Dashboard() {
                     
                     <button 
                         className="btn btn-success"
-                        onClick={() => window.open(`${config.apiUrl}/api/coverage/report/${selectedDirectory}`, '_blank')}
+                        onClick={handleCoverageReport}
                         disabled={selectedDirectory === 'dynamic_path'}
                         title="View Code Coverage Report"
                     >
@@ -3940,6 +3964,12 @@ function Dashboard() {
                 onClose={() => setShowInstallError(false)}
                 appName={selectedApp}
                 deviceName={selectedDevice}
+            />
+            
+            <CoverageReportError 
+                isOpen={showCoverageError}
+                onClose={() => setShowCoverageError(false)}
+                runId={selectedDirectory}
             />
             </div>
         </>
