@@ -202,13 +202,6 @@ const triggerCodeCoverageAnalysis = async (runId, testStatus) => {
         const rnBuild = runData.testData.rnBuild;
         console.log(`[MonkeyController] Starting code coverage analysis for runId: ${runId}, rnBuild: ${rnBuild}`);
         
-        // Update status to indicate code coverage analysis is starting
-        await updateTestStatus('CODE_COVERAGE_ANALYZING', {
-            runId: runId,
-            message: 'Starting code coverage analysis...',
-            rnBuild: rnBuild
-        });
-        
         // Make API call to trigger code coverage analysis
         const port = process.env.PORT || 5001;
         const apiUrl = process.env.API_BASE_URL || `http://localhost:${port}`;
@@ -222,34 +215,15 @@ const triggerCodeCoverageAnalysis = async (runId, testStatus) => {
             
             if (response.data.success) {
                 console.log(`[MonkeyController] Code coverage analysis completed successfully for runId: ${runId}`);
-                await updateTestStatus('CODE_COVERAGE_COMPLETED', {
-                    runId: runId,
-                    message: 'Code coverage analysis completed successfully',
-                    rnBuild: rnBuild
-                });
             } else {
                 console.error(`[MonkeyController] Code coverage analysis failed for runId: ${runId}:`, response.data.error);
-                await updateTestStatus('CODE_COVERAGE_FAILED', {
-                    runId: runId,
-                    message: `Code coverage analysis failed: ${response.data.error}`,
-                    rnBuild: rnBuild
-                });
             }
         } catch (apiError) {
             console.error(`[MonkeyController] Code coverage API call failed for runId: ${runId}:`, apiError.message);
-            await updateTestStatus('CODE_COVERAGE_FAILED', {
-                runId: runId,
-                message: `Code coverage analysis failed: ${apiError.message}`,
-                rnBuild: rnBuild
-            });
         }
         
     } catch (error) {
         console.error(`[MonkeyController] Error in triggerCodeCoverageAnalysis for runId: ${runId}:`, error);
-        await updateTestStatus('CODE_COVERAGE_FAILED', {
-            runId: runId,
-            message: `Code coverage analysis error: ${error.message}`
-        });
     }
 };
 
@@ -302,7 +276,8 @@ const configureAndStartMonkey = async (app, timeout, deviceId, testData, fronten
         `--APK_NAME=${testData?.apkPath || ''}`,
         `--api-url=${apiUrl}`,
         `--run-id=${currentRunId}`,
-        `--product=${product || 'default'}`
+        `--product=${product || 'default'}`,
+        `--rn-build=${testData?.rnBuild || ''}`
     ]);
 
     // Initialize monkey status

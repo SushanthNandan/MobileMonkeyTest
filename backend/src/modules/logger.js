@@ -59,7 +59,7 @@ function initLogger(currentRunId) {
  * Standard log function 
  */
 function log(line) {
-    const time = new Date().toISOString();
+    const time = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }).replace(' ', 'T');
 
     // Log to file if available
     if (stream) {
@@ -75,7 +75,7 @@ function log(line) {
  */
 function monkeyLogs(msg) {
 
-    const formattedMsg = `🐒🍌🐒🍓🐒🍋🐒🍏 [${new Date().toISOString()}] ${msg}`;
+    const formattedMsg = `🐒🍌🐒🍓🐒🍋🐒🍏 [${new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }).replace(' ', 'T')}] ${msg}`;
     
     // Log to file if available
     if (monkeyStream) {
