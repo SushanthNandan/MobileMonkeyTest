@@ -22,6 +22,7 @@ import './Dashboard.css';
 import Navbar from './Navbar';
 import ConfigPanel from './ConfigPanel';
 import { Tabs, Tab } from '@mui/material';
+import ConfirmationDialog from './ConfirmationDialog';
 
 ChartJS.register(
     CategoryScale,
@@ -350,6 +351,8 @@ function Dashboard() {
         exceptions: false,
         actionButtons: false
     });
+
+    const [showConfirmDialog, setShowConfirmDialog] = useState(false);
 
     // Function to toggle info tooltips
     const toggleInfoTooltip = (section) => {
@@ -1156,10 +1159,12 @@ function Dashboard() {
             return;
         }
         
-        // Confirm with user
-        if (!window.confirm(`Are you sure you want to run Monkey on the already installed app with package '${packageName}' (Version: ${manualApkVersion || 'Not specified'})? Make sure the app is already installed on the device.`)) {
-            return;
-        }
+        // Show the confirmation dialog
+        setShowConfirmDialog(true);
+    };
+
+    const handleConfirmInstall = async () => {
+        setShowConfirmDialog(false);
         
         // Reset the selected run status when starting a new test
         setSelectedRunStatus(null);
@@ -3920,6 +3925,14 @@ function Dashboard() {
                         <div className="modal-backdrop show" style={{ zIndex: 1040 }}></div>
                 </div>
             )}
+
+            <ConfirmationDialog 
+                isOpen={showConfirmDialog}
+                onClose={() => setShowConfirmDialog(false)}
+                onConfirm={handleConfirmInstall}
+                packageName={appConfigs[selectedApp]?.packageName || ''}
+                version={manualApkVersion || 'Not specified'}
+            />
             </div>
         </>
     );
