@@ -52,3 +52,6 @@ reports
 
 node_modules
 eng.traineddata
+
+eng.traineddata
+frontend/build
