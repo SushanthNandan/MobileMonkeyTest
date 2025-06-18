@@ -1,13 +1,12 @@
 import React from 'react';
-import './Navbar.css'; // We'll create this file next
+import { Link } from 'react-router-dom';
+import 'bootstrap/dist/css/bootstrap.min.css';
 
 function Navbar() {
     return (
-        <nav className="navbar navbar-light bg-light">
-            <div className="container-fluid">
-                <div className="navbar-brand">
-                    {/* Logo moved to App.js */}
-                </div>
+        <nav className="navbar navbar-expand-lg navbar-dark bg-primary">
+            <div className="container">
+                <Link className="navbar-brand" to="/">Smart Monkey</Link>
             </div>
         </nav>
     );

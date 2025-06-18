@@ -4,17 +4,24 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(0, 0, 0, 0.5);
+    background-color: rgba(0, 0, 0, 0.6);
     display: flex;
     justify-content: center;
     align-items: center;
     z-index: 1000;
+    backdrop-filter: blur(3px);
+    animation: fadeIn 0.3s ease-in-out;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 .config-panel-container {
     background-color: white;
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
     width: 90%;
     max-width: 1200px;
     height: 85vh;
@@ -22,32 +29,48 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    animation: slideUp 0.3s ease-out;
+}
+
+@keyframes slideUp {
+    from { transform: translateY(30px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
 }
 
 .config-panel-header {
-    padding: 15px 20px;
-    border-bottom: 1px solid #e5e5e5;
+    padding: 20px 25px;
+    border-bottom: 1px solid #e9ecef;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    background-color: #f8f9fa;
 }
 
 .config-panel-header h2 {
     margin: 0;
     font-size: 1.5rem;
-    color: #333;
+    color: #212529;
+    font-weight: 600;
 }
 
 .close-button {
     background: none;
     border: none;
-    font-size: 1.5rem;
+    font-size: 1.7rem;
     cursor: pointer;
-    color: #777;
+    color: #6c757d;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    transition: all 0.2s ease;
 }
 
 .close-button:hover {
-    color: #333;
+    color: #212529;
+    background-color: #e9ecef;
 }
 
 .config-panel-content {
@@ -58,17 +81,18 @@
 
 .config-types-sidebar {
     width: 280px;
-    border-right: 1px solid #e5e5e5;
-    padding: 15px 0;
+    border-right: 1px solid #e9ecef;
+    padding: 20px 0;
     overflow-y: auto;
     background-color: #f8f9fa;
 }
 
 .config-types-sidebar h3 {
-    padding: 0 15px;
-    margin-bottom: 15px;
+    padding: 0 20px;
+    margin-bottom: 20px;
     font-size: 1.1rem;
-    color: #555;
+    color: #495057;
+    font-weight: 600;
 }
 
 .config-types-sidebar ul {
@@ -78,78 +102,271 @@
 }
 
 .config-types-sidebar li {
-    padding: 12px 15px;
+    padding: 15px 20px;
     cursor: pointer;
-    border-left: 3px solid transparent;
-    transition: all 0.2s ease;
+    border-left: 4px solid transparent;
+    transition: all 0.3s ease;
+    margin-bottom: 5px;
 }
 
 .config-types-sidebar li:hover {
-    background-color: #f0f0f0;
+    background-color: #e9ecef;
 }
 
 .config-types-sidebar li.active {
-    background-color: #e9ecef;
-    border-left-color: #007bff;
+    background-color: #e7f5ff;
+    border-left-color: #0d6efd;
 }
 
 .config-types-sidebar li span {
     font-weight: 500;
-    color: #444;
+    color: #343a40;
     display: block;
+    font-size: 0.95rem;
 }
 
 .config-type-description {
     margin: 5px 0 0;
-    font-size: 0.8rem;
-    color: #777;
+    font-size: 0.85rem;
+    color: #6c757d;
+    line-height: 1.4;
 }
 
 .config-editor {
     flex: 1;
-    padding: 20px;
+    padding: 25px 30px;
     overflow-y: auto;
+    background-color: #fff;
 }
 
 .config-editor h3 {
     margin-top: 0;
     margin-bottom: 15px;
-    color: #333;
+    color: #212529;
+    font-weight: 600;
+    font-size: 1.3rem;
+}
+
+.config-editor p {
+    color: #495057;
+    margin-bottom: 20px;
 }
 
 .config-sections {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 25px;
 }
 
 .current-config, .config-update {
-    background-color: #f8f9fa;
-    border-radius: 6px;
-    padding: 15px;
-    border: 1px solid #e5e5e5;
+    background-color: #fff;
+    border-radius: 10px;
+    padding: 20px;
+    border: 1px solid #e9ecef;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+    transition: box-shadow 0.3s ease;
+}
+
+.current-config:hover, .config-update:hover {
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.08);
+}
+
+.current-config h4, .config-update h4 {
+    color: #343a40;
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 15px;
 }
 
 .config-json {
-    background-color: #f5f5f5;
-    border-radius: 4px;
-    padding: 10px;
-    max-height: 200px;
+    background-color: #f8f9fa;
+    border-radius: 8px;
+    padding: 15px;
+    max-height: 220px;
     overflow-y: auto;
-    font-family: monospace;
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
     font-size: 0.9rem;
     margin: 0;
-    border: 1px solid #ddd;
+    border: 1px solid #dee2e6;
     white-space: pre-wrap;
+    color: #212529;
+    line-height: 1.5;
+}
+
+/* JSON styling enhancements */
+.json-container {
+    position: relative;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.json-container:before {
+    content: '{ JSON }';
+    position: absolute;
+    top: 5px;
+    right: 10px;
+    font-size: 0.75rem;
+    color: rgba(0, 0, 0, 0.3);
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    z-index: 1;
+}
+
+.json-container .config-json {
+    background-color: #fcfcfc;
+    border: 1px solid #eee;
+    border-radius: 8px;
+    padding: 15px;
+    transition: all 0.2s ease;
+}
+
+.json-container:hover .config-json {
+    border-color: #c2d9ff;
+    box-shadow: 0 0 0 1px rgba(13, 110, 253, 0.1);
+}
+
+.json-container code {
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
+    font-size: 0.9rem;
+    padding: 0;
+    background: none;
+    display: block;
+    width: 100%;
+    counter-reset: line;
+}
+
+/* Styling for highlight.js */
+.hljs {
+    background: transparent !important;
+    padding: 0 !important;
+}
+
+.hljs-string {
+    color: #286625 !important;
+}
+
+.hljs-number {
+    color: #1a36b3 !important;
+}
+
+.hljs-literal {
+    color: #1a88c7 !important;
+}
+
+.hljs-punctuation,
+.hljs-attr,
+.hljs-bracket {
+    color: #24292e !important;
+}
+
+/* Add line numbers for JSON code */
+.config-json {
+    position: relative;
+    counter-reset: line;
+}
+
+.config-json code {
+    counter-increment: line;
+}
+
+.config-json code::before {
+    content: attr(data-line-number);
+    position: absolute;
+    left: 0;
+    color: #a1a1a1;
+    text-align: right;
+    padding-right: 10px;
+    user-select: none;
 }
 
 .config-textarea {
-    font-family: monospace;
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
     font-size: 0.9rem;
     resize: vertical;
+    padding: 15px;
+    border-radius: 8px;
+    border: 1px solid #ced4da;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    line-height: 1.5;
+}
+
+.config-textarea:focus {
+    border-color: #86b7fe;
+    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+}
+
+.alert {
+    border-radius: 8px;
+    padding: 12px 15px;
+    margin-bottom: 20px;
+    animation: fadeIn 0.3s ease-in-out;
+}
+
+.alert-success {
+    background-color: #d1e7dd;
+    border-color: #badbcc;
+    color: #0f5132;
+}
+
+.alert-danger {
+    background-color: #f8d7da;
+    border-color: #f5c2c7;
+    color: #842029;
+}
+
+/* Button styles */
+.btn {
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+.btn-primary {
+    background-color: #0d6efd;
+    border-color: #0d6efd;
+}
+
+.btn-primary:hover {
+    background-color: #0b5ed7;
+    border-color: #0a58ca;
+}
+
+.btn-outline-secondary {
+    color: #6c757d;
+    border-color: #6c757d;
+}
+
+.btn-outline-secondary:hover {
+    color: #fff;
+    background-color: #6c757d;
+    border-color: #6c757d;
+}
+
+.btn-sm {
+    padding: 5px 10px;
+    font-size: 0.875rem;
+    border-radius: 4px;
+}
+
+/* Loading spinner */
+.spinner-border {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-width: 0.2em;
 }
 
 /* Responsive adjustments */
+@media (max-width: 992px) {
+    .config-panel-container {
+        width: 95%;
+        height: 90vh;
+        max-height: none;
+    }
+}
+
 @media (max-width: 768px) {
     .config-panel-content {
         flex-direction: column;
@@ -158,7 +375,91 @@
     .config-types-sidebar {
         width: 100%;
         border-right: none;
-        border-bottom: 1px solid #e5e5e5;
+        border-bottom: 1px solid #e9ecef;
         max-height: 200px;
     }
+
+    .config-editor {
+        padding: 20px;
+    }
+}
+
+/* JSON Editor styling */
+.json-editor-container {
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    border: 1px solid #eee;
+    position: relative;
+    transition: all 0.2s ease;
+}
+
+.json-editor-container:hover {
+    border-color: #c2d9ff;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+}
+
+.json-editor-container::before {
+    content: '{ Edit JSON }';
+    position: absolute;
+    top: 5px;
+    right: 10px;
+    font-size: 0.75rem;
+    color: rgba(0, 0, 0, 0.3);
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    z-index: 10;
+    pointer-events: none;
+}
+
+/* CodeMirror specific customizations */
+.json-editor .cm-editor {
+    height: 100%;
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
+    font-size: 0.9rem;
+}
+
+.json-editor .cm-scroller {
+    line-height: 1.5;
+}
+
+.json-editor .cm-content {
+    padding: 15px;
+}
+
+.json-editor .cm-gutters {
+    background-color: #f8f9fa;
+    border-right: 1px solid #eee;
+    color: #aaa;
+}
+
+.json-editor .cm-activeLineGutter {
+    background-color: rgba(13, 110, 253, 0.08);
+}
+
+.json-editor .cm-activeLine {
+    background-color: rgba(13, 110, 253, 0.05);
+}
+
+.json-editor .cm-line {
+    padding: 0 4px 0 6px;
+}
+
+/* JSON syntax highlighting for CodeMirror */
+.json-editor .ͼc {  /* property name */
+    color: #24292e;
+    font-weight: 500;
+}
+
+.json-editor .ͼd {  /* strings */
+    color: #286625;
+}
+
+.json-editor .ͼe {  /* numbers, booleans */
+    color: #1a36b3;
+}
+
+.json-editor .ͼb {  /* operators & punctuation */
+    color: #24292e;
 } 

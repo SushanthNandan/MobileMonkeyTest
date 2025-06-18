@@ -1,13 +1,174 @@
 const express = require('express');
+const router = express.Router();
+const fs = require('fs');
+const path = require('path');
 const Run = require('../models/run');
 const Screenshot = require('../models/Screenshot');
-const path = require('path');
-const fs = require('fs');
+const PermanentRun = require('../models/PermanentRun');
 const { summarizeAppFromFile, getLatestLogFile } = require('../ai-summary');
 const { updateTestStatus, getTestStatus, getAllTestStatuses } = require('../controllers/testStatusController');
 const { cleanupOldData } = require('../cron/cleanupJob');
 
-const router = express.Router();
+const multer = require('multer');
+const extract = require('extract-zip');
+
+// Configure multer for ZIP file uploads
+const storage = multer.diskStorage({
+    destination: function (req, file, cb) {
+        const uploadDir = path.join(process.cwd(), 'temp', 'uploads');
+        // Ensure the directory exists
+        fs.mkdirSync(uploadDir, { recursive: true });
+        cb(null, uploadDir);
+    },
+    filename: function (req, file, cb) {
+        cb(null, `${Date.now()}-${file.originalname}`);
+    }
+});
+
+const upload = multer({ 
+    storage: storage,
+    fileFilter: (req, file, cb) => {
+        if (file.mimetype === 'application/zip' || file.originalname.endsWith('.zip')) {
+            cb(null, true);
+        } else {
+            cb(new Error('Only ZIP files are allowed'));
+        }
+    },
+    limits: {
+        fileSize: 50 * 1024 * 1024 // 50MB limit
+    }
+});
+
+// Add endpoint for uploading and processing ZIP files
+router.post('/analysis/upload-zip', upload.single('zipFile'), async (req, res) => {
+    try {
+        if (!req.file) {
+            console.error('No file uploaded');
+            return res.status(400).json({ success: false, error: 'No file uploaded' });
+        }
+
+        console.log('File uploaded successfully:', req.file);
+        const zipFile = req.file;
+        const sessionId = Date.now().toString(); // Use timestamp as session ID
+        
+        // Create temp extract directory for initial extraction
+        const tempExtractPath = path.join(process.cwd(), 'temp', 'extracts', sessionId);
+        fs.mkdirSync(tempExtractPath, { recursive: true });
+        console.log('Created temp extract directory:', tempExtractPath);
+
+        try {
+            // Extract the ZIP file to temp location first
+            await extract(zipFile.path, { dir: tempExtractPath });
+            console.log('ZIP file extracted successfully to temp location');
+
+            // Set up final paths for screenshots and logs
+            const screenshotsPath = path.join(process.cwd(), 'frontend/public/images', sessionId);
+            const logsPath = path.join(process.cwd(), 'logs', sessionId);
+
+            // Create directories
+            fs.mkdirSync(screenshotsPath, { recursive: true });
+            fs.mkdirSync(logsPath, { recursive: true });
+
+            // Move screenshots to frontend/public/images
+            const tempScreenshotsPath = path.join(tempExtractPath, 'screenshots');
+            if (fs.existsSync(tempScreenshotsPath)) {
+                fs.cpSync(tempScreenshotsPath, screenshotsPath, { recursive: true });
+                console.log('Screenshots moved to frontend public directory');
+            }
+
+            // Move logs and other data to logs directory
+            const tempMongoDataPath = path.join(tempExtractPath, 'mongo_data');
+            if (fs.existsSync(tempMongoDataPath)) {
+                fs.cpSync(tempMongoDataPath, path.join(logsPath, 'mongo_data'), { recursive: true });
+                console.log('Mongo data moved to logs directory');
+            }
+
+            // Read the mongo_data/all_data.json file from its new location
+            const dataPath = path.join(logsPath, 'mongo_data', 'all_data.json');
+            console.log('Looking for data file at:', dataPath);
+
+            if (!fs.existsSync(dataPath)) {
+                throw new Error(`Data file not found at ${dataPath}`);
+            }
+
+            const fileContent = fs.readFileSync(dataPath, 'utf8');
+            console.log('Read data file successfully');
+
+            let allData;
+            try {
+                allData = JSON.parse(fileContent);
+                console.log('Parsed JSON data successfully');
+            } catch (parseError) {
+                console.error('Error parsing JSON:', parseError);
+                throw new Error('Invalid JSON format in data file');
+            }
+
+            if (!allData.runs || !Array.isArray(allData.runs)) {
+                throw new Error('Invalid data format: missing runs array');
+            }
+
+            // Update screenshot paths and ensure consistent ordering
+            if (allData.runs) {
+                // Sort runs by timestamp in ascending order (oldest to newest)
+                allData.runs = allData.runs
+                    .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
+                    .map(run => ({
+                        ...run,
+                        screenshotPath: `images/${sessionId}/${path.basename(run.screenshotPath)}`
+                    }));
+            }
+
+            // Clean up temporary files
+            fs.unlinkSync(zipFile.path);
+            fs.rmSync(tempExtractPath, { recursive: true });
+            console.log('Cleaned up temporary files');
+
+            // Set up a cleanup timeout (e.g., 1 hour)
+            setTimeout(() => {
+                try {
+                    if (fs.existsSync(screenshotsPath)) {
+                        fs.rmSync(screenshotsPath, { recursive: true });
+                    }
+                    if (fs.existsSync(logsPath)) {
+                        fs.rmSync(logsPath, { recursive: true });
+                    }
+                    console.log(`Cleaned up session files for ${sessionId}`);
+                } catch (cleanupError) {
+                    console.error('Error during delayed cleanup:', cleanupError);
+                }
+            }, 3600000); // 1 hour in milliseconds
+
+            res.json({
+                success: true,
+                sessionId,
+                runId: allData.runs[0]?.runId || 'Unknown Run',
+                runData: allData.runs || [],
+                startTimes: allData.startTimes || { coldStartTime: {}, warmStartTime: {} },
+                exceptions: allData.exceptions || []
+            });
+        } catch (processingError) {
+            // Clean up on processing error
+            try {
+                if (fs.existsSync(zipFile.path)) {
+                    fs.unlinkSync(zipFile.path);
+                }
+                if (fs.existsSync(tempExtractPath)) {
+                    fs.rmSync(tempExtractPath, { recursive: true });
+                }
+            } catch (cleanupError) {
+                console.error('Error during error cleanup:', cleanupError);
+            }
+            throw processingError;
+        }
+    } catch (error) {
+        console.error('Error processing ZIP file:', error);
+        res.status(500).json({ 
+            success: false, 
+            error: 'Failed to process ZIP file',
+            details: error.message
+        });
+    }
+});
 
 // Test Status routes
 router.post('/test-status', updateTestStatus);
@@ -31,16 +192,19 @@ router.post('/test-cleanup', async (req, res) => {
 });
 
 router.get('/runs', async (req, res) => {
-    const { runId } = req.query; // Get runId from query parameters
+    const { runId, product } = req.query; // Get both runId and product from query parameters
+    
     try {
-        let runs;
+        let query = {};
         if (runId) {
-            // Filter runs by runId
-            runs = await Run.find({ runId });
-        } else {
-            // Fetch all runs if no runId is provided
-            runs = await Run.find();
+            query.runId = runId;
         }
+        if (product) {
+            query.product = product.toLowerCase(); // Convert product to lowercase
+        }
+        
+        //console.log('Fetching runs with query:', query);
+        const runs = await Run.find(query).sort({ timestamp: -1 }); // Sort by timestamp descending
         res.json(runs);
     } catch (err) {
         console.error('Error fetching runs:', err);
@@ -50,11 +214,22 @@ router.get('/runs', async (req, res) => {
 
 router.post('/runs', async (req, res) => {
     try {
-
         console.log('Received data:', req.body);
-        const run = new Run(req.body);
-        console.log( `/images/dynamic_path/${path.basename(run.screenshotPath)}`);
-        run.screenshotPath = `images/dynamic_path/${path.basename(run.screenshotPath)}`;
+        
+        // Get product from query parameter or environment variable and convert to lowercase
+        const product = (req.query.product || process.env.PRODUCT || '').toLowerCase();
+        if (!product) {
+            return res.status(400).send({ error: 'Product is required' });
+        }
+        
+        const runData = {
+            ...req.body,
+            product,
+            screenshotPath: `images/dynamic_path/${path.basename(req.body.screenshotPath)}`
+        };
+        
+        console.log('Saving run with product:', product);
+        const run = new Run(runData);
         await run.save();
         res.status(201).send(run);
     } catch (err) {
@@ -65,7 +240,12 @@ router.post('/runs', async (req, res) => {
 
 // Get screenshots for a run
 router.get('/screenshots/:runId', async (req, res) => {
-    const screenshots = await Screenshot.find({ runId: req.params.runId });
+    const product = (req.query.product || process.env.PRODUCT || '').toLowerCase();
+    const query = { runId: req.params.runId };
+    if (product) {
+        query.product = product;
+    }
+    const screenshots = await Screenshot.find(query).sort({ timestamp: -1 }); // Sort by timestamp descending
     res.json(screenshots);
 });
 
@@ -86,14 +266,59 @@ router.get('/ai-summary', async (req, res) => {
     }
 });
 
-router.get('/directories', (req, res) => {
-    const parentDirectory = path.resolve(process.cwd(), '..');
+router.get('/directories', async (req, res) => {
+    const { product } = req.query;
+    const parentDirectory = path.resolve(process.cwd());
     const imagesPath = path.join(parentDirectory, 'frontend/public/images');
+    
     try {
-        const directories = fs.readdirSync(imagesPath, { withFileTypes: true })
+        // Get all directories and filter only those starting with "monkey_run"
+        const allDirectories = fs.readdirSync(imagesPath, { withFileTypes: true })
             .filter((dirent) => dirent.isDirectory())
-            .map((dirent) => dirent.name); // Get only directory names
-        res.json(directories);
+            .map((dirent) => dirent.name)
+            .filter((dirName) => dirName.startsWith('monkey_run'));
+            
+        // Get all permanent runs
+        const permanentRuns = await PermanentRun.find({}).lean();
+        const permanentRunsMap = permanentRuns.reduce((acc, run) => {
+            acc[run.runId] = run;
+            return acc;
+        }, {});
+
+        // If no product specified, return all monkey_run directories with permanent info
+        if (!product) {
+            const directoriesWithInfo = allDirectories.map(dir => ({
+                runId: dir,
+                isPermanent: !!permanentRunsMap[dir],
+                permanentInfo: permanentRunsMap[dir] || null
+            }));
+            return res.json(directoriesWithInfo);
+        }
+        
+        // If product is specified, filter directories by checking run data
+        const productDirs = [];
+        for (const dir of allDirectories) {
+            try {
+                // Check if there's a corresponding run in the database
+                const run = await Run.findOne({ 
+                    runId: dir, 
+                    product: product.toLowerCase() 
+                });
+                
+                if (run) {
+                    productDirs.push({
+                        runId: dir,
+                        isPermanent: !!permanentRunsMap[dir],
+                        permanentInfo: permanentRunsMap[dir] || null
+                    });
+                }
+            } catch (err) {
+                console.error(`Error checking run data for directory ${dir}:`, err);
+                // Continue checking other directories even if one fails
+            }
+        }
+        
+        res.json(productDirs);
     } catch (err) {
         console.error('Error fetching directories:', err);
         res.status(500).send({ error: 'Failed to fetch directories' });
@@ -103,7 +328,8 @@ router.get('/directories', (req, res) => {
 
 // API to update product-specific configurations
 router.post('/update-config', async (req, res) => {
-    const { product, configType, newConfig } = req.body; // Extract product, configType, and newConfig from the request body
+    const product = (req.body.product || '').toLowerCase();
+    const { configType, newConfig, appName } = req.body;
 
     try {
         // Validate input
@@ -111,9 +337,91 @@ router.post('/update-config', async (req, res) => {
             return res.status(400).json({ success: false, error: 'Product, configType, and newConfig are required.' });
         }
 
+        // Special handling for app_config
+        if (configType === 'app_config') {
+            // Correct absolute path based on how PM2 runs the backend
+            const appConfigsDir = path.resolve(process.cwd(), 'backend/src/config/apps');
+            console.log(`🗂 App configs directory path: ${appConfigsDir}`);
+            
+            if (!fs.existsSync(appConfigsDir)) {
+                console.error(`App configs directory not found at: ${appConfigsDir}`);
+                return res.status(404).json({ success: false, error: 'App configs directory not found.' });
+            }
+
+            // If appName is provided, try to update that specific app config
+            if (appName) {
+                const appConfigPath = path.join(appConfigsDir, `${appName}.json`);
+                if (fs.existsSync(appConfigPath)) {
+                    // Ensure the product field is set
+                    newConfig.product = product;
+                    
+                    // Write the updated config to the file
+                    fs.writeFileSync(appConfigPath, JSON.stringify(newConfig, null, 4), 'utf8');
+                    
+                    return res.json({ 
+                        success: true, 
+                        message: `App configuration for ${appName} updated successfully.`
+                    });
+                }
+            }
+            
+            // Fallback to original logic if no appName provided or file not found
+            
+            // Check if the config has a name that matches an existing file
+            let targetFilePath = '';
+            let existingConfigFile = '';
+            
+            if (newConfig.name) {
+                // Try to find an existing file with this app's name pattern
+                const appNameFromConfig = Object.keys(newConfig).includes('name') ? 
+                    newConfig.name.toLowerCase().replace(/[^a-z0-9-]/g, '-') : 
+                    `${product}-app`;
+                
+                // Handle hyphenated app names (e.g. "my11circle-prod")
+                const possibleFileNames = [
+                    `${appNameFromConfig}.json`,
+                    `${product}-${appNameFromConfig.split('-')[0]}.json`,
+                    `${appNameFromConfig.split('-')[0]}-${product}.json`
+                ];
+                
+                // Filter for existing files that match our patterns
+                const existingFiles = fs.readdirSync(appConfigsDir);
+                for (const fileName of possibleFileNames) {
+                    if (existingFiles.includes(fileName)) {
+                        existingConfigFile = fileName;
+                        break;
+                    }
+                }
+                
+                // If we found a matching file, use it; otherwise, create a new file name
+                if (existingConfigFile) {
+                    targetFilePath = path.join(appConfigsDir, existingConfigFile);
+                } else {
+                    // Create a standardized file name based on product and app type
+                    targetFilePath = path.join(appConfigsDir, `${appNameFromConfig}.json`);
+                }
+            } else {
+                return res.status(400).json({ success: false, error: 'App configuration must include a name.' });
+            }
+            
+            console.log(`🗂 Target app config file: ${targetFilePath}`);
+            
+            // Ensure the product field is set
+            newConfig.product = product;
+            
+            // Write the updated config to the file
+            fs.writeFileSync(targetFilePath, JSON.stringify(newConfig, null, 4), 'utf8');
+            
+            return res.json({ 
+                success: true, 
+                message: `App configuration for ${product} updated successfully.`,
+                file: path.basename(targetFilePath)
+            });
+        }
+
         // Determine the config file to update
-         let configFilePath = path.resolve(process.cwd(), `../src/config/${configType}.json`); // Use process.cwd() instead of __dirname
-         console.log(`🗂 Original log directory: ${configFilePath}`);
+         let configFilePath = path.resolve(process.cwd(), `backend/src/config/${configType}.json`); // Use process.cwd() instead of __dirname
+         console.log(`🗂 Config file path: ${configFilePath}`);
 
         if (!fs.existsSync(configFilePath)) {
             return res.status(404).json({ success: false, error: `Config file ${configType}.json not found.` });
@@ -148,7 +456,7 @@ router.post('/update-crash-config', async (req, res) => {
         }
 
         // Path to crash.json
-        const configFilePath = path.resolve(process.cwd(), '../src/config/crash.json');
+        const configFilePath = path.resolve(process.cwd(), 'backend/src/config/crash.json');
         console.log(`🗂 Crash config file path: ${configFilePath}`);
 
         if (!fs.existsSync(configFilePath)) {
@@ -183,7 +491,7 @@ router.post('/update-monkey-config', async (req, res) => {
         }
 
         // Path to monkey_config.json
-        const configFilePath = path.resolve(process.cwd(), '../src/config/monkey_config.json');
+        const configFilePath = path.resolve(process.cwd(), 'backend/src/config/monkey_config.json');
         console.log(`🗂 Monkey config file path: ${configFilePath}`);
 
         if (!fs.existsSync(configFilePath)) {
@@ -209,38 +517,109 @@ router.post('/update-monkey-config', async (req, res) => {
     }
 });
 
-// Endpoint to get app configurations from app_config.json
+// Endpoint to get app configurations from individual app config files
 router.get('/app-config', (req, res) => {
     try {
-        // Path to app_config.json
-        const configFilePath = path.resolve(process.cwd(), '../src/config/app_config.json');
+        // Path to app configs directory
+        const configsDir = path.resolve(process.cwd(), 'backend/src/config/apps');
         
-        if (!fs.existsSync(configFilePath)) {
-            return res.status(404).json({ success: false, error: 'App config file not found.' });
+        console.log(`🗂 App configs directory path: ${configsDir}`);
+
+        if (!fs.existsSync(configsDir)) {
+            console.error(`App configs directory not found at: ${configsDir}`);
+            return res.status(404).json({ success: false, error: 'App configs directory not found.' });
         }
 
-        // Read the app config file
-        const configData = JSON.parse(fs.readFileSync(configFilePath, 'utf8'));
+        // Read all app config files
+        const appConfigs = {};
+        
+        const files = fs.readdirSync(configsDir);
+        files.forEach(file => {
+            if (file.endsWith('.json')) {
+                const appName = path.basename(file, '.json');
+                const configFile = fs.readFileSync(path.join(configsDir, file), 'utf8');
+                appConfigs[appName] = JSON.parse(configFile);
+            }
+        });
         
         // Return the configurations
-        res.json({ success: true, appConfigs: configData });
+        res.json({ success: true, appConfigs });
     } catch (error) {
         console.error('Error fetching app configurations:', error);
         res.status(500).json({ success: false, error: 'Failed to fetch app configurations.' });
     }
 });
 
-// Endpoint to get specific configuration (screen_config, deeplink_config, app_config)
+// Endpoint to get specific configuration
 router.get('/get-config', (req, res) => {
     try {
-        const { product, configType } = req.query;
+        const product = (req.query.product || '').toLowerCase();
+        const { configType, appName } = req.query;
         
         if (!product || !configType) {
             return res.status(400).json({ success: false, error: 'Product and configType are required.' });
         }
         
-        // Path to the requested config file
-        const configFilePath = path.resolve(process.cwd(), `../src/config/${configType}.json`);
+        // Special handling for app_config
+        if (configType === 'app_config') {
+            // Correct absolute path based on how PM2 runs the backend
+            const appConfigsDir = path.resolve(process.cwd(), 'backend/src/config/apps');
+            console.log(`🗂 App configs directory path: ${appConfigsDir}`);
+            
+            if (!fs.existsSync(appConfigsDir)) {
+                console.error(`App configs directory not found at: ${appConfigsDir}`);
+                return res.status(404).json({ success: false, error: 'App configs directory not found.' });
+            }
+            
+            try {
+                const appConfigFiles = fs.readdirSync(appConfigsDir).filter(file => file.endsWith('.json'));
+                console.log(`Found app config files: ${appConfigFiles.join(', ')}`);
+                
+                // Filter app configs for this product
+                const productConfigs = {};
+                
+                for (const file of appConfigFiles) {
+                    const filePath = path.join(appConfigsDir, file);
+                    try {
+                        const configData = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+                        
+                        // Check if this config belongs to the requested product
+                        if (configData.product && configData.product.toLowerCase() === product) {
+                            const configAppName = path.basename(file, '.json');
+                            productConfigs[configAppName] = configData;
+                            console.log(`Found matching config: ${configAppName}`);
+                        }
+                    } catch (err) {
+                        console.error(`Error parsing config file ${file}:`, err);
+                        // Continue processing other files
+                    }
+                }
+                
+                // If appName is provided, try to return that specific app config
+                if (appName && productConfigs[appName]) {
+                    console.log(`Using specifically requested app: ${appName}`);
+                    return res.json({ success: true, config: productConfigs[appName] });
+                }
+                
+                // Otherwise return the first product-specific app config or empty object if none found
+                const appNames = Object.keys(productConfigs);
+                console.log(`Found ${appNames.length} configs for product ${product}`);
+                const productConfig = appNames.length > 0 ? productConfigs[appNames[0]] : {};
+                
+                return res.json({ success: true, config: productConfig });
+            } catch (error) {
+                console.error(`Error processing app configs: ${error.message}`);
+                return res.status(500).json({ 
+                    success: false, 
+                    error: `Error processing app configs: ${error.message}`
+                });
+            }
+        }
+        
+        // For other config types, use the original logic
+        const configFilePath = path.resolve(process.cwd(), `backend/src/config/${configType}.json`);
+        
+        console.log(`🗂 Config file path: ${configFilePath}`);
         
         if (!fs.existsSync(configFilePath)) {
             return res.status(404).json({ success: false, error: `Config file ${configType}.json not found.` });
@@ -249,10 +628,29 @@ router.get('/get-config', (req, res) => {
         // Read the config file
         const configData = JSON.parse(fs.readFileSync(configFilePath, 'utf8'));
         
-        // Return the product-specific configuration or an empty object if not found
-        const productConfig = configData[product] || {};
+        // If appName is provided, try to get that specific app config first
+        if (appName && configData[appName]) {
+            console.log(`Using configuration for specific app: ${appName}`);
+            return res.json({ success: true, config: configData[appName] });
+        }
         
-        res.json({ success: true, config: productConfig });
+        // Then try product if no appName match
+        if (configData[product]) {
+            console.log(`Using configuration for product: ${product}`);
+            return res.json({ success: true, config: configData[product] });
+        }
+        
+        // Look for any configs that might be related to this product
+        // This handles cases like product="my11circle" but configs are stored as "my11circle-prod"
+        const relatedConfigs = Object.keys(configData).filter(key => key.startsWith(`${product}-`));
+        if (relatedConfigs.length > 0) {
+            console.log(`Using related configuration: ${relatedConfigs[0]}`);
+            return res.json({ success: true, config: configData[relatedConfigs[0]] });
+        }
+        
+        // Return empty object if no matching configuration found
+        console.log(`No matching configuration found for product: ${product}, appName: ${appName}`);
+        res.json({ success: true, config: {} });
     } catch (error) {
         console.error(`Error fetching ${req.query.configType} configuration:`, error);
         res.status(500).json({ success: false, error: `Failed to fetch ${req.query.configType} configuration.` });
@@ -262,26 +660,39 @@ router.get('/get-config', (req, res) => {
 // Endpoint to get crash configuration
 router.get('/get-crash-config', (req, res) => {
     try {
-        const { product } = req.query;
+        const product = (req.query.product || '').toLowerCase();
         
         if (!product) {
             return res.status(400).json({ success: false, error: 'Product is required.' });
         }
         
-        // Path to crash.json
-        const configFilePath = path.resolve(process.cwd(), '../src/config/crash.json');
+      
         
-        if (!fs.existsSync(configFilePath)) {
-            return res.status(404).json({ success: false, error: 'Crash config file not found.' });
+        // Try reading crash.json directly from src/config
+        let configContent = null;
+        try {
+            // First try relative to CWD
+            configContent = fs.readFileSync('backend/src/config/crash.json', 'utf8');
+            console.log('Successfully read crash.json from src/config');
+        } catch (err) {
+            console.log(`Could not read from src/config: ${err.message}`);
+            
         }
         
-        // Read the crash config file
-        const configData = JSON.parse(fs.readFileSync(configFilePath, 'utf8'));
-        
+        // If we get here, we have found and read the file
+        try {
+            const configData = JSON.parse(configContent);
         // Return the product-specific crash configuration or an empty array if not found
         const productConfig = configData[product] || [];
-        
-        res.json({ success: true, config: productConfig });
+            return res.json({ success: true, config: productConfig });
+        } catch (err) {
+            console.error(`Error parsing crash config JSON: ${err.message}`);
+            return res.status(500).json({ 
+                success: false, 
+                error: `Error parsing crash config: ${err.message}`,
+                content: configContent
+            });
+        }
     } catch (error) {
         console.error('Error fetching crash configuration:', error);
         res.status(500).json({ success: false, error: 'Failed to fetch crash configuration.' });
@@ -292,10 +703,15 @@ router.get('/get-crash-config', (req, res) => {
 router.get('/get-monkey-config', (req, res) => {
     try {
         // Path to monkey_config.json
-        const configFilePath = path.resolve(process.cwd(), '../src/config/monkey_config.json');
+        const configFilePath = path.resolve(process.cwd(), 'backend/src/config/monkey_config.json');
+        console.log(`🗂 Monkey config file path: ${configFilePath}`);
         
         if (!fs.existsSync(configFilePath)) {
-            return res.status(404).json({ success: false, error: 'Monkey config file not found.' });
+            return res.status(404).json({ 
+                success: false, 
+                error: 'Monkey config file not found.',
+                path: configFilePath
+            });
         }
         
         // Read the monkey config file
@@ -317,7 +733,7 @@ router.get('/logs/:runId', (req, res) => {
             return res.status(400).json({ success: false, error: 'Run ID is required.' });
         }
         
-        const logDir = path.resolve(process.cwd(), `../logs/${runId}`);
+        const logDir = path.resolve(process.cwd(), `logs/${runId}`);
         console.log(`🗂 Log directory: ${logDir}`);
 
         if (!fs.existsSync(logDir)) {
@@ -332,6 +748,27 @@ router.get('/logs/:runId', (req, res) => {
                 path: `${runId}/${file}`,
                 size: fs.statSync(path.join(logDir, file)).size
             }));
+
+        // Always add screen recording entry (show view option always)
+        const recordingFile = 'screen_recording.mp4';
+        const recordingPath = path.join(logDir, recordingFile);
+        let recordingStats = null;
+        let recordingExists = false;
+        try {
+            if (fs.existsSync(recordingPath)) {
+                recordingStats = fs.statSync(recordingPath);
+                recordingExists = true;
+            }
+        } catch (e) {
+            // ignore
+        }
+        logFiles.push({
+            name: 'Screen Recording (MP4)',
+            path: `${runId}/${recordingFile}`,
+            size: recordingStats ? recordingStats.size : 0,
+            isRecording: true,
+            available: recordingExists
+        });
         
         res.json({ success: true, logFiles });
     } catch (error) {
@@ -349,8 +786,9 @@ router.get('/logs/download/:runId/:filename', (req, res) => {
             return res.status(400).json({ success: false, error: 'Run ID and filename are required.' });
         }
         
-        const logFilePath = path.resolve(process.cwd(), `../logs/${runId}/${filename}`);
+        const logFilePath = path.resolve(process.cwd(), `logs/${runId}/${filename}`);
         
+        console.log(`Downloading log file: ${logFilePath}`);
         if (!fs.existsSync(logFilePath)) {
             return res.status(404).json({ success: false, error: 'Log file not found.' });
         }
@@ -371,7 +809,7 @@ router.get('/logs/view/:runId/:filename', (req, res) => {
             return res.status(400).json({ success: false, error: 'Run ID and filename are required.' });
         }
         
-        const logFilePath = path.resolve(process.cwd(), `../logs/${runId}/${filename}`);
+        const logFilePath = path.resolve(process.cwd(), `logs/${runId}/${filename}`);
         
         if (!fs.existsSync(logFilePath)) {
             return res.status(404).json({ success: false, error: 'Log file not found.' });
@@ -391,32 +829,146 @@ router.get('/logs/view/:runId/:filename', (req, res) => {
     }
 });
 
-// Add endpoint to delete a specific run and its data
+// Add endpoint to save a run permanently
+router.post('/runs/:runId/save-permanent', async (req, res) => {
+    try {
+        const { runId } = req.params;
+        const { label, savedBy } = req.body;
+
+        if (!runId || !label || !savedBy) {
+            return res.status(400).json({ 
+                success: false, 
+                error: 'Run ID, label, and savedBy are required.' 
+            });
+        }
+
+        // Check if run exists
+        const run = await Run.findOne({ runId });
+        if (!run) {
+            return res.status(404).json({ 
+                success: false, 
+                error: 'Run not found.' 
+            });
+        }
+
+        // Check if already saved permanently
+        const existingPermanentRun = await PermanentRun.findOne({ runId });
+        if (existingPermanentRun) {
+            return res.status(400).json({ 
+                success: false, 
+                error: 'Run is already saved permanently.' 
+            });
+        }
+
+        // Save run permanently
+        const permanentRun = new PermanentRun({
+            runId,
+            label,
+            savedBy,
+            product: run.product
+        });
+        await permanentRun.save();
+
+        res.json({ 
+            success: true, 
+            message: 'Run saved permanently.',
+            data: permanentRun 
+        });
+    } catch (error) {
+        console.error('Error saving run permanently:', error);
+        res.status(500).json({ 
+            success: false, 
+            error: 'Failed to save run permanently.' 
+        });
+    }
+});
+
+// Add endpoint to check if a run is saved permanently
+router.get('/runs/:runId/permanent-status', async (req, res) => {
+    try {
+        const { runId } = req.params;
+        const permanentRun = await PermanentRun.findOne({ runId });
+        
+        res.json({ 
+            success: true, 
+            isPermanent: !!permanentRun,
+            data: permanentRun 
+        });
+    } catch (error) {
+        console.error('Error checking permanent status:', error);
+        res.status(500).json({ 
+            success: false, 
+            error: 'Failed to check permanent status.' 
+        });
+    }
+});
+
+// Add endpoint to get all permanent runs
+router.get('/permanent-runs', async (req, res) => {
+    try {
+        const { product } = req.query;
+        let query = {};
+        if (product) {
+            query.product = product.toLowerCase();
+        }
+        
+        const permanentRuns = await PermanentRun.find(query).sort({ savedAt: -1 });
+        res.json({ 
+            success: true, 
+            data: permanentRuns 
+        });
+    } catch (error) {
+        console.error('Error fetching permanent runs:', error);
+        res.status(500).json({ 
+            success: false, 
+            error: 'Failed to fetch permanent runs.' 
+        });
+    }
+});
+
+// Modify the delete endpoint to check for permanent status
 router.delete('/run/:runId', async (req, res) => {
     try {
         const { runId } = req.params;
+        const { override } = req.query; // Add admin override option
         
         if (!runId) {
             return res.status(400).json({ success: false, error: 'Run ID is required.' });
         }
+
+        // Check if run is permanent
+        const permanentRun = await PermanentRun.findOne({ runId });
+        if (permanentRun && !override) {
+            return res.status(403).json({ 
+                success: false, 
+                error: 'This run is saved permanently and cannot be deleted without admin permission.',
+                isPermanent: true,
+                permanentData: permanentRun
+            });
+        }
         
         console.log(`Deleting run data for: ${runId}`);
         
-        // Delete MongoDB records
+        // If admin override, delete permanent run record first
+        if (permanentRun && override) {
+            await PermanentRun.deleteOne({ runId });
+        }
+
+        // Rest of your existing delete logic
         const deleteRunsResult = await Run.deleteMany({ runId });
         const deleteScreenshotsResult = await Screenshot.deleteMany({ runId });
         
         // Delete screenshot directory
-        const screenshotDir = path.resolve(process.cwd(), '../frontend/public/images', runId);
+        const screenshotDir = path.resolve(process.cwd(), 'frontend/public/images', runId);
         if (fs.existsSync(screenshotDir)) {
-            fs.rmdirSync(screenshotDir, { recursive: true });
+            fs.rmSync(screenshotDir, { recursive: true });
             console.log(`Deleted screenshot directory: ${screenshotDir}`);
         }
         
         // Delete log directory
-        const logDir = path.resolve(process.cwd(), '../logs', runId);
+        const logDir = path.resolve(process.cwd(), 'logs', runId);
         if (fs.existsSync(logDir)) {
-            fs.rmdirSync(logDir, { recursive: true });
+            fs.rmSync(logDir, { recursive: true });
             console.log(`Deleted log directory: ${logDir}`);
         }
         
@@ -436,74 +988,75 @@ router.delete('/run/:runId', async (req, res) => {
     }
 });
 
-// Add endpoint to delete ALL runs and their data
+// Modify the delete all endpoint to respect permanent runs
 router.delete('/runs/all', async (req, res) => {
     try {
-        console.log('Deleting ALL run data');
-        
-        // Get all directories to be deleted
-        const parentDirectory = path.resolve(process.cwd(), '..');
-        const imagesPath = path.join(parentDirectory, 'frontend/public/images');
-        const allDirectories = [];
-        
-        try {
-            const directories = fs.readdirSync(imagesPath, { withFileTypes: true })
-                .filter((dirent) => dirent.isDirectory())
-                .map((dirent) => dirent.name);
-            
-            allDirectories.push(...directories);
-        } catch (err) {
-            console.error('Error reading directories:', err);
-            // Continue with deletion even if directory listing fails
+        const { product } = req.query;
+        if (!product) {
+            return res.status(400).json({ success: false, error: 'Product parameter is required' });
         }
+
+        console.log(`Deleting ALL run data for product: ${product}`);
+
+        // Get permanent runs for this product to exclude them
+        const permanentRuns = await PermanentRun.find({ 
+            product: product.toLowerCase() 
+        });
+        const permanentRunIds = permanentRuns.map(run => run.runId);
+
+        // Delete MongoDB records for specific product, excluding permanent runs
+        const deleteRunsResult = await Run.deleteMany({ 
+            product: product.toLowerCase(),
+            runId: { $nin: permanentRunIds }
+        });
+        const deleteScreenshotsResult = await Screenshot.deleteMany({ 
+            product: product.toLowerCase(),
+            runId: { $nin: permanentRunIds }
+        });
         
-        // Delete ALL MongoDB records
-        const deleteRunsResult = await Run.deleteMany({});
-        const deleteScreenshotsResult = await Screenshot.deleteMany({});
-        
-        // Delete ALL screenshot directories
+        // Get all runs for this product that should be deleted
+        const runsToDelete = await Run.find({
+            product: product.toLowerCase(),
+            runId: { $nin: permanentRunIds }
+        });
+
+        const parentDirectory = path.resolve(process.cwd());
         let deletedScreenshotDirs = 0;
-        for (const dir of allDirectories) {
-            const screenshotDir = path.resolve(process.cwd(), '../frontend/public/images', dir);
+        let deletedLogDirs = 0;
+
+        // Delete directories for each non-permanent run
+        for (const run of runsToDelete) {
+            try {
+                // Delete screenshot directory
+                const screenshotDir = path.join(parentDirectory, 'frontend/public/images', run.runId);
             if (fs.existsSync(screenshotDir)) {
-                try {
-                    fs.rmdirSync(screenshotDir, { recursive: true });
+                    fs.rmSync(screenshotDir, { recursive: true });
                     console.log(`Deleted screenshot directory: ${screenshotDir}`);
                     deletedScreenshotDirs++;
-                } catch (err) {
-                    console.error(`Failed to delete screenshot directory: ${screenshotDir}`, err);
-                }
-            }
         }
         
-        // Delete ALL log directories
-        let deletedLogDirs = 0;
-        const logsPath = path.join(parentDirectory, 'logs');
-        if (fs.existsSync(logsPath)) {
-            try {
-                const logDirs = fs.readdirSync(logsPath, { withFileTypes: true })
-                    .filter(dirent => dirent.isDirectory())
-                    .map(dirent => dirent.name);
-                
-                for (const dir of logDirs) {
-                    const logDir = path.join(logsPath, dir);
-                    fs.rmdirSync(logDir, { recursive: true });
+                // Delete log directory
+                const logDir = path.join(parentDirectory, 'logs', run.runId);
+                if (fs.existsSync(logDir)) {
+                    fs.rmSync(logDir, { recursive: true });
                     console.log(`Deleted log directory: ${logDir}`);
                     deletedLogDirs++;
                 }
             } catch (err) {
-                console.error('Error deleting log directories:', err);
+                console.error(`Error deleting directories for run ${run.runId}:`, err);
+                // Continue with other runs even if one fails
             }
         }
         
         res.json({ 
             success: true, 
-            message: 'All runs deleted successfully',
+            message: `All non-permanent runs for product ${product} deleted successfully`,
             deletedData: {
                 runs: deleteRunsResult.deletedCount,
                 screenshots: deleteScreenshotsResult.deletedCount,
-                screenshotDirs: deletedScreenshotDirs,
-                logDirs: deletedLogDirs
+                screenshotDirectories: deletedScreenshotDirs,
+                logDirectories: deletedLogDirs,
+                permanentRunsSkipped: permanentRunIds.length
             }
         });
     } catch (error) {
@@ -511,5 +1064,316 @@ router.delete('/runs/all', async (req, res) => {
         res.status(500).json({ success: false, error: 'Failed to delete all run data.' });
     }
 });
+
+// Add endpoint for viewing recordings in the browser
+router.get('/recordings/view', (req, res) => {
+    try {
+        const { runId, filename } = req.query;
+        
+        if (!runId || !filename) {
+            return res.status(400).json({ success: false, error: 'Run ID and filename are required as query parameters.' });
+        }
+        
+        // Generate the video source URL - encode the runId and filename for the API
+        const videoSrc = `/api/recordings/${encodeURIComponent(runId)}/${encodeURIComponent(filename)}`;
+        
+        // Serve an HTML page with the video player
+        const html = `
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>Recording - ${runId}</title>
+            <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+            <style>
+                body {
+                    background-color: #f8f9fa;
+                    padding: 20px;
+                }
+                .video-container {
+                    max-width: 500px;
+                    margin: 0 auto;
+                    background: white;
+                    border-radius: 8px;
+                    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+                    padding: 20px;
+                }
+                video {
+                    width: 100%;
+                    max-height: 600px;
+                    border-radius: 4px;
+                    object-fit: contain;
+                }
+                h2 {
+                    margin-bottom: 20px;
+                    color: #333;
+                }
+                .back-link {
+                    margin-top: 15px;
+                }
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="video-container">
+                    <h2>Screen Recording</h2>
+                    <video controls autoplay>
+                        <source src="${videoSrc}" type="video/mp4">
+                        Your browser does not support the video tag.
+                    </video>
+                    <div class="d-flex justify-content-between mt-3">
+                        <a href="${videoSrc}" download class="btn btn-primary">Download</a>
+                        <button class="btn btn-secondary" onclick="window.close()">Close</button>
+                    </div>
+                </div>
+            </div>
+        </body>
+        </html>
+        `;
+        
+        res.setHeader('Content-Type', 'text/html');
+        res.send(html);
+    } catch (error) {
+        console.error('Error serving video player page:', error);
+        res.status(500).json({ success: false, error: 'Failed to serve video player page.' });
+    }
+});
+
+// Add this endpoint to serve screen recordings
+router.get('/recordings/:runId/:filename', (req, res) => {
+    try {
+        // Decode the URL parameters
+        const runId = decodeURIComponent(req.params.runId);
+        const filename = decodeURIComponent(req.params.filename);
+        
+        if (!runId || !filename) {
+            return res.status(400).json({ success: false, error: 'Run ID and filename are required.' });
+        }
+        
+        // Try several possible recording path locations
+        const possiblePaths = [
+            // Path directly in logs directory (relative path)
+            path.resolve(process.cwd(), 'logs', runId, filename)
+        ];
+        
+        // Try each possible path
+        let recordingPath = null;
+        for (const possiblePath of possiblePaths) {
+            console.log(`Checking for recording at: ${possiblePath}`);
+            if (fs.existsSync(possiblePath)) {
+                recordingPath = possiblePath;
+                console.log(`Found recording at: ${recordingPath}`);
+                break;
+            }
+        }
+        
+        if (!recordingPath) {
+            console.error(`Recording not found in any expected location for runId: ${runId}, filename: ${filename}`);
+            return res.status(404).json({ success: false, error: 'Recording file not found in any expected location.' });
+        }
+        
+        // Set appropriate content type for MP4 videos
+        res.setHeader('Content-Type', 'video/mp4');
+        
+        // Stream the file instead of loading it all into memory
+        const fileStream = fs.createReadStream(recordingPath);
+        fileStream.pipe(res);
+        
+        fileStream.on('error', (error) => {
+            console.error(`Error streaming file: ${error.message}`);
+            if (!res.headersSent) {
+                res.status(500).json({ success: false, error: 'Error streaming file.' });
+            }
+        });
+    } catch (error) {
+        console.error('Error serving recording file:', error);
+        if (!res.headersSent) {
+            res.status(500).json({ success: false, error: 'Failed to serve recording file.' });
+        }
+    }
+});
+
+// Add endpoint to download a complete report of a test run
+router.get('/download-report/:runId', async (req, res) => {
+    try {
+        const { runId } = req.params;
+        const { product: productQuery } = req.query;
+        
+        if (!runId) {
+            return res.status(400).json({ success: false, error: 'Run ID is required.' });
+        }
+        
+        console.log(`Generating report for run: ${runId}`);
+        
+        // Check if the required directories exist
+        const parentDirectory = path.resolve(process.cwd());
+        const screenshotDir = path.join(parentDirectory, 'frontend/public/images', runId);
+        const logDir = path.join(parentDirectory, 'logs', runId);
+        console.log(`Download-report : logDir directory: ${logDir}`);
+        console.log(`Download-report : Screenshot directory: ${screenshotDir}`);
+        
+        // Create a temporary zip file
+        const archiver = require('archiver');
+        const zipFileName = `${runId}_report.zip`;
+        const zipFilePath = path.join(parentDirectory, 'temp', zipFileName);
+        
+        // Ensure temp directory exists
+        const tempDir = path.join(parentDirectory, 'temp');
+        if (!fs.existsSync(tempDir)) {
+            fs.mkdirSync(tempDir, { recursive: true });
+        }
+        
+        // Create a file to stream archive data to
+        const output = fs.createWriteStream(zipFilePath);
+        const archive = archiver('zip', {
+            zlib: { level: 9 } // Sets the compression level
+        });
+        
+        // Listen for all archive data to be written
+        output.on('close', function() {
+            console.log(`Archive created: ${archive.pointer()} total bytes`);
+            
+            // Set headers for file download
+            res.setHeader('Content-Type', 'application/zip');
+            res.setHeader('Content-Disposition', `attachment; filename=${zipFileName}`);
+            
+            // Stream the file
+            const fileStream = fs.createReadStream(zipFilePath);
+            fileStream.pipe(res);
+            
+            // Clean up the temp file after it's been sent
+            fileStream.on('end', () => {
+                fs.unlinkSync(zipFilePath);
+                console.log(`Temporary zip file deleted: ${zipFilePath}`);
+            });
+        });
+        
+        // Handle errors
+        archive.on('error', function(err) {
+            console.error('Error creating archive:', err);
+            fs.unlink(zipFilePath, () => {}); // Clean up partial file
+            res.status(500).json({ success: false, error: 'Failed to create report archive.' });
+        });
+        
+        // Pipe archive data to the file
+        archive.pipe(output);
+        
+        // Add screenshot directory to the archive if it exists
+        if (fs.existsSync(screenshotDir)) {
+            archive.directory(screenshotDir, 'screenshots');
+        }
+        
+        // Add log directory to the archive if it exists
+        if (fs.existsSync(logDir)) {
+            archive.directory(logDir, 'logs');
+        }
+        
+        // Create a data directory in the zip for all MongoDB data
+        const mongoData = {};
+        
+        // Add run data from MongoDB
+        const runData = await Run.find({ runId }).lean();
+        if (runData.length > 0) {
+            mongoData.runs = runData;
+        }
+
+        // Add exceptions data
+        const ExceptionData = require('../models/ExceptionData');
+        const exceptionData = await ExceptionData.findOne({ runId }).lean();
+        if (exceptionData) {
+            mongoData.exceptions = exceptionData;
+        }
+
+        // Add start times data
+        const StartTimes = require('../models/StartTimes');
+        const startTimesData = await StartTimes.findOne({ runId }).lean();
+        if (startTimesData) {
+            mongoData.startTimes = startTimesData;
+        }
+
+        // Add test status data
+        const TestStatus = require('../models/TestStatus');
+        const testStatusData = await TestStatus.findOne({ runId }).lean();
+        if (testStatusData) {
+            mongoData.testStatus = testStatusData;
+        }
+
+        // Add screenshots data
+        const Screenshot = require('../models/Screenshot');
+        const screenshotsData = await Screenshot.find({ runId }).lean();
+        if (screenshotsData.length > 0) {
+            mongoData.screenshots = screenshotsData;
+        }
+
+        // Add all MongoDB data as a single JSON file
+        archive.append(JSON.stringify(mongoData, null, 2), { name: 'mongo_data/all_data.json' });
+
+        // Also add individual JSON files for each data type for easier access
+        Object.entries(mongoData).forEach(([key, value]) => {
+            archive.append(JSON.stringify(value, null, 2), { name: `mongo_data/${key}.json` });
+        });
+        
+        // Finalize the archive
+        archive.finalize();
+        
+    } catch (error) {
+        console.error(`Error generating report for run ${req.params.runId}:`, error);
+        res.status(500).json({ success: false, error: 'Failed to generate report.' });
+    }
+});
+
+// Debug endpoint to check crash.json directly
+router.get('/debug-crash-config', (req, res) => {
+    try {
+        const directPath = path.join(__dirname, '../src/config/crash.json');
+        console.log(`Direct path to crash.json: ${directPath}`);
+        
+        const exists = fs.existsSync(directPath);
+        console.log(`File exists: ${exists}`);
+        
+        if (exists) {
+            const content = fs.readFileSync(directPath, 'utf8');
+            return res.send({ 
+                success: true, 
+                path: directPath,
+                exists: exists,
+                content: content
+            });
+        } else {
+            return res.send({ 
+                success: false, 
+                path: directPath,
+                exists: exists,
+                error: 'File not found'
+            });
+        }
+    } catch (error) {
+        console.error('Debug error:', error);
+        res.status(500).send({ error: error.message, stack: error.stack });
+    }
+});
+
+// Endpoint to get cold/warm start times for a run
+router.get('/start-times/:runId', async (req, res) => {
+    try {
+        const { runId } = req.params;
+        if (!runId) {
+            return res.status(400).json({ success: false, error: 'Run ID is required.' });
+        }
+        const StartTimes = require('../models/StartTimes');
+        const doc = await StartTimes.findOne({ runId });
+        if (!doc) {
+            return res.status(404).json({ success: false, error: 'No start times found for this run ID.' });
+        }
+        res.json({ success: true, data: doc });
+    } catch (error) {
+        console.error('Error fetching start times:', error);
+        res.status(500).json({ success: false, error: 'Failed to fetch start times.' });
+    }
+});
+
+// Add route to serve extracted files
+router.use('/temp', express.static(path.join(process.cwd(), 'temp')));
 
 module.exports = router;

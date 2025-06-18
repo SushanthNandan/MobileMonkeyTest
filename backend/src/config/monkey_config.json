@@ -1,0 +1,41 @@
+{
+    "default": {
+        "seed": "1",
+        "throttle": "200",
+        "event-count": "50000",
+        "pct-syskeys": "1",
+        "pct-touch": "59",
+        "pct-majornav": "5",
+        "pct-motion": "5",
+        "pct-trackball": "5",
+        "pct-nav": "10",
+        "pct-anyevent": "10",
+        "pct-appswitch": "5"
+    },
+    "rummycircle": {
+        "seed": "1",
+        "throttle": "300",
+        "event-count": "60000",
+        "pct-syskeys": "0",
+        "pct-touch": "65",
+        "pct-majornav": "5",
+        "pct-motion": "5",
+        "pct-trackball": "5",
+        "pct-nav": "10",
+        "pct-anyevent": "10",
+        "pct-appswitch": "0"
+    },
+    "my11circle": {
+        "seed": "1",
+        "throttle": "250",
+        "event-count": "55000",
+        "pct-syskeys": "0",
+        "pct-touch": "60",
+        "pct-majornav": "10",
+        "pct-motion": "5",
+        "pct-trackball": "5",
+        "pct-nav": "10",
+        "pct-anyevent": "10",
+        "pct-appswitch": "0"
+    }
+}

@@ -212,3 +212,108 @@ img {
 .badge.badge-selected {
     background-color: #28a745;
 }
+
+/* Custom styling for Monkey Options buttons */
+.btn-monkey-option {
+    transition: all 0.3s ease;
+}
+
+.btn-monkey-option:hover {
+    background-color: #f8f9fc !important;
+    color: #0d6efd;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    transform: translateY(-2px);
+    border-color: #c2d9ff;
+}
+
+.chart-container {
+    position: relative;
+}
+
+.hover-screenshot {
+    position: absolute;
+    z-index: 1000;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    padding: 10px;
+    pointer-events: none;
+}
+
+.hover-screenshot img {
+    max-width: 300px;
+    max-height: 300px;
+    object-fit: contain;
+}
+
+.exception-item {
+    transition: all 0.2s ease;
+    background-color: #fff;
+}
+
+.exception-item:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.timeline-container {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 0, 0, 0.2) transparent;
+}
+
+.timeline-container::-webkit-scrollbar {
+    width: 6px;
+}
+
+.timeline-container::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.timeline-container::-webkit-scrollbar-thumb {
+    background-color: rgba(0, 0, 0, 0.2);
+    border-radius: 3px;
+}
+
+/* Permanent Run Badge */
+.badge.bg-success {
+    font-size: 0.85rem;
+    padding: 0.35rem 0.65rem;
+}
+
+.badge.bg-success i {
+    margin-right: 0.25rem;
+}
+
+/* Save Permanently Button */
+.btn-success.btn-sm {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    border-radius: 0.2rem;
+}
+
+.btn-success.btn-sm i {
+    margin-right: 0.25rem;
+}
+
+/* Directory Select Styles */
+.form-select option {
+    padding: 8px;
+}
+
+.form-select option.text-success {
+    color: #198754 !important;
+    font-weight: bold;
+}
+
+/* Add a pin icon color */
+.form-select option[class*="text-success"]::before {
+    content: "📌";
+    margin-right: 5px;
+}
+
+/* Ensure the dropdown is tall enough to show several options */
+.form-select {
+    min-height: 40px;
+    max-height: 300px;
+}

@@ -1,0 +1,12 @@
+{
+    "my11circle": [
+        "RELAUNCH",
+        "ANR",
+        "FATAL EXCEPTION"
+    ],
+    "rummycircle": [
+        "APP CRASHED",
+        "RESTART REQUIRED",
+        "FATAL ERROR"
+    ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "RummyCircle",
+  "allowedApps": ["rummycircle-prod-non-playstore","rummycircle-prod-playstore", "rummycircle-stage-non-playstore", "rummycircle-stage-playstore"],
+  "allowedDevices": ["85ae52df"],
+    "description": "RummyCircle dashboard configuration"
+  } 
