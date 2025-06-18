@@ -3369,14 +3369,6 @@ function Dashboard() {
                                         }</p>
                                     )}
                                 </div>
-                                {selectedRunStatus.status === 'FAILED' && selectedRunStatus.crashInfo && (
-                                    <button 
-                                        className="btn btn-danger"
-                                        onClick={viewCrashDetails}
-                                    >
-                                        View Crash Details
-                                    </button>
-                                )}
                             </div>
                             {/* Show test timestamp */}
                             <div className="text-muted small mt-1">
