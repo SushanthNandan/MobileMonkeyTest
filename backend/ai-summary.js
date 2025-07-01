@@ -47,7 +47,7 @@ async function summarizeAppFromFile(filePath) {
 
   const vertexAI = new VertexAI({ project: project, location });
   const generativeModel = vertexAI.getGenerativeModel({
-    model: 'gemini-1.5-flash', // or gemini-1.5-pro
+    model: 'gemini-2.5-pro', // or gemini-1.5-pro
     generationConfig: {
       temperature: 0.4,
       maxOutputTokens: 2048
@@ -70,7 +70,15 @@ Also return the data properly formated it , add line breaks, and make it easy to
 
 Example output:
 
-1. **Optimize Main Thread Operations:** Profile the app to identify the code . \n\n2. **Resolve ClassNotFoundException:** Verify that the library (or its equivalent). \n\n3. **Implement Memory Leak Detection:** Use memory profiling tools 
+1. **Optimize Main Thread Operations:** Profile the app to identify the code . 2. **Resolve ClassNotFoundException:** Verify that the library (or its equivalent). \n\n3. **Implement Memory Leak Detection:** Use memory profiling tools 
+Strickly follow the format of the example output. don't mention or new lins breaks etc.
+
+like
+ 1. **    .
+ 2. **    .
+ 3. **    .
+ 4. **    .
+ 5. **    .
 
 """
 ${appText}
