@@ -858,7 +858,14 @@ function Dashboard() {
     const downloadLogFile = (logPath, isRecording = false) => {
         if (isRecording) {
             const [runId, filename] = logPath.split('/');
-            window.open(`${config.apiUrl}/api/recordings/${encodeURIComponent(runId)}/${encodeURIComponent(filename)}`, '_blank');
+            const url = `${config.apiUrl}/api/recordings/download/${encodeURIComponent(runId)}/${encodeURIComponent(filename)}`;
+            // Create a temporary link element for direct download
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', ''); // This triggers download instead of navigation
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
         } else {
             window.open(`${config.apiUrl}/api/logs/download/${logPath}`, '_blank');
         }
