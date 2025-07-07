@@ -6,36 +6,87 @@ const fs = require('fs');
 const activeRecordings = {};
 
 /**
+ * Check if device screen is on and unlocked
+ * @param {string} deviceId - The ADB device ID
+ * @returns {Promise<boolean>} - True if screen is on and unlocked
+ */
+async function isScreenUnlocked(deviceId) {
+    return new Promise((resolve) => {
+        exec(`adb -s ${deviceId} shell dumpsys window | grep -E 'mScreenState|mInteractive'`, (error, stdout) => {
+            if (error) {
+                console.error(`[ScreenRecorder] Error checking screen state: ${error.message}`);
+                resolve(false);
+                return;
+            }
+            const isOn = stdout.includes('SCREEN_STATE_ON');
+            const isUnlocked = stdout.includes('mInteractive=true');
+            resolve(isOn && isUnlocked);
+        });
+    });
+}
+
+/**
+ * Wait for process to start and verify recording
+ * @param {ChildProcess} process - The scrcpy process
+ * @param {string} outputPath - Path to the output file
+ * @returns {Promise<boolean>} - True if recording started successfully
+ */
+async function verifyRecordingStart(process, outputPath) {
+    return new Promise((resolve) => {
+        let startupTimeout = setTimeout(() => {
+            console.error('[ScreenRecorder] Recording startup timeout');
+            process.kill();
+            resolve(false);
+        }, 10000); // 10 second timeout
+
+        // Check for successful startup
+        process.stderr.on('data', (data) => {
+            const output = data.toString();
+            if (output.includes('Recording started')) {
+                clearTimeout(startupTimeout);
+                resolve(true);
+            }
+        });
+
+        // Check for immediate failure
+        process.on('error', (error) => {
+            console.error(`[ScreenRecorder] Process startup error: ${error.message}`);
+            clearTimeout(startupTimeout);
+            resolve(false);
+        });
+
+        process.on('exit', (code) => {
+            if (code !== null && code !== 0) {
+                console.error(`[ScreenRecorder] Process exited with code ${code}`);
+                clearTimeout(startupTimeout);
+                resolve(false);
+            }
+        });
+    });
+}
+
+/**
  * Start screen recording for a specific device using scrcpy
  * @param {string} deviceId - The ADB device ID
  * @param {string} runId - The test run ID to use for the recording filename
- * @param {number} timeLimit - Max recording time in minutes (default: 3)
+ * @param {number} timeLimit - Max recording time in minutes (default: 60)
  * @returns {Promise<string>} - Path to the recording file
  */
 async function startRecording(deviceId, runId, timeLimit = 60) {
-    // Create directory if it doesn't exist
-    const logsDir = path.resolve(process.cwd(), 'logs', runId);
-    if (!fs.existsSync(logsDir)) {
-        fs.mkdirSync(logsDir, { recursive: true });
-    }
-
-    // Set output filename
-    const outputFilename = path.join(logsDir, `screen_recording.mp4`);
-    
-    console.log(`[ScreenRecorder] Starting screen recording for device ${deviceId} with scrcpy`);
+    console.log(`[ScreenRecorder] Starting screen recording for device ${deviceId}`);
     
     try {
-        // Kill any existing scrcpy instances for this device
-        await new Promise((resolve) => {
-            exec(`pkill -f "scrcpy.*-s ${deviceId}" || true`, (error) => {
-                // Ignore errors as there might not be any process to kill
-                resolve();
-            });
-        });
+       
+        // Create directory if it doesn't exist
+        const logsDir = path.resolve(process.cwd(), 'logs', runId);
+        if (!fs.existsSync(logsDir)) {
+            fs.mkdirSync(logsDir, { recursive: true });
+        }
+
+        // Set output filename
+        const outputFilename = path.join(logsDir, 'screen_recording.mp4');
         
         // Start recording with scrcpy
-        // Note: --no-display prevents showing the mirrored screen
-        //       --max-size 1024 sets maximum screen dimension to 1024 (preserves aspect ratio)
         const recordProcess = spawn('scrcpy', [
             '--no-playback',
             '--no-audio-playback',
@@ -47,6 +98,12 @@ async function startRecording(deviceId, runId, timeLimit = 60) {
             '--video-bit-rate', '2000000',
             '-s', deviceId
         ]);
+
+        // Verify recording started successfully
+        const started = await verifyRecordingStart(recordProcess, outputFilename);
+        if (!started) {
+            throw new Error('Failed to start recording process');
+        }
         
         // Store the process for later termination
         activeRecordings[deviceId] = {
@@ -62,14 +119,22 @@ async function startRecording(deviceId, runId, timeLimit = 60) {
         });
         
         recordProcess.stderr.on('data', (data) => {
-            console.log(`[ScreenRecorder] scrcpy info: ${data}`); // scrcpy logs to stderr even for non-errors
+            console.log(`[ScreenRecorder] scrcpy info: ${data}`);
         });
         
         recordProcess.on('error', (error) => {
             console.error(`[ScreenRecorder] scrcpy process error: ${error.message}`);
+            delete activeRecordings[deviceId];
+        });
+
+        recordProcess.on('exit', (code) => {
+            if (code !== 0) {
+                console.error(`[ScreenRecorder] scrcpy process exited with code ${code}`);
+                delete activeRecordings[deviceId];
+            }
         });
         
-        // Set up a timer to stop recording after timeLimit (convert to ms)
+        // Set up a timer to stop recording after timeLimit
         if (timeLimit > 0) {
             setTimeout(() => {
                 if (activeRecordings[deviceId]) {
@@ -81,7 +146,6 @@ async function startRecording(deviceId, runId, timeLimit = 60) {
             }, timeLimit * 60 * 1000);
         }
         
-        // Return the path where the recording will be saved
         return outputFilename;
     } catch (error) {
         console.error(`[ScreenRecorder] Failed to start screen recording: ${error.message}`);
@@ -143,21 +207,45 @@ async function stopRecording(deviceId) {
  */
 async function isScreenRecordSupported(deviceId) {
     try {
-        // We'll check if the device is connected via ADB and is authorized
-        return new Promise((resolve) => {
+        // First check if scrcpy is installed
+        const scrcpyCheck = await new Promise((resolve) => {
+            exec('which scrcpy', (error) => {
+                resolve(!error);
+            });
+        });
+
+        if (!scrcpyCheck) {
+            console.error('[ScreenRecorder] scrcpy not found in PATH');
+            return false;
+        }
+
+        // Then check if device is connected and authorized
+        const deviceCheck = await new Promise((resolve) => {
             exec(`adb -s ${deviceId} shell echo OK`, (error, stdout) => {
                 if (error) {
                     console.error(`[ScreenRecorder] Device check error: ${error.message}`);
                     resolve(false);
                     return;
                 }
-                
-                const output = stdout.trim();
-                resolve(output === 'OK');
+                resolve(stdout.trim() === 'OK');
             });
         });
+
+        if (!deviceCheck) {
+            console.error('[ScreenRecorder] Device not connected or not authorized');
+            return false;
+        }
+
+        // Check if device screen is on and unlocked
+        const screenUnlocked = await isScreenUnlocked(deviceId);
+        if (!screenUnlocked) {
+            console.error('[ScreenRecorder] Device screen is locked or off');
+            return false;
+        }
+
+        return true;
     } catch (error) {
-        console.error(`[ScreenRecorder] Error checking device: ${error.message}`);
+        console.error(`[ScreenRecorder] Error checking recording support: ${error.message}`);
         return false;
     }
 }

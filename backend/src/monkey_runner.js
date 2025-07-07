@@ -42,6 +42,10 @@ class MonkeyRunner {
         // Resources
         this.intervalIds = [];
         this.recordingPath = null;
+        
+        // Cache command line args
+        const args = CommandLineArgs.parse();
+        this.timeoutInMinutes = args.timeoutInMinutes;
     }
 
     async initialize() {
@@ -71,7 +75,10 @@ class MonkeyRunner {
             });
 
             // Start screen recording
-            await this.initializeScreenRecording();
+            const recordingStarted = await this.initializeScreenRecording();
+            if (!recordingStarted) {
+                monkeyLogs('[MonkeyRunner] WARNING: Screen recording failed to start. Continuing without recording.');
+            }
 
             await delay(5000);
             return await startMonkey(this.packageName, this.product, this.deviceId);
@@ -155,21 +162,33 @@ class MonkeyRunner {
 
     async initializeScreenRecording() {
         try {
-            const isRecordingSupported = await screenRecorder.isScreenRecordSupported(this.deviceId);
-            if (!isRecordingSupported) {
-                monkeyLogs(`[MonkeyRunner] Screen recording not supported for device ${this.deviceId}`);
-                return;
+           
+            // Start recording with cached timeout value
+            monkeyLogs(`[MonkeyRunner] Starting screen recording for test run ${this.currentRunId}`);
+            this.recordingPath = await screenRecorder.startRecording(
+                this.deviceId,
+                this.currentRunId,
+                this.timeoutInMinutes
+            );
+
+            if (!this.recordingPath) {
+                throw new Error('Recording failed to start - no recording path returned');
             }
 
-            const { timeoutInMinutes } = CommandLineArgs.parse();
-
-            monkeyLogs(`[MonkeyRunner] Starting screen recording for test run ${this.currentRunId}`);
-            this.recordingPath = await screenRecorder.startRecording(this.deviceId, this.currentRunId,timeoutInMinutes);
             monkeyLogs(`[MonkeyRunner] Recording to: ${this.recordingPath}`);
 
-            await updateTestStatus('MONKEY_RUNNING', { recordingPath: this.recordingPath });
+            // Update test status with recording path
+            await updateTestStatus('MONKEY_RUNNING', {
+                runId: this.currentRunId,
+                recordingPath: this.recordingPath
+            });
+
+            return true;
         } catch (error) {
             monkeyLogs(`[MonkeyRunner] Error starting screen recording: ${error.message}`);
+            // Reset recording path if initialization failed
+            this.recordingPath = null;
+            return false;
         }
     }
 
