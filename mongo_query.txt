@@ -1,0 +1,113 @@
+
+mongosh
+
+use smart-monkey-rummycircle
+use smart-monkey-my11circle
+
+1. Total Runs in 1 Month for my11circle/Rummy
+
+db.runs.aggregate([
+  {
+    $match: {
+      product: { $regex: /^(my11circle|rummycircle)$/i },
+      timestamp: {
+        $gte: new Date(new Date().getTime() - (30 * 24 * 60 * 60 * 1000)) // Last 30 days
+      }
+    }
+  },
+  {
+    $group: {
+      _id: "$product",
+      totalRuns: { $addToSet: "$runId" }
+    }
+  },
+  {
+    $project: {
+      product: "$_id",
+      totalRuns: { $size: "$totalRuns" }
+    }
+  }
+])
+
+
+2. Runs with Exceptions in 1 Month
+
+db.exceptiondatas.aggregate([
+  {
+    $match: {
+      createdAt: {
+        $gte: new Date(Date.now() - 30*24*60*60*1000)
+      }
+    }
+  },
+  {
+    $group: {
+      _id: "$runId"
+    }
+  },
+  {
+    $count: "runsWithExceptions"
+  }
+])
+
+3. Average Run Time in 1 Month
+
+ 
+
+db.teststatuses.aggregate([
+  {
+    $match: {
+      startTime: {
+        $gte: new Date(Date.now() - 30*24*60*60*1000)
+      },
+      duration: { $gt: 0 }
+    }
+  },
+  {
+    $group: {
+      _id: null,
+      averageRunTimeMinutes: { $avg: { $divide: ["$duration", 60000] } }, // ms to min
+      minRunTime: { $min: { $divide: ["$duration", 60000] } },
+      maxRunTime: { $max: { $divide: ["$duration", 60000] } },
+      totalRuns: { $sum: 1 }
+    }
+  },
+  {
+    $project: {
+      _id: 0,
+      averageRunTimeMinutes: { $round: ["$averageRunTimeMinutes", 2] },
+      minRunTime: { $round: ["$minRunTime", 2] },
+      maxRunTime: { $round: ["$maxRunTime", 2] },
+      totalRuns: 1
+    }
+  }
+])
+
+
+4. Total Number of hours for last 30 days
+
+db.teststatuses.aggregate([
+  {
+    $match: {
+      startTime: {
+        $gte: new Date(Date.now() - 30*24*60*60*1000)
+      },
+      duration: { $gt: 0 }
+    }
+  },
+  {
+    $group: {
+      _id: null,
+      totalRunTimeHours: { $sum: { $divide: ["$duration", 1000 * 60 * 60] } }, // ms to hours
+      totalRuns: { $sum: 1 }
+    }
+  },
+  {
+    $project: {
+      _id: 0,
+      totalRunTimeHours: { $round: ["$totalRunTimeHours", 2] },
+      totalRuns: 1
+    }
+  }
+])
+
