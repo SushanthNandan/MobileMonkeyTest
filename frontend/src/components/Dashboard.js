@@ -858,7 +858,14 @@ function Dashboard() {
     const downloadLogFile = (logPath, isRecording = false) => {
         if (isRecording) {
             const [runId, filename] = logPath.split('/');
-            window.open(`${config.apiUrl}/api/recordings/${encodeURIComponent(runId)}/${encodeURIComponent(filename)}`, '_blank');
+            const url = `${config.apiUrl}/api/recordings/download/${encodeURIComponent(runId)}/${encodeURIComponent(filename)}`;
+            // Create a temporary link element for direct download
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', ''); // This triggers download instead of navigation
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
         } else {
             window.open(`${config.apiUrl}/api/logs/download/${logPath}`, '_blank');
         }
@@ -2427,13 +2434,15 @@ function Dashboard() {
                                                             </button>
                                                         </div>
                                                         <div className="small">
-                                                            <p className="mb-2"><strong>Recommended Durations:</strong></p>
+                                                            <p className="mb-2"><strong>Available Durations:</strong></p>
                                                             <ul className="mb-2 ps-3">
-                                                                <li><strong>1-5 minutes:</strong> Quick smoke tests</li>
-                                                                <li><strong>10-15 minutes:</strong> Standard functionality testing</li>
-                                                                <li><strong>30-60 minutes:</strong> Stress testing and memory leak detection</li>
+                                                                <li><strong>1 minute:</strong> Quick smoke test</li>
+                                                                <li><strong>30 minutes:</strong> Basic functionality testing</li>
+                                                                <li><strong>1 hour:</strong> Extended functionality testing</li>
+                                                                <li><strong>3 hours:</strong> Stress testing and memory leak detection</li>
+                                                                <li><strong>5 hours:</strong> Long-term stability testing</li>
                                                             </ul>
-                                                            <p className="mb-0"><strong>Note:</strong> Longer tests provide more comprehensive data but consume more device resources.</p>
+                                                            <p className="mb-0"><strong>Note:</strong> Longer tests provide more comprehensive data but require stable device conditions (power, temperature, etc.).</p>
                                                         </div>
                                                     </div>
                                                 )}
@@ -2446,9 +2455,11 @@ function Dashboard() {
                                             onChange={(e) => setTestDuration(parseInt(e.target.value))}
                                             disabled={monkeyStatus.isRunning}
                                         >
-                                            {[1, 2, 5, 10, 15, 20, 30, 45, 60].map(duration => (
-                                                <option key={duration} value={duration}>{duration} {duration === 1 ? 'minute' : 'minutes'}</option>
-                                            ))}
+                                            <option value="1">1 minute</option>
+                                            <option value="30">30 minutes</option>
+                                            <option value="60">1 hour</option>
+                                            <option value="180">3 hours</option>
+                                            <option value="300">5 hours</option>
                                         </select>
                                     </div>
                                 </div>

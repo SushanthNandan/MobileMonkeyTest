@@ -1065,7 +1065,45 @@ router.delete('/runs/all', async (req, res) => {
     }
 });
 
-// Add endpoint for viewing recordings in the browser
+// Add endpoint for downloading recordings
+router.get('/recordings/download/:runId/:filename', (req, res) => {
+    try {
+        const runId = decodeURIComponent(req.params.runId);
+        const filename = decodeURIComponent(req.params.filename);
+        
+        if (!runId || !filename) {
+            return res.status(400).json({ success: false, error: 'Run ID and filename are required.' });
+        }
+        
+        const recordingPath = path.resolve(process.cwd(), 'logs', runId, filename);
+        
+        if (!fs.existsSync(recordingPath)) {
+            return res.status(404).json({ success: false, error: 'Recording file not found.' });
+        }
+        
+        // Set headers for download
+        res.setHeader('Content-Type', 'video/mp4');
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        
+        // Stream the file
+        const fileStream = fs.createReadStream(recordingPath);
+        fileStream.pipe(res);
+        
+        fileStream.on('error', (error) => {
+            console.error(`Error streaming file: ${error.message}`);
+            if (!res.headersSent) {
+                res.status(500).json({ success: false, error: 'Error streaming file.' });
+            }
+        });
+    } catch (error) {
+        console.error('Error downloading recording:', error);
+        if (!res.headersSent) {
+            res.status(500).json({ success: false, error: 'Failed to download recording.' });
+        }
+    }
+});
+
+// Update the view endpoint to support streaming
 router.get('/recordings/view', (req, res) => {
     try {
         const { runId, filename } = req.query;
@@ -1074,7 +1112,7 @@ router.get('/recordings/view', (req, res) => {
             return res.status(400).json({ success: false, error: 'Run ID and filename are required as query parameters.' });
         }
         
-        // Generate the video source URL - encode the runId and filename for the API
+        // Generate the video source URL
         const videoSrc = `/api/recordings/${encodeURIComponent(runId)}/${encodeURIComponent(filename)}`;
         
         // Serve an HTML page with the video player
@@ -1092,7 +1130,7 @@ router.get('/recordings/view', (req, res) => {
                     padding: 20px;
                 }
                 .video-container {
-                    max-width: 500px;
+                    max-width: 1200px;
                     margin: 0 auto;
                     background: white;
                     border-radius: 8px;
@@ -1101,7 +1139,7 @@ router.get('/recordings/view', (req, res) => {
                 }
                 video {
                     width: 100%;
-                    max-height: 600px;
+                    max-height: 80vh;
                     border-radius: 4px;
                     object-fit: contain;
                 }
@@ -1109,21 +1147,17 @@ router.get('/recordings/view', (req, res) => {
                     margin-bottom: 20px;
                     color: #333;
                 }
-                .back-link {
-                    margin-top: 15px;
-                }
             </style>
         </head>
         <body>
             <div class="container">
                 <div class="video-container">
                     <h2>Screen Recording</h2>
-                    <video controls autoplay>
+                    <video controls autoplay preload="auto">
                         <source src="${videoSrc}" type="video/mp4">
                         Your browser does not support the video tag.
                     </video>
-                    <div class="d-flex justify-content-between mt-3">
-                        <a href="${videoSrc}" download class="btn btn-primary">Download</a>
+                    <div class="d-flex justify-content-end mt-3">
                         <button class="btn btn-secondary" onclick="window.close()">Close</button>
                     </div>
                 </div>
@@ -1140,10 +1174,9 @@ router.get('/recordings/view', (req, res) => {
     }
 });
 
-// Add this endpoint to serve screen recordings
+// Update the recordings endpoint to support streaming
 router.get('/recordings/:runId/:filename', (req, res) => {
     try {
-        // Decode the URL parameters
         const runId = decodeURIComponent(req.params.runId);
         const filename = decodeURIComponent(req.params.filename);
         
@@ -1151,41 +1184,47 @@ router.get('/recordings/:runId/:filename', (req, res) => {
             return res.status(400).json({ success: false, error: 'Run ID and filename are required.' });
         }
         
-        // Try several possible recording path locations
-        const possiblePaths = [
-            // Path directly in logs directory (relative path)
-            path.resolve(process.cwd(), 'logs', runId, filename)
-        ];
+        const recordingPath = path.resolve(process.cwd(), 'logs', runId, filename);
         
-        // Try each possible path
-        let recordingPath = null;
-        for (const possiblePath of possiblePaths) {
-            console.log(`Checking for recording at: ${possiblePath}`);
-            if (fs.existsSync(possiblePath)) {
-                recordingPath = possiblePath;
-                console.log(`Found recording at: ${recordingPath}`);
-                break;
-            }
+        if (!fs.existsSync(recordingPath)) {
+            return res.status(404).json({ success: false, error: 'Recording file not found.' });
         }
         
-        if (!recordingPath) {
-            console.error(`Recording not found in any expected location for runId: ${runId}, filename: ${filename}`);
-            return res.status(404).json({ success: false, error: 'Recording file not found in any expected location.' });
+        // Get file stats
+        const stat = fs.statSync(recordingPath);
+        const fileSize = stat.size;
+        const range = req.headers.range;
+
+        if (range) {
+            // Parse range
+            const parts = range.replace(/bytes=/, "").split("-");
+            const start = parseInt(parts[0], 10);
+            const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
+            const chunksize = (end - start) + 1;
+            
+            // Create read stream for range
+            const stream = fs.createReadStream(recordingPath, { start, end });
+            
+            // Set streaming headers
+            res.writeHead(206, {
+                'Content-Range': `bytes ${start}-${end}/${fileSize}`,
+                'Accept-Ranges': 'bytes',
+                'Content-Length': chunksize,
+                'Content-Type': 'video/mp4'
+            });
+            
+            // Stream the chunk
+            stream.pipe(res);
+        } else {
+            // No range requested, send entire file
+            res.writeHead(200, {
+                'Content-Length': fileSize,
+                'Content-Type': 'video/mp4'
+            });
+            
+            // Stream the file
+            fs.createReadStream(recordingPath).pipe(res);
         }
-        
-        // Set appropriate content type for MP4 videos
-        res.setHeader('Content-Type', 'video/mp4');
-        
-        // Stream the file instead of loading it all into memory
-        const fileStream = fs.createReadStream(recordingPath);
-        fileStream.pipe(res);
-        
-        fileStream.on('error', (error) => {
-            console.error(`Error streaming file: ${error.message}`);
-            if (!res.headersSent) {
-                res.status(500).json({ success: false, error: 'Error streaming file.' });
-            }
-        });
     } catch (error) {
         console.error('Error serving recording file:', error);
         if (!res.headersSent) {
