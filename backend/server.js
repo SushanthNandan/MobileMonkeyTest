@@ -14,6 +14,7 @@ const apiRoutes = require('./routes/api'); // Add this line
 const performanceMetricsRouter = require('./routes/performanceMetrics');
 const coverageRoutes = require('./routes/coverage'); // Add coverage routes
 const permanentRunRoutes = require('./routes/permanentRun'); // Import permanent run routes
+const { scheduleCleanupJob } = require('./cron/cleanupJob'); // Import cleanup job
 
 // Define PORT variable at the top
 const PORT = process.env.PORT || 5001;
@@ -253,6 +254,11 @@ async function startServer() {
             console.error('Failed to connect to MongoDB after multiple retries. Exiting...');
             process.exit(1);
         }
+
+        // Initialize cleanup job after MongoDB connection is established
+        console.log('Initializing cleanup job...');
+        scheduleCleanupJob();
+        console.log('Cleanup job scheduled successfully');
 
         // Create and start HTTP server with connection tracking
         server = http.createServer(app);

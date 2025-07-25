@@ -8,7 +8,7 @@ const path = require('path');
  * Delete old MongoDB records and related files
  * @param {Number} daysToKeep - Number of days to keep records for
  */
-const cleanupOldData = async (daysToKeep = 1) => {
+const cleanupOldData = async (daysToKeep = 30) => {
     try {
         console.log(`Starting MongoDB cleanup - removing data older than ${daysToKeep} days`);
         
@@ -29,14 +29,14 @@ const cleanupOldData = async (daysToKeep = 1) => {
                     const runFolder = path.resolve(process.cwd(), '..', 'frontend', 'public', 'images', run.runId);
                     console.log(`Deleting screenshot directory for run ${runFolder}`);
                     if (fs.existsSync(runFolder)) {
-                        fs.rmdirSync(runFolder, { recursive: true });
+                        fs.rmSync(runFolder, { recursive: true, force: true });
                         console.log(`Deleted screenshot directory for run ${run.runId}`);
                     }
                     
                     // Delete log files
                     const logFolder = path.resolve(process.cwd(), '..', 'logs', run.runId);
                     if (fs.existsSync(logFolder)) {
-                        fs.rmdirSync(logFolder, { recursive: true });
+                        fs.rmSync(logFolder, { recursive: true, force: true });
                         console.log(`Deleted log directory for run ${run.runId}`);
                     }
                 }

@@ -210,6 +210,11 @@ class MonkeyRunner {
 
     // Screen monitoring and recovery
     async monitorScreen() {
+        // Check if we should stop monitoring
+        if (this.testShouldEnd || this.isCleaningUp) {
+            return;
+        }
+
         try {
             const currentScreen = await getCurrentScreen(
                 this.deviceId,
@@ -228,6 +233,12 @@ class MonkeyRunner {
         } catch (error) {
             console.error('[MonkeyRunner] Error in screen monitoring:', error);
             monkeyLogs(`[MonkeyRunner] Error in screen monitoring: ${error.message}`);
+            
+            // If there's a critical error, stop the test
+            if (error.message.includes('device') || error.message.includes('adb')) {
+                console.error('[MonkeyRunner] Critical error detected, stopping test...');
+                await this.cleanup('FAILED');
+            }
         }
     }
 
@@ -268,6 +279,7 @@ class MonkeyRunner {
         console.log('[MonkeyRunner] Starting cleanup process...');
         monkeyLogs('[MonkeyRunner] Starting cleanup process...');
         
+        // Set flags to stop all monitoring immediately
         this.isCleaningUp = true;
         this.testShouldEnd = true;
 
@@ -297,10 +309,11 @@ class MonkeyRunner {
             this.handleCleanupError(error);
         }
 
-        // Allow time for final logging
+        // Allow time for final logging and force exit after timeout
         setTimeout(() => {
+            console.log('[MonkeyRunner] Force exiting after cleanup timeout');
             process.exit(exitStatus === 'FAILED' ? 1 : 0);
-        }, 1000);
+        }, 10000); // Reduced from 30 seconds to 10 seconds
     }
 
     async cleanupScreenRecording(exitStatus) {
@@ -333,7 +346,7 @@ class MonkeyRunner {
                 appConfig.appVersion || 'unknown',
                 logsPath
             );
-            monkeyLogs('[MonkeyRunner] Exception processing completed');
+            monkeyLogs('[MonkeyRunner] ADB Exceptions are proccessed');
         } catch (error) {
             console.error('[MonkeyRunner] Error processing exceptions:', error);
             monkeyLogs(`[MonkeyRunner] Error processing exceptions: ${error.message}`);
@@ -385,9 +398,24 @@ class MonkeyRunner {
 
         // Main monitoring loop
         while (!this.testShouldEnd) {            
-            await this.monitorScreen();
-            //await delay(1000);
+            try {
+                await this.monitorScreen();
+                // Add delay to prevent excessive CPU usage
+                await delay(1000);
+            } catch (error) {
+                console.error('[MonkeyRunner] Error in main monitoring loop:', error);
+                monkeyLogs(`[MonkeyRunner] Error in main monitoring loop: ${error.message}`);
+                
+                // If there's a critical error, break the loop
+                if (error.message.includes('device') || error.message.includes('adb')) {
+                    console.error('[MonkeyRunner] Critical error in monitoring loop, stopping...');
+                    break;
+                }
+            }
         }
+        
+        console.log('[MonkeyRunner] Monitoring loop ended');
+        monkeyLogs('[MonkeyRunner] Monitoring loop ended');
     }
 }
 

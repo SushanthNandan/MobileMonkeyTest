@@ -961,14 +961,14 @@ router.delete('/run/:runId', async (req, res) => {
         // Delete screenshot directory
         const screenshotDir = path.resolve(process.cwd(), 'frontend/public/images', runId);
         if (fs.existsSync(screenshotDir)) {
-            fs.rmSync(screenshotDir, { recursive: true });
+            fs.rmSync(screenshotDir, { recursive: true, force: true });
             console.log(`Deleted screenshot directory: ${screenshotDir}`);
         }
         
         // Delete log directory
         const logDir = path.resolve(process.cwd(), 'logs', runId);
         if (fs.existsSync(logDir)) {
-            fs.rmSync(logDir, { recursive: true });
+            fs.rmSync(logDir, { recursive: true, force: true });
             console.log(`Deleted log directory: ${logDir}`);
         }
         
@@ -1029,16 +1029,16 @@ router.delete('/runs/all', async (req, res) => {
             try {
                 // Delete screenshot directory
                 const screenshotDir = path.join(parentDirectory, 'frontend/public/images', run.runId);
-            if (fs.existsSync(screenshotDir)) {
-                    fs.rmSync(screenshotDir, { recursive: true });
+                if (fs.existsSync(screenshotDir)) {
+                    fs.rmSync(screenshotDir, { recursive: true, force: true });
                     console.log(`Deleted screenshot directory: ${screenshotDir}`);
                     deletedScreenshotDirs++;
-        }
+                }
         
                 // Delete log directory
                 const logDir = path.join(parentDirectory, 'logs', run.runId);
                 if (fs.existsSync(logDir)) {
-                    fs.rmSync(logDir, { recursive: true });
+                    fs.rmSync(logDir, { recursive: true, force: true });
                     console.log(`Deleted log directory: ${logDir}`);
                     deletedLogDirs++;
                 }
