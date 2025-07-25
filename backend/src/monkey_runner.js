@@ -201,7 +201,7 @@ class MonkeyRunner {
                 return;
             }
             await ensureWiFiEnabled(this.deviceId);
-        }, 20000);
+        }, 90000);
         this.intervalIds.push(wifiIntervalId);
 
         // Start logcat monitoring
