@@ -87,7 +87,7 @@ async function startRecording(deviceId, runId, timeLimit = 60) {
             '--no-window',
             '--record', outputFilename,
             '--record-format', 'mp4',
-            '--max-size', '480',
+            '--max-size', '720',
             '--max-fps', '10',
             '--video-bit-rate', '800000',
             '-s', deviceId
