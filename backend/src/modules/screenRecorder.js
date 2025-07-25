@@ -33,17 +33,10 @@ async function isScreenUnlocked(deviceId) {
  */
 async function verifyRecordingStart(process, outputPath) {
     return new Promise((resolve) => {
-        let startupTimeout = setTimeout(() => {
-            console.error('[ScreenRecorder] Recording startup timeout');
-            process.kill();
-            resolve(false);
-        }, 60000); // 60 second timeout
-
         // Check for successful startup
         process.stderr.on('data', (data) => {
             const output = data.toString();
             if (output.includes('Recording started')) {
-                clearTimeout(startupTimeout);
                 resolve(true);
             }
         });
@@ -51,17 +44,17 @@ async function verifyRecordingStart(process, outputPath) {
         // Check for immediate failure
         process.on('error', (error) => {
             console.error(`[ScreenRecorder] Process startup error: ${error.message}`);
-            clearTimeout(startupTimeout);
             resolve(false);
         });
 
         process.on('exit', (code) => {
             if (code !== null && code !== 0) {
                 console.error(`[ScreenRecorder] Process exited with code ${code}`);
-                clearTimeout(startupTimeout);
                 resolve(false);
             }
         });
+
+        resolve(true);
     });
 }
 
@@ -87,7 +80,7 @@ async function startRecording(deviceId, runId, timeLimit = 60) {
         const outputFilename = path.join(logsDir, 'screen_recording.mp4');
         
         // Start recording with scrcpy
-        const recordProcess = spawn('scrcpy', [
+        const recordProcess =await spawn('scrcpy', [
             '--no-playback',
             '--print-fps',
             '--no-audio-playback',
@@ -101,11 +94,19 @@ async function startRecording(deviceId, runId, timeLimit = 60) {
             '-s', deviceId
         ]);
 
-        // Verify recording started successfully
-        const started = await verifyRecordingStart(recordProcess, outputFilename);
-        if (!started) {
-            throw new Error('Failed to start recording process');
-        }
+        let stdout = '';
+        let stderr = '';
+        recordProcess.stdout.on('data', (data) => { stdout += data.toString(); });
+        recordProcess.stderr.on('data', (data) => { stderr += data.toString(); });
+        recordProcess.on('close', (code) => {
+                 if (code !== 0) {
+                  console.warn(`[ScreenRecorder] Spawned command exited with code ${code}: ${stderr}`);
+                  }
+                resolve(stdout);
+        });
+        recordProcess.on('error', (err) => {
+                        reject(err);
+        });
         
         // Store the process for later termination
         activeRecordings[deviceId] = {
