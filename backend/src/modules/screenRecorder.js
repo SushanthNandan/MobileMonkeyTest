@@ -37,7 +37,7 @@ async function verifyRecordingStart(process, outputPath) {
             console.error('[ScreenRecorder] Recording startup timeout');
             process.kill();
             resolve(false);
-        }, 10000); // 10 second timeout
+        }, 60000); // 60 second timeout
 
         // Check for successful startup
         process.stderr.on('data', (data) => {
@@ -89,12 +89,14 @@ async function startRecording(deviceId, runId, timeLimit = 60) {
         // Start recording with scrcpy
         const recordProcess = spawn('scrcpy', [
             '--no-playback',
+            '--print-fps',
             '--no-audio-playback',
             '--no-control',
             '--no-window',
             '--record', outputFilename,
             '--record-format', 'mp4',
             '--max-size', '1024',
+            '--max-fps', '15',
             '--video-bit-rate', '2000000',
             '-s', deviceId
         ]);
