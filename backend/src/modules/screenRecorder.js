@@ -80,7 +80,7 @@ async function startRecording(deviceId, runId, timeLimit = 60) {
         const outputFilename = path.join(logsDir, 'screen_recording.mp4');
         
         // Start recording with scrcpy
-        const recordProcess =await spawn('scrcpy', [
+        const recordProcess = spawn('scrcpy', [
             '--no-playback',
             '--no-audio-playback',
             '--no-control',
@@ -98,13 +98,12 @@ async function startRecording(deviceId, runId, timeLimit = 60) {
         recordProcess.stdout.on('data', (data) => { stdout += data.toString(); });
         recordProcess.stderr.on('data', (data) => { stderr += data.toString(); });
         recordProcess.on('close', (code) => {
-                 if (code !== 0) {
-                  console.warn(`[ScreenRecorder] Spawned command exited with code ${code}: ${stderr}`);
-                  }
-                resolve(stdout);
+            if (code !== 0) {
+                console.warn(`[ScreenRecorder] Spawned command exited with code ${code}: ${stderr}`);
+            }
         });
         recordProcess.on('error', (err) => {
-                        reject(err);
+            console.error(`[ScreenRecorder] Process error: ${err.message}`);
         });
         
         // Store the process for later termination
