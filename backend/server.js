@@ -141,7 +141,7 @@ app.use('/images', (req, res, next) => {
 }, express.static(path.join(__dirname, '../frontend/public/images')));
 
 // Handle shared routes - serve the React app for /shared/* routes
-app.get('/shared/:path(*)', (req, res) => {
+app.get('/shared/:path(.*)', (req, res) => {
     // In development, redirect to frontend server if available
     const isDevelopment = process.env.NODE_ENV === 'development';
     const currentPort = process.env.PORT || 5002;
@@ -162,7 +162,7 @@ app.get('/shared/:path(*)', (req, res) => {
 });
 
 // Handle all other routes by serving the React app (for client-side routing)
-app.get('/:path(*)', (req, res) => {
+app.get('/:path(.*)', (req, res) => {
     const indexPath = path.join(__dirname, '../frontend/build/index.html');
     if (fs.existsSync(indexPath)) {
         res.sendFile(indexPath);
