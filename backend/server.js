@@ -140,18 +140,18 @@ app.use('/images', (req, res, next) => {
     next();
 }, express.static(path.join(__dirname, '../frontend/public/images')));
 
-// Handle shared routes - serve the React app for /shared/* routes
-app.get('/shared/:path(.*)', (req, res) => {
+// Handle shared routes - serve the React app for /shared/:shareToken routes
+app.get(/^\/shared\/.+$/, (req, res) => {
     // In development, redirect to frontend server if available
     const isDevelopment = process.env.NODE_ENV === 'development';
     const currentPort = process.env.PORT || 5002;
     const frontendUrl = process.env.FRONTEND_URL || `http://localhost:${currentPort === '5001' ? '3003' : '3002'}`;
-    
+
     if (isDevelopment && frontendUrl !== `http://localhost:${currentPort}`) {
         const frontendSharedUrl = `${frontendUrl}${req.originalUrl}`;
         return res.redirect(frontendSharedUrl);
     }
-    
+
     // In production, serve the React app
     const indexPath = path.join(__dirname, '../frontend/build/index.html');
     if (fs.existsSync(indexPath)) {
@@ -162,7 +162,7 @@ app.get('/shared/:path(.*)', (req, res) => {
 });
 
 // Handle all other routes by serving the React app (for client-side routing)
-app.get('/:path(.*)', (req, res) => {
+app.get(/.*/, (req, res) => {
     const indexPath = path.join(__dirname, '../frontend/build/index.html');
     if (fs.existsSync(indexPath)) {
         res.sendFile(indexPath);
