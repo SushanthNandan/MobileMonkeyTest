@@ -1,6 +1,7 @@
 const express = require('express');
 const http = require('http'); // Import the http module
 const bodyParser = require('body-parser');
+const fs = require('fs');
 const dataRoutes = require('./routes/dataRoutes'); // Import the routes
 const cors = require('cors');
 const mongoose = require('mongoose');
@@ -15,6 +16,7 @@ const performanceMetricsRouter = require('./routes/performanceMetrics');
 const coverageRoutes = require('./routes/coverage'); // Add coverage routes
 const permanentRunRoutes = require('./routes/permanentRun'); // Import permanent run routes
 const { scheduleCleanupJob } = require('./cron/cleanupJob'); // Import cleanup job
+const monthlyMetricsRouter = require('./routes/monthlyMetrics');
 
 // Define PORT variable at the top
 const PORT = process.env.PORT || 5001;
@@ -99,6 +101,7 @@ app.use('/api', apiRoutes);
 app.use('/api', permanentRunRoutes); // Add permanent run routes
 app.use('/api/performance-metrics', performanceMetricsRouter);
 app.use('/api/coverage', coverageRoutes); // Add coverage routes
+app.use('/api/metrics', monthlyMetricsRouter);
 
 
 // Register test status routes directly
@@ -127,6 +130,46 @@ app.use('/reports', (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*'); // Allow all origins
     next();
 }, express.static(path.join(__dirname, '../reports')));
+
+// Serve static files from the React build directory
+app.use(express.static(path.join(__dirname, '../frontend/build')));
+
+// Serve images from the frontend public directory
+app.use('/images', (req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*'); // Allow all origins
+    next();
+}, express.static(path.join(__dirname, '../frontend/public/images')));
+
+// Handle shared routes - serve the React app for /shared/* routes
+app.get('/shared/*', (req, res) => {
+    // In development, redirect to frontend server if available
+    const isDevelopment = process.env.NODE_ENV === 'development';
+    const currentPort = process.env.PORT || 5002;
+    const frontendUrl = process.env.FRONTEND_URL || `http://localhost:${currentPort === '5001' ? '3003' : '3002'}`;
+    
+    if (isDevelopment && frontendUrl !== `http://localhost:${currentPort}`) {
+        const frontendSharedUrl = `${frontendUrl}${req.originalUrl}`;
+        return res.redirect(frontendSharedUrl);
+    }
+    
+    // In production, serve the React app
+    const indexPath = path.join(__dirname, '../frontend/build/index.html');
+    if (fs.existsSync(indexPath)) {
+        res.sendFile(indexPath);
+    } else {
+        res.status(404).send('React app not found. Please build the frontend first.');
+    }
+});
+
+// Handle all other routes by serving the React app (for client-side routing)
+app.get('*', (req, res) => {
+    const indexPath = path.join(__dirname, '../frontend/build/index.html');
+    if (fs.existsSync(indexPath)) {
+        res.sendFile(indexPath);
+    } else {
+        res.status(404).send('React app not found. Please build the frontend first.');
+    }
+});
 
 // Global error handler with detailed logging
 app.use((err, req, res, next) => {
