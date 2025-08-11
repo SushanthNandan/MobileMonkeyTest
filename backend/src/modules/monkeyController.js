@@ -102,7 +102,7 @@ async function startMonkey(packageName, product,deviceId) {
 async function stopMonkey(deviceId) {
     log('[MonkeyController] Stopping Monkey...');
     monkeyLogs('[MonkeyController] Stopping Monkey...');
-    await execCmd(`adb -s ${deviceId} shell kill $(adb -s ${deviceId} shell ps -ef | grep monkey | awk '{print $2}')`);
+    await execCmd(`adb -s ${deviceId} shell kill $(adb -s ${deviceId} shell pidof com.android.commands.monkey)`);
     isRunning = false;
    // if (monkeyProcess) monkeyProcess.kill();
     await delay(30000);
@@ -111,13 +111,13 @@ async function stopMonkey(deviceId) {
 async function pauseMonkey(deviceId) {
     log('[MonkeyController] Pausing Monkey...');
     monkeyLogs('[MonkeyController] Pausing Monkey...');
-    await execCmd(`adb -s ${deviceId} shell kill -STOP $(adb -s ${deviceId} shell ps -ef | grep monkey | awk '{print $2}')`);
+    await execCmd(`adb -s ${deviceId} shell kill -STOP $(adb -s ${deviceId} shell pidof com.android.commands.monkey')`);
 }
 
 async function resumeMonkey(deviceId) {
     log('[MonkeyController] Resuming Monkey...');
     monkeyLogs('[MonkeyController] Resuming Monkey...');
-    await execCmd(`adb -s ${deviceId} shell kill -CONT $(adb -s ${deviceId} shell ps -ef | grep monkey | awk '{print $2}')`);
+    await execCmd(`adb -s ${deviceId} shell kill -CONT $(adb -s ${deviceId} shell pidof com.android.commands.monkey')`);
 }
 
 // Set session device ID

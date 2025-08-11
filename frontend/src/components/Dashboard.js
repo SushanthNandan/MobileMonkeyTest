@@ -357,6 +357,9 @@ function Dashboard() {
     const [showConfirmDialog, setShowConfirmDialog] = useState(false);
     const [showInstallError, setShowInstallError] = useState(false);
     const [showCoverageError, setShowCoverageError] = useState(false);
+    const [shareLink, setShareLink] = useState('');
+    const [showShareModal, setShowShareModal] = useState(false);
+    const [shareLinkLoading, setShareLinkLoading] = useState(false);
     
     // Function to toggle info tooltips
     const toggleInfoTooltip = (section) => {
@@ -2054,6 +2057,44 @@ function Dashboard() {
         return `${seconds}.${milliseconds.toString().padStart(3, '0')}s`;
     };
 
+    // Function to generate share link for a run
+    const generateShareLink = async (runId) => {
+        try {
+            setShareLinkLoading(true);
+            const response = await axios.post(`${config.apiUrl}/api/data/share/${runId}`);
+            
+            if (response.data.success) {
+                setShareLink(response.data.shareUrl);
+                setShowShareModal(true);
+            } else {
+                alert('Failed to generate share link');
+            }
+        } catch (error) {
+            console.error('Error generating share link:', error);
+            alert('Failed to generate share link');
+        } finally {
+            setShareLinkLoading(false);
+        }
+    };
+
+    // Function to copy share link to clipboard
+    const copyShareLink = async () => {
+        try {
+            await navigator.clipboard.writeText(shareLink);
+            alert('Share link copied to clipboard!');
+        } catch (error) {
+            console.error('Error copying to clipboard:', error);
+            // Fallback for older browsers
+            const textArea = document.createElement('textarea');
+            textArea.value = shareLink;
+            document.body.appendChild(textArea);
+            textArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textArea);
+            alert('Share link copied to clipboard!');
+        }
+    };
+
     // Function to handle coverage report button click
     const handleCoverageReport = async () => {
         try {
@@ -3358,6 +3399,23 @@ function Dashboard() {
                                         >
                                             <i className="bi bi-trash"></i> Delete
                                         </button>
+                                        <button
+                                            className="btn btn-sm btn-info me-2"
+                                            onClick={() => generateShareLink(selectedDirectory)}
+                                            disabled={shareLinkLoading}
+                                            title="Generate shareable link for this run"
+                                        >
+                                            {shareLinkLoading ? (
+                                                <>
+                                                    <span className="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                                    Generating...
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <i className="bi bi-link-45deg"></i> Copy Link
+                                                </>
+                                            )}
+                                        </button>
                                     </>
                                 )}
                             </div>
@@ -3974,6 +4032,47 @@ function Dashboard() {
                 onClose={() => setShowCoverageError(false)}
                 runId={selectedDirectory}
             />
+
+            {/* Share Link Modal */}
+            {showShareModal && (
+                <div className="modal show" style={{ display: 'block', position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', zIndex: 1050 }}>
+                    <div className="modal-dialog" style={{ zIndex: 1055 }}>
+                        <div className="modal-content">
+                            <div className="modal-header">
+                                <h5 className="modal-title">Share Run Link</h5>
+                                <button type="button" className="btn-close" onClick={() => setShowShareModal(false)}></button>
+                            </div>
+                            <div className="modal-body">
+                                <p>Share this link with others to view the run data:</p>
+                                <div className="input-group">
+                                    <input
+                                        type="text"
+                                        className="form-control"
+                                        value={shareLink}
+                                        readOnly
+                                    />
+                                    <button
+                                        className="btn btn-primary"
+                                        onClick={copyShareLink}
+                                        title="Copy link to clipboard"
+                                    >
+                                        <i className="bi bi-clipboard"></i> Copy
+                                    </button>
+                                </div>
+                                <div className="alert alert-info mt-3">
+                                    <small>
+                                        <strong>Note:</strong> This link will expire in 30 days and may become invalid if the run data is deleted by the cleanup job.
+                                    </small>
+                                </div>
+                            </div>
+                            <div className="modal-footer">
+                                <button type="button" className="btn btn-secondary" onClick={() => setShowShareModal(false)}>Close</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="modal-backdrop show" style={{ zIndex: 1040 }}></div>
+                </div>
+            )}
             </div>
         </>
     );

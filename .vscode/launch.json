@@ -11,7 +11,10 @@
             "program": "${workspaceFolder}/backend/server.js",
             "env": {
                 "NODE_ENV": "development"
-            }
+            },
+            "console": "integratedTerminal",
+            "restart": true,
+            "protocol": "inspector"
         },
         {
             "type": "node",
@@ -29,15 +32,88 @@
             "program": "${workspaceFolder}/backend/src/monkey_runner.js",
             "args": [
                 "--app=my11circle-prod-playstore",
-                "--timeout=3600",
-                "--device-id=192.168.100.39:7433",
+                "--timeout=60",
+                "--device-id=EQJZH6VONZA6TSWW",
                 "--api-url=http://localhost:5002",
-                "--run-id=test_debug_run",
+                "--run-id=debug_run_${Date.now()}",
                 "--product=my11circle"
             ],
             "env": {
-                "NODE_ENV": "development"
-            }
+                "NODE_ENV": "development",
+                "DEBUG": "monkey:*"
+            },
+            "console": "integratedTerminal",
+            "restart": false,
+            "protocol": "inspector",
+            "outputCapture": "std",
+            "resolveSourceMapLocations": [
+                "${workspaceFolder}/**",
+                "!**/node_modules/**"
+            ]
+        },
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "Debug Monkey Runner (Short Test)",
+            "skipFiles": [
+                "<node_internals>/**"
+            ],
+            "program": "${workspaceFolder}/backend/src/monkey_runner.js",
+            "args": [
+                "--app=my11circle-prod-playstore",
+                "--timeout=1",
+                "--device-id=192.168.100.39:7433",
+                "--api-url=http://localhost:5002",
+                "--run-id=short_test_${Date.now()}",
+                "--product=my11circle"
+            ],
+            "env": {
+                "NODE_ENV": "development",
+                "DEBUG": "monkey:*"
+            },
+            "console": "integratedTerminal",
+            "restart": false,
+            "protocol": "inspector"
+        },
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "Debug Monkey Runner (Rummy)",
+            "skipFiles": [
+                "<node_internals>/**"
+            ],
+            "program": "${workspaceFolder}/backend/src/monkey_runner.js",
+            "args": [
+                "--app=com.rummycircle.rummycircle",
+                "--timeout=60",
+                "--device-id=192.168.100.39:7433",
+                "--api-url=http://localhost:5002",
+                "--run-id=rummy_debug_${Date.now()}",
+                "--product=rummy"
+            ],
+            "env": {
+                "NODE_ENV": "development",
+                "DEBUG": "monkey:*"
+            },
+            "console": "integratedTerminal",
+            "restart": false,
+            "protocol": "inspector"
+        },
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "Debug Screen Manager",
+            "skipFiles": [
+                "<node_internals>/**"
+            ],
+            "program": "${workspaceFolder}/backend/src/modules/screenManager.js",
+            "env": {
+                "NODE_ENV": "development",
+                "DEBUG": "screenManager:*"
+            },
+            "console": "integratedTerminal",
+            "restart": false,
+            "protocol": "inspector"
         }
     ]
 }

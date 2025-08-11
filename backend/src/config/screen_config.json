@@ -39,7 +39,7 @@
                 "My Teams",
                 "Create Team"
             ],
-            "timeout": 5
+            "timeout": 180
         },
         "LEADERBOARD": {
             "keywords": [
@@ -71,6 +71,42 @@
                 "Skill Score"
             ],
             "timeout": 60
+        },
+        "CHANGE_PASSWORD_PAGE": {
+            "keywords": [
+                "Password"
+            ],
+            "timeout": 60
+        },
+        "UNKNOWN_PAGE": {
+            "keywords": [
+                "Unknown"
+            ],
+            "timeout": 60
+        },
+        "Unknown": {
+            "keywords": [
+                "Unknown"
+            ],
+            "timeout": 60
+        },
+        "TEAM_PREVIEW": {
+            "keywords": [
+                "Team Preview"
+            ],
+            "timeout": 60
+        },
+        "KYC": {
+            "keywords": [
+                "KYC Verification"
+            ],
+            "timeout": 120
+        },
+        "FANTASY_POINT_SYSTEM,": {
+            "keywords": [
+                "FANTASY POINTS SYSTEM"
+            ],
+            "timeout": 120
         }
     },
     "rummycircle": {

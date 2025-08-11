@@ -1,8 +1,8 @@
 {
     "name": "My11Circle-Stage-Playstore",
-    "packageName": "com.my11circle.android.stage",
-    "activityName": "com.my11circle.android.stage/com.games24x7.coregame.common.deeplink.DeepLinkActivity",
-    "processName": "com.my11circle.",
+    "packageName": "com.games24x7.my11circle.fantasycricket.stage",
+    "activityName": "com.games24x7.my11circle.fantasycricket.stage/com.games24x7.coregame.common.deeplink.DeepLinkActivity",
+    "processName": "com.games24x7.m",
     "description": "Play Store Staging version of My11Circle app",
     "product": "my11circle"
 }

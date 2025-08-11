@@ -9,6 +9,22 @@ const { summarizeAppFromFile, getLatestLogFile } = require('../ai-summary');
 const { updateTestStatus, getTestStatus, getAllTestStatuses } = require('../controllers/testStatusController');
 const { cleanupOldData } = require('../cron/cleanupJob');
 
+// Add shared link functionality
+const crypto = require('crypto');
+
+// Clean up expired share links every hour
+setInterval(() => {
+    if (global.sharedLinks) {
+        const now = new Date();
+        for (const [token, data] of global.sharedLinks.entries()) {
+            if (now > data.expiresAt) {
+                global.sharedLinks.delete(token);
+                console.log(`Cleaned up expired share token: ${token}`);
+            }
+        }
+    }
+}, 60 * 60 * 1000); // Run every hour
+
 const multer = require('multer');
 const extract = require('extract-zip');
 
@@ -961,14 +977,14 @@ router.delete('/run/:runId', async (req, res) => {
         // Delete screenshot directory
         const screenshotDir = path.resolve(process.cwd(), 'frontend/public/images', runId);
         if (fs.existsSync(screenshotDir)) {
-            fs.rmSync(screenshotDir, { recursive: true });
+            fs.rmSync(screenshotDir, { recursive: true, force: true });
             console.log(`Deleted screenshot directory: ${screenshotDir}`);
         }
         
         // Delete log directory
         const logDir = path.resolve(process.cwd(), 'logs', runId);
         if (fs.existsSync(logDir)) {
-            fs.rmSync(logDir, { recursive: true });
+            fs.rmSync(logDir, { recursive: true, force: true });
             console.log(`Deleted log directory: ${logDir}`);
         }
         
@@ -1029,16 +1045,16 @@ router.delete('/runs/all', async (req, res) => {
             try {
                 // Delete screenshot directory
                 const screenshotDir = path.join(parentDirectory, 'frontend/public/images', run.runId);
-            if (fs.existsSync(screenshotDir)) {
-                    fs.rmSync(screenshotDir, { recursive: true });
+                if (fs.existsSync(screenshotDir)) {
+                    fs.rmSync(screenshotDir, { recursive: true, force: true });
                     console.log(`Deleted screenshot directory: ${screenshotDir}`);
                     deletedScreenshotDirs++;
-        }
+                }
         
                 // Delete log directory
                 const logDir = path.join(parentDirectory, 'logs', run.runId);
                 if (fs.existsSync(logDir)) {
-                    fs.rmSync(logDir, { recursive: true });
+                    fs.rmSync(logDir, { recursive: true, force: true });
                     console.log(`Deleted log directory: ${logDir}`);
                     deletedLogDirs++;
                 }
@@ -1414,5 +1430,134 @@ router.get('/start-times/:runId', async (req, res) => {
 
 // Add route to serve extracted files
 router.use('/temp', express.static(path.join(process.cwd(), 'temp')));
+
+// Shared Link Routes
+// Generate a shareable link for a specific run
+router.post('/share/:runId', async (req, res) => {
+    try {
+        const { runId } = req.params;
+        
+        // Check if the run exists
+        const run = await Run.findOne({ runId });
+        if (!run) {
+            return res.status(404).json({ 
+                success: false, 
+                error: 'Run not found' 
+            });
+        }
+
+        // Generate a unique share token
+        const shareToken = crypto.randomBytes(16).toString('hex');
+        
+        // Store the share token with runId (in a real app, you'd use a database)
+        // For now, we'll use a simple in-memory store
+        if (!global.sharedLinks) {
+            global.sharedLinks = new Map();
+        }
+        global.sharedLinks.set(shareToken, {
+            runId,
+            createdAt: new Date(),
+            expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) // 30 days
+        });
+
+        // Generate the shareable URL
+        const baseUrl = req.protocol + '://' + req.get('host');
+        
+        // In development, use the frontend URL if available
+        const isDevelopment = process.env.NODE_ENV === 'development';
+        const currentPort = process.env.PORT || 5002;
+        const frontendUrl = process.env.FRONTEND_URL || `http://localhost:${currentPort === '5001' ? '3003' : '3002'}`;
+        
+        const shareUrl = isDevelopment ? 
+            `${frontendUrl}/shared/${shareToken}` : 
+            `${baseUrl}/shared/${shareToken}`;
+        
+        res.json({
+            success: true,
+            shareUrl,
+            shareToken,
+            expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+        });
+    } catch (error) {
+        console.error('Error generating share link:', error);
+        res.status(500).json({ 
+            success: false, 
+            error: 'Failed to generate share link' 
+        });
+    }
+});
+
+// Get shared run data
+router.get('/shared/:shareToken', async (req, res) => {
+    try {
+        const { shareToken } = req.params;
+        
+        // Check if share token exists and is valid
+        if (!global.sharedLinks || !global.sharedLinks.has(shareToken)) {
+            return res.status(404).json({ 
+                success: false, 
+                error: 'Share link not found or expired' 
+            });
+        }
+
+        const shareData = global.sharedLinks.get(shareToken);
+        
+        // Check if link has expired
+        if (new Date() > shareData.expiresAt) {
+            global.sharedLinks.delete(shareToken);
+            return res.status(410).json({ 
+                success: false, 
+                error: 'Share link has expired' 
+            });
+        }
+
+        const { runId } = shareData;
+        
+        // Check if the run still exists in database
+        const run = await Run.findOne({ runId });
+        if (!run) {
+            return res.status(404).json({ 
+                success: false, 
+                error: 'Run data has been deleted or is no longer available' 
+            });
+        }
+
+        // Get all data for this run
+        const runs = await Run.find({ runId }).sort({ timestamp: 1 });
+        
+        // Get test status
+        const TestStatus = require('../models/TestStatus');
+        const testStatus = await TestStatus.findOne({ runId });
+        
+        // Get exceptions
+        const ExceptionData = require('../models/ExceptionData');
+        const exceptions = await ExceptionData.findOne({ runId });
+        
+        // Get start times
+        const StartTimes = require('../models/StartTimes');
+        const startTimes = await StartTimes.findOne({ runId });
+        
+        // Get screenshots
+        const screenshots = await Screenshot.find({ runId }).sort({ timestamp: 1 });
+
+        res.json({
+            success: true,
+            data: {
+                runId,
+                runs,
+                testStatus,
+                exceptions,
+                startTimes,
+                screenshots
+            }
+        });
+    } catch (error) {
+        console.error('Error fetching shared run data:', error);
+        res.status(500).json({ 
+            success: false, 
+            error: 'Failed to fetch shared run data' 
+        });
+    }
+});
 
 module.exports = router;
