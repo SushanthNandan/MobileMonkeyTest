@@ -140,19 +140,18 @@ app.use('/images', (req, res, next) => {
     next();
 }, express.static(path.join(__dirname, '../frontend/public/images')));
 
-// Handle shared routes - serve the React app for /shared/:shareToken routes
+// Handle shared routes - serve the React app for /shared routes
 app.get(/^\/shared\/.+$/, (req, res) => {
-    // In development, redirect to frontend server if available
-    const isDevelopment = process.env.NODE_ENV === 'development';
+    const configuredFrontendUrl = process.env.FRONTEND_URL;
     const currentPort = process.env.PORT || 5002;
-    const frontendUrl = process.env.FRONTEND_URL || `http://localhost:${currentPort === '5001' ? '3003' : '3002'}`;
 
-    if (isDevelopment && frontendUrl !== `http://localhost:${currentPort}`) {
-        const frontendSharedUrl = `${frontendUrl}${req.originalUrl}`;
+    // Always prefer redirecting to the configured frontend dev/server if specified
+    if (configuredFrontendUrl && configuredFrontendUrl !== `http://localhost:${currentPort}`) {
+        const frontendSharedUrl = `${configuredFrontendUrl}${req.originalUrl}`;
         return res.redirect(frontendSharedUrl);
     }
 
-    // In production, serve the React app
+    // Fallback to serving the built React app
     const indexPath = path.join(__dirname, '../frontend/build/index.html');
     if (fs.existsSync(indexPath)) {
         res.sendFile(indexPath);
@@ -163,6 +162,16 @@ app.get(/^\/shared\/.+$/, (req, res) => {
 
 // Handle all other routes by serving the React app (for client-side routing)
 app.get(/.*/, (req, res) => {
+    const configuredFrontendUrl = process.env.FRONTEND_URL;
+    const currentPort = process.env.PORT || 5002;
+
+    // Always prefer redirecting to the configured frontend dev/server if specified
+    if (configuredFrontendUrl && configuredFrontendUrl !== `http://localhost:${currentPort}`) {
+        const frontendUrl = `${configuredFrontendUrl}${req.originalUrl}`;
+        return res.redirect(frontendUrl);
+    }
+
+    // Fallback to serving the built React app
     const indexPath = path.join(__dirname, '../frontend/build/index.html');
     if (fs.existsSync(indexPath)) {
         res.sendFile(indexPath);
